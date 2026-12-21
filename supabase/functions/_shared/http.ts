@@ -190,9 +190,12 @@ export async function parseJsonObject(req: Request): Promise<Record<string, unkn
   return payload as Record<string, unknown>;
 }
 
-export function requireStudentReviewerAccess(roles: string[]): void {
+export function requireStudentReviewerAccess(roles: string[], aal: string): void {
   if (!roles.some(role => ['admin', 'support'].includes(role))) {
     throw new HttpError(403, 'Student reviewer access is required.');
+  }
+  if (aal !== 'aal2') {
+    throw new HttpError(403, 'Verify your authenticator code before reviewing student records.');
   }
 }
 export function requireStaffSession(roles: string[], aal: string): void {
