@@ -1,6 +1,6 @@
 # Project Signal Financial Rules and Compliance Specification
 
-**Version:** 0.1.1 (draft for review)  
+**Version:** 0.1.2 (draft for review)  
 **Prepared:** 21 December 2026  
 **Product:** Project Signal — Nigeria-first  
 **Status:** Design specification only; not legal advice, provider approval, or authorization to accept or disburse live funds.
@@ -152,7 +152,7 @@ A checkout redirect or client success screen is not proof of payment. Verify the
 
 The proposed allocation percentages apply only to **eligible net subscription receipts**, not to a raw checkout amount and not to sponsor-restricted funds.
 
-For each close period, finance calculates eligible net receipts after identifying and accounting for provider processing fees, refunds, chargebacks, applicable taxes and statutory levies, and the approved risk reserve. The accountant must confirm the final accounting treatment before this formula is used in production.
+For each close period, finance calculates eligible net subscription receipts after identifying and accounting for provider processing fees, refunds, chargebacks, and applicable taxes and statutory levies. **Do not deduct a separate company growth/reserve amount before applying the percentages below.** The 20% Growth and Reserve allocation is the designated allocation for company reserves and approved future-building projects. The accountant must confirm the final accounting treatment before this formula is used in production.
 
 ### 5.2 Proposed allocation percentages
 
@@ -181,7 +181,20 @@ This allocation is **not** an automatic 30% personal share for the founder or te
 
 The Operations allocation is a ceiling/budget category, not a requirement to spend the full 30%. Compensation amounts and timing must be set from actual responsibilities and available cash, not from an assumed fixed percentage of gross revenue.
 
-### 5.4 No double counting
+### 5.4 What the 20% Growth and Reserve allocation covers
+
+The 20% Growth and Reserve allocation covers both company reserves and approved projects that build or expand Project Signal. Examples include:
+
+- Saving for a future physical Project Signal office, including a properly approved lease, fit-out, construction, or purchase project where legally and financially appropriate.
+- Office furniture, computers, networking, security, and other business equipment.
+- Product expansion, new infrastructure, additional services, and long-term technology investments.
+- A company contingency reserve for genuine future operating needs and unexpected business costs.
+
+This 20% is one combined allocation; do not create another automatic reserve deduction before calculating the 25% / 25% / 30% / 20% split. Finance may decide how much of the 20% to retain as cash reserve and how much to commit to an approved growth project, based on a documented budget and cash-flow forecast. A physical-office project is not automatically authorized just because the allocation exists: it requires a written business case, cost estimate, approval by the authorized company decision-makers, and appropriate accounting, tax, property, and legal checks.
+
+The allocation belongs to the operating company. It is not personal spending money for the founder or team. Sponsor-restricted funds, scholarship funds, campaign budgets, and amounts already owed to users must never be diverted to an office or another growth project. If the 20% allocation is insufficient, defer or separately fund the project rather than taking money from restricted programmes or approved user awards.
+
+### 5.5 No double counting
 
 - Record subscription allocation runs by period and source transaction range.
 - A single source amount may be allocated only once.
@@ -191,7 +204,7 @@ The Operations allocation is a ceiling/budget category, not a requirement to spe
 - Unsettled, refunded, disputed, or chargeback-exposed amounts are not treated as freely spendable award funds.
 - Reconciliation differences stop the allocation run until resolved.
 
-### 5.5 Example for planning only
+### 5.6 Example for planning only
 
 If eligible net subscription receipts for a closed period were ₦1,000,000, the proposed accounting targets would be ₦250,000 for Signal Rewards, ₦250,000 for the Education Fund, ₦300,000 for operations, and ₦200,000 for growth/reserve. This is an illustration of the formula, not a revenue forecast or guaranteed funding level.
 
