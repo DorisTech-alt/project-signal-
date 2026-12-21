@@ -37,7 +37,7 @@ export default function NotificationInbox({ user, onAccount, onOpenNotice }: { u
     window.addEventListener('signal:inbox-update', update); window.addEventListener('signal:security-updated', staffAccess);
     return () => { active = false; ++loadId.current; window.removeEventListener('signal:push-ready', ready); window.removeEventListener('signal:push-failed', failed); window.removeEventListener('signal:inbox-update', update); window.removeEventListener('signal:security-updated', staffAccess); };
   }, [user?.id]);
-  const openNotice = async (notice: AppNotice) => { if (!notice.read_at) await mark(notice.id); onOpenNotice(notice); };
+  const openNotice = (notice: AppNotice) => { onOpenNotice(notice); if (!notice.read_at) void mark(notice.id); };
   const mark = async (id: string) => {
     if (lock.current) return;
     lock.current = true; setBusy(true); setError('');
