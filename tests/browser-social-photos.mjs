@@ -36,7 +36,7 @@ try {
  });
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const nav=async name=>{await page.getByRole('button',{name:'Open navigation',exact:true}).click();await page.locator('.side-nav').getByRole('button',{name,exact:true}).click();};
- await page.goto('https://localhost/#account');await page.locator('h2').filter({hasText:'Account overview'}).waitFor();
+ await page.goto('https://localhost/#account');await page.getByRole('heading',{name:'Account access',exact:true}).waitFor();
  await nav('Social');await page.getByLabel('Share an update',{exact:true}).waitFor();
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5O0AAAAASUVORK5CYII=','base64');
  await page.locator('#social-post-photo').setInputFiles({name:'community.png',mimeType:'image/png',buffer:png});
