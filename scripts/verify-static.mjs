@@ -66,11 +66,11 @@ for (const route of ["'home'", "'create'", "'review'", "'submitted'", "'explore'
   assert.ok(app.includes(route), `Missing screen route ${route}`);
 }
 for (const guardrail of [
-  'SERVICE UNAVAILABLE',
+  'Some features are unavailable',
   'I confirm I am aged 18 or older.',
   'Submissions unavailable',
   'not a purchase, order or binding commitment',
-  'No live summaries to search',
+  'Opportunities are unavailable',
   'Recipient',
   'Proposal unavailable',
   'Submit for moderation',
