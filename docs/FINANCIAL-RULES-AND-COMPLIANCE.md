@@ -1,6 +1,6 @@
 # Project Signal Financial Rules and Compliance Specification
 
-**Version:** 0.1.3 (draft for review)  
+**Version:** 0.1.4 (draft for review)  
 **Prepared:** 21 December 2026  
 **Product:** Project Signal — Nigeria-first  
 **Status:** Design specification only; not legal advice, provider approval, or authorization to accept or disburse live funds.
@@ -214,38 +214,42 @@ If eligible net subscription receipts for a closed period were ₦1,000,000, the
 
 A cycle may award rewards only when it has an approved budget, sufficient cleared funding, published criteria, reviewer capacity, and an approved final decision list. If any condition is not met, the programme may be paused or the cycle closed with no awards. Do not promise every active member a payment.
 
-### 6.2 Cycle setup
+### 6.2 Monetization opt-in and minimum participation eligibility
 
-Before a cycle opens, an authorized programme owner must publish and record:
+Monetization is an opt-in setting, not a promise of earnings or a payment request. A member must switch monetization on to be considered for the monthly Signal Rewards programme. Switching it on does not itself make the account eligible, guarantee selection, create a payable balance, or guarantee an award.
 
-- cycle ID, start/end dates and Africa/Lagos timezone;
-- total funded budget and source (subscription allocation, sponsor, or both);
-- eligible contribution categories and exclusions;
-- scoring rubric, evidence requirements, per-person cap, and tie-break rules;
-- review team, conflict-of-interest declarations, decision and appeal dates;
-- expected payout window, minimum/maximum amounts, fees, and recipient eligibility.
+For the first release, the proposed minimum eligibility gate is:
 
-The cycle budget cannot exceed the amount actually approved and available for that programme.
+1. Monetization is switched on before the cycle's published opt-in cutoff.
+2. The account is at least 30 days old at the eligibility snapshot.
+3. During the preceding 30-day assessment window, the member has been meaningfully active on at least 8 distinct calendar days.
+4. The member has made genuine, useful contributions during that window. Qualifying contribution types may include original posts, relevant and constructive comments, helpful answers, and other meaningful community participation.
+5. The account is in good standing and passes the programme's account-integrity and anti-abuse checks.
+6. The member meets the applicable legal, age, identity, recipient, and payout requirements before any cash award can be disbursed.
 
-### 6.3 Published contribution rubric
+The 30-day account-age and 8-distinct-day thresholds are initial policy settings for review before launch. They must be configurable and versioned by cycle, and changes apply prospectively with reasonable notice. Do not require daily activity, a fixed number of posts, or repetitive engagement. Low-quality, copied, automated, spam-like, or artificially coordinated activity does not count as meaningful participation. A user may meet the minimum activity gate without being selected for an award.
 
-Use the following 100-point rubric as the default monthly assessment framework. Publish the rubric before each cycle opens. Any change applies prospectively to a future cycle and must be versioned.
+The purpose of the minimum gate is to establish sustained, genuine participation and make monthly review manageable. It must not be used to obstruct valid, already-approved payouts or to avoid paying an award that has become an approved obligation.
 
-| Assessment area | Maximum points | What reviewers assess |
-| --- | ---: | --- |
-| Helpful and meaningful contributions | 25 | Accurate, relevant help that meaningfully assists other members |
-| Original and useful content | 20 | Original educational, creative, or community content with clear value |
-| Constructive participation | 15 | Respectful, relevant participation in discussions and activities |
-| Support for other members | 15 | Useful peer guidance, encouragement, and knowledge-sharing |
-| Consistency and genuine participation | 15 | Sustained, authentic participation across the cycle, not posting volume |
-| Safety and responsible conduct | 10 | Respect for community rules, privacy, inclusion, and safe participation |
-| **Total** | **100** | |
+### 6.3 Private assessment and user-visible statuses
 
-Reviewers must use evidence relevant to the cycle and record concise reasons for material scoring decisions. A high score does not guarantee an award: available budget, eligibility, review, award caps, and approval still apply. The rubric is not a popularity contest.
+Project Signal must not expose numerical reward points, internal scores, score breakdowns, private ranking/leaderboards, internal scoring weights, or detailed anti-abuse detection methods to members. Do not publish a points-per-action schedule or allow members to calculate a guaranteed cash amount from activity.
 
-Do not award points merely for raw likes, views, follows, follower counts, comments, reposts, invitations, paid plan status, account age, school prestige, or repeated low-quality posting. Such signals may be used only as limited integrity/context indicators where necessary, never as a direct proxy for contribution quality. A member with a smaller audience must have an equal opportunity to qualify.
+The programme team may use a private, versioned assessment framework to compare contribution quality, originality, helpfulness, constructive participation, consistency, safety, and integrity. Internal weights and detailed detection signals may remain confidential to reduce gaming, but the broad assessment categories, minimum eligibility requirements, cycle dates, available budget, award bands/caps, decision timeline, and appeal route must be published. Confidential scoring must not become arbitrary or discriminatory: reviewers must use consistent evidence-based criteria, record reasons, manage conflicts, and provide an understandable reason category when a decision is challenged.
 
-There is no universal minimum post count or daily activity quota. Each cycle may publish reasonable participation and evidence requirements suited to its duration and programme capacity. Avoid rules that encourage spam, excessive screen time, or unnecessary personal-data collection.
+The member-facing interface should show status labels rather than points or rankings:
+
+- **Monetization off:** the member has not opted in.
+- **Not eligible:** one or more published minimum requirements are not met; show a safe, general reason category where practical.
+- **Eligible:** the minimum requirements are met and the account may be considered; this is not an award approval.
+- **Under review:** the monthly contribution assessment is in progress.
+- **Award approved:** an award has been approved within the funded cycle.
+- **Payment processing:** an approved payment is being handled.
+- **Paid:** payment has been confirmed and reconciled.
+
+Do not show other members' statuses, internal scores, reviewer notes, private evidence, or comparative ranks. A member must be able to find the public eligibility rules and request correction or appeal an adverse eligibility/award decision through the published process.
+
+Do not use raw likes, views, follows, follower counts, comment totals, reposts, invitations, paid plan status, account age beyond the minimum gate, or school prestige as direct measures of contribution quality. Popularity and posting volume must not substitute for meaningful participation. Members with smaller audiences must have a fair opportunity to qualify.
 
 ### 6.4 Fairness, integrity, and appeals
 
