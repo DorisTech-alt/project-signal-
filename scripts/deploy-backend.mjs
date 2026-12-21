@@ -133,11 +133,15 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
  let socialState=(await query(socialStateSql))[0];
  const socialRecorded=history.some(m=>m.version==='20261219090000'&&m.name==='social_experience_foundation');
  const socialObjects=['posts','likes','comments','follows','feed','following_feed','create_post','like_action','comment_action','follow_action','notice_targets','device_gate'];
+ const describeSocialState=state=>socialObjects.map(key=>`${key}=${state?.[key]===true}`).join(', ');
  if(socialRecorded){
   if(!socialState||!socialObjects.every(key=>socialState[key]===true))throw new Error('Social migration history exists but the social schema or access controls are incomplete. Stop and review.');
   log('Social experience migration is already installed; skipping schema changes.');
  }else{
-  if(socialState&&socialObjects.some(key=>socialState[key]===true))throw new Error('Social objects exist without a matching migration record. Automatic replay is blocked; review the database with its owner.');
+  if(socialState&&socialObjects.some(key=>socialState[key]===true)){
+   const socialHistory=history.filter(m=>m.version.startsWith('20261219')).map(m=>`${m.version}:${m.name}`).join(', ')||'none';
+   throw new Error(`Social objects exist without a matching migration record. Automatic replay is blocked; review the database with its owner. Detected: ${describeSocialState(socialState)}. Related migration history: ${socialHistory}.`);
+  }
   if(!apply)throw new Error('Social experience migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
   const sql=await readFile('supabase/migrations/20261219090000_social_experience_foundation.sql');
   const schema=sql.replace(/^(?:--[^\n]*\n)*begin;\s*/,'').replace(/commit;\s*$/,'');

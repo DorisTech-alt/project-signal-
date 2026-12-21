@@ -24,6 +24,10 @@ const args={token:'fixture-token',projectRef:'gnzjjlwkzouppyrmxtoq',queryFn,read
 await assert.rejects(prepareBackend(args),/pending/);assert.equal(writes,0);
 assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});assert.equal(writes,8);
 await prepareBackend({...args,apply:true});assert.equal(writes,8);
+socialRecorded=false;
+await assert.rejects(prepareBackend({...args,apply:true}),/Social objects exist without a matching migration record.*posts=true.*device_gate=true.*Related migration history: 20261219120000:social_post_photos/);
+assert.equal(writes,8);
+socialRecorded=true;
 badStudentGrants=true;await assert.rejects(prepareBackend(args),/Unexpected institution directory/);badStudentGrants=false;
 recorded=false;await assert.rejects(prepareBackend({...args,apply:true}),/partial deployment/);
 recorded=true;granted=true;await assert.rejects(prepareBackend(args),/Unexpected browser access/);
