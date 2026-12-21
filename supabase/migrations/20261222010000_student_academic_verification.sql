@@ -41,6 +41,15 @@ revoke all on public.student_verifications, public.student_verification_document
   from public, anon, authenticated;
 grant all on public.student_verifications, public.student_verification_documents to service_role;
 
+create policy verified_device_required on public.student_verifications
+  as restrictive for all to authenticated
+  using ((select app_private.has_verified_session()))
+  with check ((select app_private.has_verified_session()));
+create policy verified_device_required on public.student_verification_documents
+  as restrictive for all to authenticated
+  using ((select app_private.has_verified_session()))
+  with check ((select app_private.has_verified_session()));
+
 create function public.start_student_verification(
   p_user_id uuid,
   p_dob date,

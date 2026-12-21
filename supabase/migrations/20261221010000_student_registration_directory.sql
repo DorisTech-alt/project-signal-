@@ -95,6 +95,19 @@ grant all on public.student_profiles to service_role;
 create policy student_profiles_select_own on public.student_profiles
   for select to authenticated using (user_id = (select auth.uid()));
 
+create policy verified_device_required on public.institutions
+  as restrictive for all to authenticated
+  using ((select app_private.has_verified_session()))
+  with check ((select app_private.has_verified_session()));
+create policy verified_device_required on public.institution_campuses
+  as restrictive for all to authenticated
+  using ((select app_private.has_verified_session()))
+  with check ((select app_private.has_verified_session()));
+create policy verified_device_required on public.student_profiles
+  as restrictive for all to authenticated
+  using ((select app_private.has_verified_session()))
+  with check ((select app_private.has_verified_session()));
+
 create or replace function public.handle_new_auth_user()
 returns trigger
 language plpgsql

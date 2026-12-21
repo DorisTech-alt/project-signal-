@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 const db = new PGlite();
 await db.exec(`
   create schema app_private;
+  create function app_private.has_verified_session() returns boolean language sql stable as $$ select true $$;
   create role anon;
   create role authenticated;
   create role service_role;
