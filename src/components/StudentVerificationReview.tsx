@@ -64,7 +64,7 @@ export default function StudentVerificationReview() {
   if(!allowed)return null;
   return <section className="panel product-workspace-panel">
     <h3>Student academic review queue</h3>
-    <button type="button" className="outline-button" disabled={busy} onClick={()=>void load()}>Refresh student queue</button>
+    <button type="button" className="outline-button" disabled={busy} onClick={()=>void load()}>Reload review queue</button>
     {!busy&&!failed&&items.length===0&&<p>No student applications awaiting review.</p>}
     {items.map(item=><article className="product-data-card" key={item.id}>
       <h4>Academic application</h4>
