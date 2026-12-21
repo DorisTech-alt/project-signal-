@@ -8,8 +8,13 @@ const root=fileURLToPath(new URL('../dist/',import.meta.url));
 const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE || undefined,headless:true,args:['--no-sandbox','--single-process','--no-zygote','--disable-dev-shm-usage']});
 const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,ignoreHTTPSErrors:true});
 const user={id:'10000000-0000-4000-8000-000000000001',email:'test@example.invalid',aud:'authenticated',role:'authenticated',email_confirmed_at:new Date().toISOString(),factors:[]};
-const token=[Buffer.from('{"alg":"HS256"}').toString('base64url'),Buffer.from(JSON.stringify({sub:user.id,role:'authenticated',aal:'aal1',exp:Math.floor(Date.now()/1000)+3600,session_id:'20000000-0000-4000-8000-000000000001'})).toString('base64url'),'fixture'].join('.');
-const session={access_token:token,refresh_token:'fixture-refresh',expires_in:3600,token_type:'bearer',user};
+let activePassword='correct-password',sessionSequence=0;
+const makeSession=()=>{
+ const sessionId=`20000000-0000-4000-8000-${String(++sessionSequence).padStart(12,'0')}`;
+ const now=Math.floor(Date.now()/1000);
+ const accessToken=[Buffer.from('{"alg":"HS256","typ":"JWT"}').toString('base64url'),Buffer.from(JSON.stringify({sub:user.id,role:'authenticated',aal:'aal1',exp:now+3600,iat:now,session_id:sessionId,amr:[{method:'password',timestamp:now}]})).toString('base64url'),'fixture'].join('.');
+ return {access_token:accessToken,refresh_token:`fixture-refresh-${sessionSequence}`,expires_in:3600,token_type:'bearer',user};
+};
 const replacementPassword='replacement-password';
 let contact={email_for_contact:null,phone_for_contact:null},writes=0,otpRequests=0,passwordChecks=0,passwordUpdates=0,securityCodes=0;
 let payoutBalance=20000,payoutRequests=0;
@@ -19,8 +24,8 @@ await context.route('https://localhost/**',async route=>{let p=new URL(route.req
 await context.route(`${backendUrl}/**`,async route=>{
  const req=route.request(),url=new URL(req.url());const body=req.postData()?JSON.parse(req.postData()):{};let data={},status=200;
  if(url.pathname.endsWith('/device-access'))data={verified:true};
- else if(url.pathname.endsWith('/token')){passwordChecks++;if(body.password==='wrong-current'){status=400;data={msg:'Invalid credentials',error_code:'invalid_credentials'};}else data=session;}
- else if(url.pathname.endsWith('/user')){if(req.method()==='PUT'){passwordUpdates++;assert.equal(body.current_password,'correct-password');assert.equal(body.password,replacementPassword);if(!body.nonce){status=400;data={msg:'Reauthentication needed',error_code:'reauthentication_needed'};}else{assert.equal(body.nonce,'654321');data=user;}}else data=user;}
+ else if(url.pathname.endsWith('/token')){passwordChecks++;if(body.password!==activePassword){status=400;data={msg:'Invalid credentials',error_code:'invalid_credentials'};}else data=makeSession();}
+ else if(url.pathname.endsWith('/user')){if(req.method()==='PUT'){passwordUpdates++;assert.equal(body.current_password,activePassword);assert.equal(body.password,replacementPassword);if(!body.nonce){status=400;data={msg:'Reauthentication needed',error_code:'reauthentication_needed'};}else{assert.equal(body.nonce,'654321');activePassword=body.password;data=user;}}else data=user;}
  else if(url.pathname.endsWith('/reauthenticate')){securityCodes++;data={};}
  else if(url.pathname.endsWith('/otp')){otpRequests++;data={};}
  else if(url.pathname.endsWith('/private_contact_details')){if(req.method()==='POST'){writes++;assert.equal(body.user_id,user.id);assert.equal(body.email_for_contact,null);assert.equal(body.phone_for_contact,'+234 801 234 5678');assert.equal(body.phone,undefined);contact=body;}data=contact;}
@@ -37,7 +42,7 @@ await page.waitForTimeout(850);
 await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.boot-track span').evaluate(e=>getComputedStyle(e).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});
 if(process.env.SPLASH_SCREENSHOT)await page.screenshot({path:process.env.SPLASH_SCREENSHOT});
 releaseModules();await page.locator('#boot-splash').waitFor({state:'detached'});assert.equal(await page.locator('#root').getAttribute('inert'),null);
-await page.getByLabel('Email address',{exact:true}).fill(user.email);await page.getByLabel('Password',{exact:true}).fill('correct-password');await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.getByRole('heading',{name:'Test Member',exact:true}).waitFor();await page.getByRole('tab',{name:'Profile',exact:true}).waitFor();await page.getByText('Followers',{exact:true}).waitFor();
+await page.getByLabel('Email address',{exact:true}).fill(user.email);await page.getByLabel('Password',{exact:true}).fill(replacementPassword);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.getByRole('heading',{name:'Test Member',exact:true}).waitFor();await page.getByRole('tab',{name:'Profile',exact:true}).waitFor();await page.getByText('Followers',{exact:true}).waitFor();
 const profileTab=page.getByRole('tab',{name:'Profile',exact:true});await profileTab.focus();await page.keyboard.press('ArrowRight');await page.getByRole('tab',{name:'Security',exact:true}).waitFor();assert.equal(await page.getByRole('tab',{name:'Security',exact:true}).getAttribute('aria-selected'),'true');await page.keyboard.press('ArrowLeft');assert.equal(await profileTab.getAttribute('aria-selected'),'true');assert.equal(await page.locator('[role="tabpanel"]').getAttribute('tabindex'),'0');
 await page.getByLabel('Phone / WhatsApp number (optional)',{exact:true}).fill('-------');await page.getByRole('button',{name:'Save contact details',exact:true}).click();await page.getByText('Enter a valid contact phone number or leave it blank.',{exact:true}).waitFor();assert.equal(writes,0);
 await page.getByLabel('Phone / WhatsApp number (optional)',{exact:true}).fill('+234 801 234 5678');await page.getByRole('button',{name:'Save contact details',exact:true}).click();await page.getByText('Private contact details saved. Changed details revoke earlier sharing permissions.',{exact:true}).waitFor();assert.equal(writes,1);assert.equal(otpRequests,0,'Contact edits must not send an OTP');
