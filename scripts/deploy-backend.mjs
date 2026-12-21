@@ -185,7 +185,7 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   (select relrowsecurity from pg_class where oid=to_regclass('public.institution_campuses')) as campus_rls,
   (select relrowsecurity from pg_class where oid=to_regclass('public.student_profiles')) as student_rls;`;
  let studentDirectoryState=(await query(studentDirectoryStateSql))[0];
- const studentDirectoryRecorded=history.some(m=>m.version==='20261221010000'&&m.name==='student_registration_directory');
+ const studentDirectoryRecorded=history.some(m=>m.name==='student_registration_directory');
  const studentDirectoryObjects=['institution_table','campus_table','student_table','account_type','signup_trigger','directory_policy','campus_policy','student_owner_policy','directory_rls','campus_rls','student_rls'];
  if(studentDirectoryRecorded){
   if(!studentDirectoryState||!studentDirectoryObjects.every(key=>studentDirectoryState[key]===true))throw new Error('Student registration migration history exists but its schema or access controls are incomplete. Stop and review.');
@@ -225,7 +225,7 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   (select relrowsecurity from pg_class where oid=to_regclass('public.student_verifications')) as application_rls,
   (select relrowsecurity from pg_class where oid=to_regclass('public.student_verification_documents')) as document_rls;`;
  let studentAcademicState=(await query(studentAcademicStateSql))[0];
- const studentAcademicRecorded=history.some(m=>m.version==='20261222010000'&&m.name==='student_academic_verification');
+ const studentAcademicRecorded=history.some(m=>m.name==='student_academic_verification');
  const studentAcademicObjects=['application_table','document_table','start_action','reserve_action','complete_action','submit_action','review_action','delete_queue_trigger','application_rls','document_rls'];
  if(studentAcademicRecorded){
   if(!studentAcademicState||!studentAcademicObjects.every(key=>studentAcademicState[key]===true))throw new Error('Student academic verification history exists but its schema or access controls are incomplete. Stop and review.');
