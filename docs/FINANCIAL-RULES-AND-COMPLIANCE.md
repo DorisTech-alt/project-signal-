@@ -1,6 +1,6 @@
 # Project Signal Financial Rules and Compliance Specification
 
-**Version:** 0.1.0 (draft for review)  
+**Version:** 0.1.1 (draft for review)  
 **Prepared:** 21 December 2026  
 **Product:** Project Signal — Nigeria-first  
 **Status:** Design specification only; not legal advice, provider approval, or authorization to accept or disburse live funds.
@@ -191,7 +191,7 @@ The Operations allocation is a ceiling/budget category, not a requirement to spe
 - Unsettled, refunded, disputed, or chargeback-exposed amounts are not treated as freely spendable award funds.
 - Reconciliation differences stop the allocation run until resolved.
 
-### 5.4 Example for planning only
+### 5.5 Example for planning only
 
 If eligible net subscription receipts for a closed period were ₦1,000,000, the proposed accounting targets would be ₦250,000 for Signal Rewards, ₦250,000 for the Education Fund, ₦300,000 for operations, and ₦200,000 for growth/reserve. This is an illustration of the formula, not a revenue forecast or guaranteed funding level.
 
