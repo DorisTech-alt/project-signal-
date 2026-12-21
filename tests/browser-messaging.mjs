@@ -21,7 +21,7 @@ await context.route(`${backendUrl}/**`,async route=>{
  else if(url.pathname.endsWith('/token'))data=session;
  else if(url.pathname.endsWith('/user'))data=user;
  else if(url.pathname.includes('/storage/v1/object/upload/sign/')){uploads++;data={Key:'app-photos/fixture',Id:photo};}
- else if(url.pathname.endsWith('/product-api'))data=b.action==='get_account_access'?{data:{roles:staff?['admin']:['requester'],aal:staff?'aal2':'aal1'}}:b.action==='get_my_age_status'?{data:{adultVerified:true}}:b.action==='get_operations_queue'?{data:{reports:[],privacyRequests:[],audit:[]}}:{data:{}};
+ else if(url.pathname.endsWith('/product-api'))data=b.action==='get_account_access'?{data:{roles:staff?['admin']:['requester'],aal:staff?'aal2':'aal1'}}:b.action==='get_my_age_status'?{data:{adultVerified:true,accountType:'regular',ageStatus:'adult',studentVerified:false,sellingAllowed:true}}:b.action==='get_student_verification'?{data:null}:b.action==='get_operations_queue'?{data:{reports:[],privacyRequests:[],audit:[]}}:{data:{}};
  else if(url.pathname.endsWith('/kyc-api'))data={data:[]};
  else if(url.pathname.endsWith('/public-feed'))data={data:b.feed==='community_directory'?[{id:group,name:'Engineers association',category_key:'Engineering',rules:'Respect members',description:'Professional engineering discussion'}]:[]};
  else if(url.pathname.includes('/rest/v1/community_memberships'))data=[{community_id:group,status:'active'}];
