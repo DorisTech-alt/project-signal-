@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+const code=readFileSync(new URL('../supabase/functions/kyc-api/index.ts',import.meta.url),'utf8');
+const compiled=ts.transpileModule(code,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const module={exports:{}};new Function('require','module','exports','Deno',compiled)(()=>({}),module,module.exports,{serve:()=>{}});
+const {validImage}=module.exports;
+assert.equal(validImage(new Uint8Array([255,216,255,224,0]),'image/jpeg'),true);
+assert.equal(validImage(new Uint8Array([137,80,78,71,13,10,26,10,0]),'image/png'),true);
+assert.equal(validImage(new TextEncoder().encode('RIFF0000WEBP0'),'image/webp'),true);
+assert.equal(validImage(new TextEncoder().encode('<svg></svg>'),'image/png'),false);
+assert.equal(validImage(new Uint8Array([255,216,255,224,0]),'image/png'),false);
+assert.equal(validImage(new Uint8Array(),'image/jpeg'),false);
+assert.equal(validImage(new TextEncoder().encode('RIFF0000WEBP0'),'image/svg+xml'),false);
+console.log('KYC image-signature checks passed: 7. These are format-header checks, not malware scanning or document authentication.');

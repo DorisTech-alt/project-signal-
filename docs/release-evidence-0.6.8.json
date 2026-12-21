@@ -1,0 +1,15 @@
+{
+  "version": "0.6.8",
+  "build": "passed under Deno",
+  "android_sync": "passed under Deno",
+  "http_assertions": 25,
+  "database_assertions": 65,
+  "settings_browser": "passed with fixtures: splash readiness/reduced motion; phone-only save/reload and validation; no phone OTP; password mismatch/current-password/reauthentication; verification statuses; withdrawal maximum/zero-balance gate; 320/390/1440 layouts",
+  "auth_staff_browsers": "passed under Deno with fixtures",
+  "android_xml": "parsed successfully",
+  "native_sdk_compile": "not verified",
+  "real_gmail_delivery": "not verified",
+  "full_kyc_provider": "not integrated",
+  "bank_transfer_provider": "not integrated",
+  "hosted_database_or_edge_changes": false
+}

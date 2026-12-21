@@ -1,0 +1,31 @@
+{
+  "version": "0.6.11",
+  "android_version_code": 611,
+  "signup": "email OTP; shouldCreateUser true; no password registration",
+  "login": "email OTP without account creation; optional password login",
+  "recovery": "isolated code verification before password form; session adopted after success",
+  "build": "passed under Deno",
+  "android_sync": "passed under Deno; module-relative asset cleanup verified; one current bundle",
+  "http_assertions": 25,
+  "database_assertions": 127,
+  "image_header_assertions": 7,
+  "push_worker_assertions": 26,
+  "deployment_guards": "passed with fixtures",
+  "device_adapter": "passed with fixtures",
+  "browser_suites": {
+    "auth": "passed with fixtures",
+    "admin": "passed with fixtures",
+    "settings": "passed with fixtures",
+    "kyc": "passed with fixtures",
+    "messaging": "passed with fixtures"
+  },
+  "auth_widths": [
+    320,
+    390,
+    768,
+    1440
+  ],
+  "native_compile": "not verified",
+  "live_email_delivery": "not verified",
+  "backend_schema_or_function_changes": false
+}

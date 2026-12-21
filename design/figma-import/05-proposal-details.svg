@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844">
+<defs><filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="5" stdDeviation="8" flood-color="#193746" flood-opacity=".08"/></filter></defs>
+<rect x="0" y="0" width="390" height="844" rx="0" fill="#F6F8FA" stroke="none" stroke-width="1"/>
+<text x="195.0" y="35" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#607382" text-anchor="middle" letter-spacing="1.5">05  /  PROPOSAL DETAILS</text>
+<rect x="24" y="54" width="342" height="748" rx="28" fill="#FFFFFF" stroke="#DCE5E9" stroke-width="1" filter="url(#shadow)"/>
+<text x="45" y="80" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#152C3B" text-anchor="start" letter-spacing="0">9:41</text>
+<text x="346" y="80" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="700" fill="#152C3B" text-anchor="end" letter-spacing="0">●  ▰</text>
+<line x1="24" y1="95" x2="366" y2="95" stroke="#DCE5E9" stroke-width="1" stroke-linecap="round"/>
+<circle cx="49" cy="119" r="13" fill="#087F72" stroke="none" stroke-width="1"/>
+<circle cx="49" cy="119" r="5" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="69" y="124" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="800" fill="#152C3B" text-anchor="start" letter-spacing="0">Signal</text>
+<text x="343" y="124" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#607382" text-anchor="end" letter-spacing="0">•••</text>
+<text x="44" y="153" font-family="Inter, Arial, sans-serif" font-size="9" font-weight="800" fill="#087F72" text-anchor="start" letter-spacing="1">ILLUSTRATIVE EXAMPLE</text>
+<text x="44" y="181" font-family="Inter, Arial, sans-serif" font-size="23" font-weight="800" fill="#152C3B" text-anchor="start">
+<tspan x="44" dy="0">Review this proposal</tspan>
+</text>
+<text x="44" y="205" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="700" fill="#607382" text-anchor="start" letter-spacing="0">Community need</text>
+<text x="44" y="224" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="800" fill="#152C3B" text-anchor="start" letter-spacing="0">Transport after evening classes</text>
+<rect x="44" y="237" width="117" height="22" rx="11.0" fill="#FFF4D8" stroke="none" stroke-width="1"/>
+<text x="102.5" y="251.06" font-family="Inter, Arial, sans-serif" font-size="9" font-weight="700" fill="#805A10" text-anchor="middle" letter-spacing="0">ILLUSTRATIVE</text>
+<rect x="42" y="272" width="306" height="88" rx="13" fill="#FFFFFF" stroke="#DCE5E9" stroke-width="1"/>
+<text x="57" y="295" font-family="Inter, Arial, sans-serif" font-size="9" font-weight="800" fill="#607382" text-anchor="start" letter-spacing="1">PROPOSED PRICE</text>
+<text x="57" y="329" font-family="Inter, Arial, sans-serif" font-size="25" font-weight="800" fill="#152C3B" text-anchor="start" letter-spacing="0">₦ 2,500</text>
+<text x="212" y="328" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="400" fill="#607382" text-anchor="start" letter-spacing="0">per trip</text>
+<text x="44" y="391" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="800" fill="#152C3B" text-anchor="start" letter-spacing="0">What’s included</text>
+<text x="44" y="411" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="400" fill="#607382" text-anchor="start">
+<tspan x="44" dy="0">• Shared ride from the broad area</tspan>
+<tspan x="44" dy="17">• Published pickup window</tspan>
+<tspan x="44" dy="17">• Support contact for this proposal</tspan>
+</text>
+<line x1="44" y1="465" x2="346" y2="465" stroke="#DCE5E9" stroke-width="1" stroke-linecap="round"/>
+<text x="44" y="487" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="800" fill="#152C3B" text-anchor="start" letter-spacing="0">Exclusions</text>
+<text x="44" y="506" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="400" fill="#607382" text-anchor="start" letter-spacing="0">Waiting time and extra stops</text>
+<text x="44" y="535" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="800" fill="#152C3B" text-anchor="start" letter-spacing="0">Availability &amp; capacity</text>
+<text x="44" y="554" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="400" fill="#607382" text-anchor="start" letter-spacing="0">Weekdays · 6:30–8:30 pm · capacity disclosed</text>
+<text x="44" y="582" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="800" fill="#152C3B" text-anchor="start" letter-spacing="0">Cancellation / refund</text>
+<text x="44" y="601" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="400" fill="#607382" text-anchor="start" letter-spacing="0">Cancel up to 2 hours before pickup</text>
+<text x="44" y="628" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="800" fill="#152C3B" text-anchor="start" letter-spacing="0">Provider checks</text>
+<text x="44" y="647" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="400" fill="#607382" text-anchor="start" letter-spacing="0">Business details reviewed · scope/date shown</text>
+<text x="44" y="674" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="800" fill="#152C3B" text-anchor="start" letter-spacing="0">Offer expires</text>
+<text x="155" y="674" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="400" fill="#607382" text-anchor="start" letter-spacing="0">30 Oct 2026, 18:00 WAT</text>
+<rect x="42" y="694" width="306" height="36" rx="12" fill="#087F72" stroke="none" stroke-width="1"/>
+<text x="195.0" y="716.2" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle" letter-spacing="0">Choose interest level</text>
+<text x="195" y="737" font-family="Inter, Arial, sans-serif" font-size="9" font-weight="500" fill="#607382" text-anchor="middle" letter-spacing="0">Review full terms before sharing contact.</text>
+</svg>

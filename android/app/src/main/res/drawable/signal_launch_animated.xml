@@ -1,0 +1,1 @@
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/signal_launch_vector"><target android:name="bar_one" android:animation="@animator/signal_bar_1"/><target android:name="bar_two" android:animation="@animator/signal_bar_2"/><target android:name="bar_three" android:animation="@animator/signal_bar_3"/></animated-vector>

@@ -1,0 +1,11 @@
+{
+  "version": "0.6.7",
+  "build": "passed under Deno",
+  "android_sync": "passed under Deno",
+  "mocked_otp_browser": "passed request, no implicit signup, invalid/expired-code denial, successful sign-in and existing auth flows",
+  "mocked_staff_browser": "passed",
+  "live_smtp_configured": false,
+  "live_email_delivery_tested": false,
+  "native_apk_compiled": false,
+  "database_or_edge_changes": false
+}

@@ -1,0 +1,256 @@
+// Owner-run deployment preparation. Requires a Supabase Management API access token.
+// This is never imported by the app or bundled into an APK.
+export async function prepareBackend({token,projectRef,apply=false,queryFn,readFile=path=>Deno.readTextFile(path),log=console.log}){
+ if(projectRef!=='gnzjjlwkzouppyrmxtoq')throw new Error('This upgrade workflow is scoped to the connected project. Review new-environment setup before using another project.');
+ if(!token||!projectRef||!/^[a-z0-9]{20}$/.test(projectRef))throw new Error('Set SUPABASE_ACCESS_TOKEN and SUPABASE_PROJECT_REF in the deployment workflow.');
+ const query=queryFn??(async sql=>{
+  const response=await fetch(`https://api.supabase.com/v1/projects/${projectRef}/database/query`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({query:sql}),signal:AbortSignal.timeout(45000)});
+  if(!response.ok)throw new Error(`Supabase database request failed (HTTP ${response.status}). Check project access; private server responses are not printed.`);
+  const result=await response.json();if(!Array.isArray(result))throw new Error('Unexpected database response.');return result;
+ });
+ const history=await query('select version,name from supabase_migrations.schema_migrations order by version');
+ const baseline=['20261018221340','20261018221342','20261018221344','20261018221356','20261018222215','20261018223425','20261018233355','20261018233417'];
+ if(!baseline.every(version=>history.some(m=>m.version===version)))throw new Error('The eight foundation migrations are not all present. This workflow upgrades the connected existing project; stop and follow docs/BACKEND-DEPLOYMENT.md for a different project.');
+ const statusSql=`select to_regclass('public.chat_threads') is not null as installed,
+ to_regprocedure('public.messaging_action(uuid,text,jsonb)') is not null as actions,
+ to_regprocedure('public.claim_push_batch()') is not null as worker,
+ exists(select 1 from storage.buckets where id='app-photos' and not public and file_size_limit=2097152) as bucket,
+ exists(select 1 from cron.job where jobname='signal-messaging-maintenance' and active) as schedule;`;
+ let state=(await query(statusSql))[0];const recorded=history.some(m=>m.name==='messaging_notifications_media');
+ if(recorded){if(!state?.installed||!state.actions||!state.worker||!state.bucket||!state.schedule)throw new Error('Migration history exists but the deployment is incomplete. Review the database with its owner; no schema was replayed.');log('Messaging migration is already installed; skipping schema changes.');}
+ else if(state?.installed)throw new Error('Messaging tables exist without a matching migration record. Review possible partial deployment in the SQL editor; automatic replay is blocked.');
+ else{
+  if(!apply)throw new Error('Messaging migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261019032619_messaging_notifications_media.sql');
+  const divider='-- Supabase Storage/Vault setup is skipped by embedded Postgres tests.';
+  const parts=sql.split(divider);if(parts.length!==2)throw new Error('Migration format changed; review it before deploying.');
+  const schema=parts[0].replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  // Core tables, Storage/cron setup and migration history commit atomically.
+  await query('begin;\n'+schema+'\n'+parts[1]+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261019032619','messaging_notifications_media',array[${quote(sql)}]);\ncommit;`);
+  state=(await query(statusSql))[0];if(!state?.installed||!state.actions||!state.worker||!state.bucket||!state.schedule)throw new Error('Post-migration checks failed. Stop and review deployment before continuing.');log('Messaging migration, private bucket and maintenance schedule verified.');
+ }
+ const grants=await query(`select has_table_privilege('authenticated','public.chat_messages','SELECT') as browser_chat,
+ has_table_privilege('authenticated','public.app_notifications','SELECT') as browser_notices,
+ has_table_privilege('authenticated','public.push_devices','SELECT') as browser_tokens,
+ has_function_privilege('authenticated','public.messaging_action(uuid,text,jsonb)','EXECUTE') as browser_rpc;`);
+ if(!grants[0]||!['browser_chat','browser_notices','browser_tokens','browser_rpc'].every(key=>grants[0][key]===false))throw new Error('Unexpected browser access found. Stop and review grants.');
+ log('Server-only messaging and notification grants verified.');
+ const deviceStatusSql="select to_regclass('public.verified_app_sessions') is not null as device_installed, to_regprocedure('public.authorize_email_device(uuid,uuid,text,uuid,bigint)') is not null as device_action, to_regprocedure('app_private.has_verified_session()') is not null as device_policy";
+ let deviceState=(await query(deviceStatusSql))[0];
+ const deviceRecorded=history.some(m=>m.version==='20261019090623'&&m.name==='device_email_verification');
+ if(deviceRecorded){
+  if(!deviceState?.device_installed||!deviceState.device_action||!deviceState.device_policy)throw new Error('Device migration history exists but access controls are incomplete. Stop and review.');
+ }else{
+  if(deviceState?.device_installed||deviceState?.device_action||deviceState?.device_policy)throw new Error('Possible partial device deployment. Automatic replay is blocked.');
+  if(!apply)throw new Error('Device verification migration is pending. Enable apply_migration after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261019090623_device_email_verification.sql');
+  const schema=sql.replace(/^(?:--[^\n]*\n)*begin;\s*/,'').replace(/commit;\s*$/,'');
+  const quoted="'"+sql.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261019090623','device_email_verification',array[${quoted}]);\ncommit;`);
+  deviceState=(await query(deviceStatusSql))[0];
+  if(!deviceState?.device_installed||!deviceState.device_action||!deviceState.device_policy)throw new Error('Device verification checks failed. Stop and review.');
+ }
+ const deviceGrants=(await query("select has_table_privilege('authenticated','public.trusted_email_devices','SELECT') as trust_read, has_function_privilege('authenticated','public.authorize_email_device(uuid,uuid,text,uuid,bigint)','EXECUTE') as trust_write, (select count(*)::int from pg_tables t where t.schemaname='public' and t.rowsecurity and not exists(select 1 from pg_policies p where p.schemaname=t.schemaname and p.tablename=t.tablename and p.policyname='verified_device_required' and p.permissive='RESTRICTIVE')) as ungated_tables"))[0];
+ if(!deviceGrants||deviceGrants.trust_read!==false||deviceGrants.trust_write!==false||deviceGrants.ungated_tables!==0)throw new Error('Unexpected device access controls. Stop and review.');
+ log('Device verification migration, private grants and restrictive policies verified.');
+
+ const communityStateSql = `select
+ to_regclass('public.community_occupation_requests') is not null as request_table,
+ exists(select 1 from information_schema.columns where table_schema='public' and table_name='communities' and column_name='access_type') as access_type,
+ to_regprocedure('public.request_community_occupation_access(uuid,uuid,text)') is not null as request_action,
+ to_regprocedure('public.review_community_occupation_request(uuid,uuid,text,text)') is not null as review_action,
+ to_regprocedure('public.set_community_membership(uuid,uuid,boolean)') is not null as membership_action,
+ exists(select 1 from pg_trigger where tgname='revoke_trade_community_access_after_kyc_change' and not tgisinternal
+   and pg_get_triggerdef(oid) like '%UPDATE OF status, category%') as revoke_trigger_category,
+ exists(select 1 from pg_trigger where tgname='revoke_trade_community_access_after_kyc_change' and not tgisinternal) as revoke_trigger;`;
+ let communityState = (await query(communityStateSql))[0];
+ // Supabase may assign a deployment timestamp when apply_migration is used;
+ // the migration name is the stable identity for repeat deployments.
+ const communityRecorded = history.some(m=>m.name==='professional_communities');
+ if (communityRecorded) {
+  if (!communityState?.request_table || !communityState.access_type || !communityState.request_action || !communityState.review_action || !communityState.membership_action || !communityState.revoke_trigger) throw new Error('Professional communities migration history exists but its access controls are incomplete. Stop and review.');
+ } else {
+  if (communityState?.request_table || communityState?.access_type || communityState?.request_action || communityState?.review_action || communityState?.membership_action || communityState?.revoke_trigger) throw new Error('Professional community objects exist without a matching migration record. Automatic replay is blocked.');
+  if (!apply) throw new Error('Professional communities migration is pending. Review the packaged SQL, then enable apply_migration in the backend workflow.');
+  const sql = await readFile('supabase/migrations/20261104040507_professional_communities.sql');
+  const schema = sql.replace(/^begin;\s*/, '').replace(/commit;\s*$/, '');
+  if (schema === sql) throw new Error('Professional communities migration format changed; review it before deploying.');
+  const quote = value => "'" + value.replace(/'/g, "''") + "'";
+  await query('begin;\n' + schema + `\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261104040507','professional_communities',array[${quote(sql)}]);\ncommit;`);
+  communityState = (await query(communityStateSql))[0];
+  if (!communityState?.request_table || !communityState.access_type || !communityState.request_action || !communityState.review_action || !communityState.membership_action || !communityState.revoke_trigger) throw new Error('Professional communities checks failed. Stop and review before deploying app updates.');
+  log('Professional community groups and occupation checks installed.');
+ }
+ const categoryFixRecorded = history.some(m=>m.name==='community_category_revoke');
+ if (categoryFixRecorded && !communityState?.revoke_trigger_category) {
+  throw new Error('Community category-revocation migration history exists but its trigger is incomplete. Stop and review.');
+ }
+ if (!categoryFixRecorded) {
+  if (!apply) throw new Error('The professional community category-revocation fix is pending. Enable apply_migration before deploying app updates.');
+  const sql = await readFile('supabase/migrations/20261104040517_community_category_revoke.sql');
+  const schema = sql.replace(/^begin;\s*/, '').replace(/commit;\s*$/, '');
+  if (schema === sql) throw new Error('Community category-revocation migration format changed; review it before deploying.');
+  const quote = value => "'" + value.replace(/'/g, "''") + "'";
+  await query('begin;\n' + schema + `\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261104040517','community_category_revoke',array[${quote(sql)}]);\ncommit;`);
+  communityState = (await query(communityStateSql))[0];
+  if (!communityState?.revoke_trigger_category) throw new Error('Community category-revocation checks failed. Stop and review before deploying app updates.');
+  log('Trade verification category-change revocation fix installed.');
+ }
+ const communityChecks = (await query(`select
+  exists(select 1 from public.communities where slug='signal-service-community' and status='published' and access_type='open') as general_group,
+  (select count(*)::int from public.communities where slug in ('home-repairs-trades','learning-training','events-party-services','transport-delivery','food-catering','technology-phone-repairs','personal-care-beauty','other-local-services') and status='published' and access_type='occupation_verified') as professional_groups,
+  not has_table_privilege('authenticated','public.community_occupation_requests','SELECT') as private_requests,
+  not has_table_privilege('authenticated','public.community_occupation_requests','INSERT') as no_direct_request_insert,
+  not has_function_privilege('authenticated','public.request_community_occupation_access(uuid,uuid,text)','EXECUTE') as guarded_request,
+  not has_function_privilege('authenticated','public.review_community_occupation_request(uuid,uuid,text,text)','EXECUTE') as guarded_review,
+  not has_function_privilege('authenticated','public.set_community_membership(uuid,uuid,boolean)','EXECUTE') as guarded_membership,
+  exists(select 1 from pg_policies where schemaname='public' and tablename='community_occupation_requests' and policyname='verified_device_required' and permissive='RESTRICTIVE') as device_gate;`))[0];
+ if (!communityChecks || communityChecks.general_group !== true || communityChecks.professional_groups !== 8 || !['private_requests','no_direct_request_insert','guarded_request','guarded_review','guarded_membership','device_gate'].every(key=>communityChecks[key]===true)) throw new Error('Professional community access checks failed. Stop and review the database before publishing the app.');
+ log('General and trade groups, private request records, guarded membership and device-session policy verified.');
+
+ const socialStateSql = `select
+  to_regclass('public.social_posts') is not null as posts,
+  to_regclass('public.social_post_likes') is not null as likes,
+  to_regclass('public.social_comments') is not null as comments,
+  to_regclass('public.social_follows') is not null as follows,
+  to_regclass('public.social_post_feed') is not null as feed,
+  to_regclass('public.social_following_post_feed') is not null as following_feed,
+  to_regprocedure('public.create_social_post(uuid,text)') is not null as create_post,
+  to_regprocedure('public.set_social_post_like_notify(uuid,uuid,boolean)') is not null as like_action,
+  to_regprocedure('public.create_social_comment(uuid,uuid,text)') is not null as comment_action,
+  to_regprocedure('public.set_user_follow(uuid,uuid,boolean)') is not null as follow_action,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='app_notifications' and column_name='target_type') as notice_targets,
+  (select count(*)::int from pg_policies where schemaname='public' and tablename in ('social_posts','social_post_likes','social_comments','social_follows') and policyname='verified_device_required' and permissive='RESTRICTIVE')=4 as device_gate;`;
+ let socialState=(await query(socialStateSql))[0];
+ const socialRecorded=history.some(m=>m.version==='20261219090000'&&m.name==='social_experience_foundation');
+ const socialObjects=['posts','likes','comments','follows','feed','following_feed','create_post','like_action','comment_action','follow_action','notice_targets','device_gate'];
+ if(socialRecorded){
+  if(!socialState||!socialObjects.every(key=>socialState[key]===true))throw new Error('Social migration history exists but the social schema or access controls are incomplete. Stop and review.');
+  log('Social experience migration is already installed; skipping schema changes.');
+ }else{
+  if(socialState&&socialObjects.some(key=>socialState[key]===true))throw new Error('Social objects exist without a matching migration record. Automatic replay is blocked; review the database with its owner.');
+  if(!apply)throw new Error('Social experience migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261219090000_social_experience_foundation.sql');
+  const schema=sql.replace(/^(?:--[^\n]*\n)*begin;\s*/,'').replace(/commit;\s*$/,'');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+'\ninsert into supabase_migrations.schema_migrations(version,name,statements) values(\'20261219090000\',\'social_experience_foundation\',array['+quote(sql)+']);\\ncommit;');
+  socialState=(await query(socialStateSql))[0];
+  if(!socialState||!socialObjects.every(key=>socialState[key]===true))throw new Error('Social schema checks failed. Stop and review deployment before continuing.');
+  log('Social experience schema, feed views, notifications and device-session policies verified.');
+ }
+ const socialPhotoStateSql = `select
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='social_posts' and column_name='media_id') as post_media,
+  exists(select 1 from pg_constraint where conrelid='public.app_media'::regclass and conname='app_media_purpose_check' and pg_get_constraintdef(oid) like '%social%') as social_media_purpose,
+  to_regprocedure('public.create_social_post(uuid,text,uuid)') is not null as photo_post_action;`;
+ let socialPhotoState=(await query(socialPhotoStateSql))[0];
+ const socialPhotoRecorded=history.some(m=>m.version==='20261219120000'&&m.name==='social_post_photos');
+ const socialPhotoObjects=['post_media','social_media_purpose','photo_post_action'];
+ if(socialPhotoRecorded){
+  if(!socialPhotoState||!socialPhotoObjects.every(key=>socialPhotoState[key]===true))throw new Error('Social photo migration history exists but its schema is incomplete. Stop and review.');
+  log('Social photo migration is already installed; skipping schema changes.');
+ }else{
+  if(socialPhotoState&&socialPhotoObjects.some(key=>socialPhotoState[key]===true))throw new Error('Social photo objects exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('Social photo migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261219120000_social_post_photos.sql');
+  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261219120000','social_post_photos',array[${quote(sql)}]);\ncommit;`);
+  socialPhotoState=(await query(socialPhotoStateSql))[0];
+  if(!socialPhotoState||!socialPhotoObjects.every(key=>socialPhotoState[key]===true))throw new Error('Social photo schema checks failed. Stop and review deployment before continuing.');
+  log('Social photo media binding and private upload schema verified.');
+ }
+ const studentDirectoryStateSql = `select
+  to_regclass('public.institutions') is not null as institution_table,
+  to_regclass('public.institution_campuses') is not null as campus_table,
+  to_regclass('public.student_profiles') is not null as student_table,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='account_type') as account_type,
+  exists(select 1 from pg_trigger where tgrelid='auth.users'::regclass and tgname='on_auth_user_created' and not tgisinternal) as signup_trigger,
+  exists(select 1 from pg_policies where schemaname='public' and tablename='institutions' and policyname='institutions_public_directory') as directory_policy,
+  exists(select 1 from pg_policies where schemaname='public' and tablename='institution_campuses' and policyname='campuses_public_directory') as campus_policy,
+  exists(select 1 from pg_policies where schemaname='public' and tablename='student_profiles' and policyname='student_profiles_select_own') as student_owner_policy,
+  (select relrowsecurity from pg_class where oid='public.institutions'::regclass) as directory_rls,
+  (select relrowsecurity from pg_class where oid='public.institution_campuses'::regclass) as campus_rls,
+  (select relrowsecurity from pg_class where oid='public.student_profiles'::regclass) as student_rls;`;
+ let studentDirectoryState=(await query(studentDirectoryStateSql))[0];
+ const studentDirectoryRecorded=history.some(m=>m.version==='20261221010000'&&m.name==='student_registration_directory');
+ const studentDirectoryObjects=['institution_table','campus_table','student_table','account_type','signup_trigger','directory_policy','campus_policy','student_owner_policy','directory_rls','campus_rls','student_rls'];
+ if(studentDirectoryRecorded){
+  if(!studentDirectoryState||!studentDirectoryObjects.every(key=>studentDirectoryState[key]===true))throw new Error('Student registration migration history exists but its schema or access controls are incomplete. Stop and review.');
+  log('Student registration and institution directory migration is already installed; skipping schema changes.');
+ }else{
+  if(studentDirectoryState&&studentDirectoryObjects.some(key=>studentDirectoryState[key]===true))throw new Error('Student registration objects exist without a matching migration record. Automatic replay is blocked; review the database with its owner.');
+  if(!apply)throw new Error('Student registration and institution directory migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261221010000_student_registration_directory.sql');
+  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261221010000','student_registration_directory',array[${quote(sql)}]);\ncommit;`);
+  studentDirectoryState=(await query(studentDirectoryStateSql))[0];
+  if(!studentDirectoryState||!studentDirectoryObjects.every(key=>studentDirectoryState[key]===true))throw new Error('Student registration schema checks failed. Stop and review deployment before publishing the app.');
+  log('Student account classification, private student profile and approved institution directory installed.');
+ }
+ const studentDirectoryGrants=(await query(`select
+  has_any_column_privilege('anon','public.institutions','SELECT') as anon_directory_read,
+  has_table_privilege('anon','public.institutions','INSERT') as anon_directory_insert,
+  has_any_column_privilege('authenticated','public.institution_campuses','SELECT') as campus_read,
+  has_table_privilege('authenticated','public.institution_campuses','UPDATE') as campus_update,
+  has_any_column_privilege('authenticated','public.student_profiles','SELECT') as student_self_read,
+  has_table_privilege('authenticated','public.student_profiles','INSERT') as student_insert,
+  has_table_privilege('authenticated','public.student_profiles','UPDATE') as student_update,
+  has_column_privilege('authenticated','public.profiles','account_type','SELECT') as account_type_read,
+  has_column_privilege('authenticated','public.profiles','account_type','UPDATE') as account_type_update;`))[0];
+ if(!studentDirectoryGrants||studentDirectoryGrants.anon_directory_read!==true||studentDirectoryGrants.anon_directory_insert!==false||studentDirectoryGrants.campus_read!==true||studentDirectoryGrants.campus_update!==false||studentDirectoryGrants.student_self_read!==true||studentDirectoryGrants.student_insert!==false||studentDirectoryGrants.student_update!==false||studentDirectoryGrants.account_type_read!==true||studentDirectoryGrants.account_type_update!==false)throw new Error('Unexpected institution directory, student profile or account-type grants. Stop and review.');
+ log('Public catalog is read-only; student verification and account type remain server-managed.');
+ const studentAcademicStateSql = `select
+  to_regclass('public.student_verifications') is not null as application_table,
+  to_regclass('public.student_verification_documents') is not null as document_table,
+  to_regprocedure('public.start_student_verification(uuid,date,text,text,text,boolean)') is not null as start_action,
+  to_regprocedure('public.reserve_student_verification_document(uuid,uuid,text,text,integer)') is not null as reserve_action,
+  to_regprocedure('public.complete_student_verification_document(uuid,uuid)') is not null as complete_action,
+  to_regprocedure('public.submit_student_verification(uuid,uuid)') is not null as submit_action,
+  to_regprocedure('public.review_student_verification(uuid,uuid,text,text,text)') is not null as review_action,
+  exists(select 1 from pg_trigger where tgrelid='public.student_verification_documents'::regclass and tgname='queue_student_verification_delete' and not tgisinternal) as delete_queue_trigger,
+  (select relrowsecurity from pg_class where oid='public.student_verifications'::regclass) as application_rls,
+  (select relrowsecurity from pg_class where oid='public.student_verification_documents'::regclass) as document_rls;`;
+ let studentAcademicState=(await query(studentAcademicStateSql))[0];
+ const studentAcademicRecorded=history.some(m=>m.version==='20261222010000'&&m.name==='student_academic_verification');
+ const studentAcademicObjects=['application_table','document_table','start_action','reserve_action','complete_action','submit_action','review_action','delete_queue_trigger','application_rls','document_rls'];
+ if(studentAcademicRecorded){
+  if(!studentAcademicState||!studentAcademicObjects.every(key=>studentAcademicState[key]===true))throw new Error('Student academic verification history exists but its schema or access controls are incomplete. Stop and review.');
+  log('Student academic verification migration is already installed; skipping schema changes.');
+ }else{
+  if(studentAcademicState&&studentAcademicObjects.some(key=>studentAcademicState[key]===true))throw new Error('Student academic verification objects exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('Student academic verification migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261222010000_student_academic_verification.sql');
+  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261222010000','student_academic_verification',array[${quote(sql)}]);\ncommit;`);
+  studentAcademicState=(await query(studentAcademicStateSql))[0];
+  if(!studentAcademicState||!studentAcademicObjects.every(key=>studentAcademicState[key]===true))throw new Error('Student academic verification checks failed. Stop and review deployment before publishing.');
+  log('Student academic applications, private documents and independent review RPCs installed.');
+ }
+ const studentAcademicGrants=(await query(`select
+  has_table_privilege('authenticated','public.student_verifications','SELECT') as application_read,
+  has_table_privilege('authenticated','public.student_verifications','INSERT') as application_insert,
+  has_table_privilege('authenticated','public.student_verifications','UPDATE') as application_update,
+  has_table_privilege('authenticated','public.student_verification_documents','SELECT') as document_read,
+  has_table_privilege('authenticated','public.student_verification_documents','INSERT') as document_insert,
+  has_table_privilege('authenticated','public.student_verification_documents','UPDATE') as document_update,
+  has_function_privilege('authenticated','public.start_student_verification(uuid,date,text,text,text,boolean)','EXECUTE') as start_rpc,
+  has_function_privilege('authenticated','public.review_student_verification(uuid,uuid,text,text,text)','EXECUTE') as review_rpc;`))[0];
+ if(!studentAcademicGrants||studentAcademicGrants.application_read!==false||studentAcademicGrants.application_insert!==false||studentAcademicGrants.application_update!==false||studentAcademicGrants.document_read!==false||studentAcademicGrants.document_insert!==false||studentAcademicGrants.document_update!==false||studentAcademicGrants.start_rpc!==false||studentAcademicGrants.review_rpc!==false)throw new Error('Unexpected browser grants for student academic verification. Stop and review.');
+ log('Student academic tables and review entry points remain server-only.');
+ const socialGrants=(await query(`select
+  has_table_privilege('authenticated','public.social_posts','SELECT') as browser_posts,
+  has_table_privilege('authenticated','public.social_post_likes','SELECT') as browser_likes,
+  has_table_privilege('authenticated','public.social_comments','SELECT') as browser_comments,
+  has_table_privilege('authenticated','public.social_follows','SELECT') as browser_follows,
+  has_table_privilege('authenticated','public.social_post_feed','SELECT') as browser_feed,
+  has_function_privilege('authenticated','public.create_social_post(uuid,text)','EXECUTE') as browser_write,
+  has_table_privilege('authenticated','public.app_media','SELECT') as browser_media,
+  has_function_privilege('authenticated','public.create_social_post(uuid,text,uuid)','EXECUTE') as browser_photo_write;`))[0];
+ if(!socialGrants||['browser_posts','browser_likes','browser_comments','browser_follows','browser_feed','browser_write','browser_media','browser_photo_write'].some(key=>socialGrants[key]!==false))throw new Error('Unexpected browser access to social tables or functions. Stop and review.');
+ log('Social base tables and privileged RPCs remain server-only.');
+ return {ready:true};
+}
+if(import.meta.main){try{await prepareBackend({token:Deno.env.get('SUPABASE_ACCESS_TOKEN'),projectRef:Deno.env.get('SUPABASE_PROJECT_REF'),apply:Deno.args.includes('--apply')});}catch(error){console.error(error instanceof Error?error.message:'Backend preparation failed.');Deno.exit(1);}}

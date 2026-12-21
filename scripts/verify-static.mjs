@@ -1,0 +1,215 @@
+import { readFile, readdir, stat } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+
+const root = new URL('../', import.meta.url);
+let app = await readFile(new URL('src/App.tsx', root), 'utf8') + await readFile(new URL('src/components/ProductWorkspace.tsx', root), 'utf8') + await readFile(new URL('src/components/productHelp.tsx', root), 'utf8');
+app += await readFile(new URL('src/components/operationGuides.ts', root), 'utf8');
+const client = await readFile(new URL('src/lib/supabase.ts', root), 'utf8');
+const service = await readFile(new URL('src/services/signalApi.ts', root), 'utf8');
+const reportService = await readFile(new URL('src/services/reportApi.ts', root), 'utf8');
+const reportFunction = await readFile(new URL('supabase/functions/submit-report/index.ts', root), 'utf8');
+const publicFeed = await readFile(new URL('src/services/publicFeed.ts', root), 'utf8');
+const proposalService = await readFile(new URL('src/services/proposalApi.ts', root), 'utf8');
+const contactService = await readFile(new URL('src/services/contactApi.ts', root), 'utf8');
+const providerService = await readFile(new URL('src/services/providerApi.ts', root), 'utf8');
+const privacyService = await readFile(new URL('src/services/privacyApi.ts', root), 'utf8');
+const main = await readFile(new URL('src/main.tsx', root), 'utf8');
+const indexHtml = await readFile(new URL('index.html', root), 'utf8');
+const capacitorConfig = await readFile(new URL('capacitor.config.ts', root), 'utf8');
+const packageJson = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
+const migration = await readFile(new URL('supabase/migrations/20261018221340_secure_foundation.sql', root), 'utf8');
+const hardeningMigration = await readFile(new URL('supabase/migrations/20261018221342_default_privilege_hardening.sql', root), 'utf8');
+const hardeningTests = await readFile(new URL('supabase/tests/rls_hardening_test.sql', root), 'utf8');
+const productMigration = await readFile(new URL('supabase/migrations/20261018221344_product_domains.sql', root), 'utf8');
+const productTests = await readFile(new URL('supabase/tests/product_domains_test.sql', root), 'utf8');
+const communityMigration = await readFile(new URL('supabase/migrations/20261104040507_professional_communities.sql', root), 'utf8');
+const migrationFiles = await readdir(new URL('supabase/migrations/', root));
+const obsoleteMigrationFiles = [
+  '20261024100000_professional_communities.sql',
+  '20261104000000_community_category_revoke.sql',
+  '20261104020000_admin_only_audit_log.sql',
+  '20261105000000_owner_workflows.sql',
+];
+const databaseScript = await readFile(new URL('scripts/test-database.mjs', root), 'utf8');
+const deployScript = await readFile(new URL('scripts/deploy-backend.mjs', root), 'utf8');
+const productService = await readFile(new URL('src/services/productApi.ts', root), 'utf8');
+const backendReadme = await readFile(new URL('supabase/README.md', root), 'utf8');
+const edgeFunctions = await readdir(new URL('supabase/functions/', root), { withFileTypes: true });
+const svgFiles = (await readdir(new URL('design/figma-import/', root))).filter((name) => name.endsWith('.svg'));
+const envExample = await readFile(new URL('.env.example', root), 'utf8');
+const testSql = await readFile(new URL('supabase/tests/rls_test.sql', root), 'utf8');
+const releaseMeta = JSON.parse(await readFile(new URL('website/release.json', root), 'utf8'));
+const websiteJs = await readFile(new URL('website/assets/site.js', root), 'utf8');
+const websiteHtml = await readFile(new URL('website/index.html', root), 'utf8');
+const privacyRequestFunction = await readFile(new URL('supabase/functions/submit-privacy-request/index.ts', root), 'utf8');
+const providerListFunction = await readFile(new URL('supabase/functions/get-provider-proposals/index.ts', root), 'utf8');
+const studentDirectoryMigration = await readFile(new URL('supabase/migrations/20261221010000_student_registration_directory.sql', root), 'utf8');
+const studentVerificationMigration = await readFile(new URL('supabase/migrations/20261222010000_student_academic_verification.sql', root), 'utf8');
+const studentVerificationPanel = await readFile(new URL('src/components/StudentVerificationPanel.tsx', root), 'utf8');
+const studentVerificationReview = await readFile(new URL('src/components/StudentVerificationReview.tsx', root), 'utf8');
+const studentVerificationService = await readFile(new URL('src/services/studentVerificationApi.ts', root), 'utf8');
+const productFunction = await readFile(new URL('supabase/functions/product-api/index.ts', root), 'utf8');
+
+assert.ok(app.includes('readInitialScreen') && app.includes('restorableScreens'), 'Safe deep links must restore on refresh while transient drafts remain non-restorable.');
+assert.ok(!app.includes("if (_event === 'SIGNED_IN')"), 'Successful sign-in must not unexpectedly redirect users away from Account.');
+for (const obsolete of obsoleteMigrationFiles) assert.ok(!migrationFiles.includes(obsolete), `Obsolete migration must be removed to prevent duplicate SQL: ${obsolete}`);
+for (const testFile of [
+  'browser-auth.mjs', 'browser-settings.mjs', 'browser-kyc.mjs', 'browser-messaging.mjs', 'browser-social-photos.mjs', 'browser-social-business.mjs',
+  'browser-session-lock.mjs', 'browser-screen-guides.mjs', 'browser-product-actions.mjs',
+  'browser-reliability.mjs', 'browser-submissions.mjs',
+]) {
+  const testSource = await readFile(new URL(`tests/${testFile}`, root), 'utf8');
+  assert.ok(testSource.includes('https://localhost/#account'), `${testFile} must explicitly open the Account route before testing account/authentication UI.`);
+}
+
+for (const route of ["'home'", "'create'", "'review'", "'submitted'", "'explore'", "'proposal'", "'contact'", "'provider'", "'trust'", "'privacy'", "'account'", "'services'", "'communities'", "'news'", "'earn'", "'crypto'"]) {
+  assert.ok(app.includes(route), `Missing screen route ${route}`);
+}
+for (const guardrail of [
+  'SERVICE UNAVAILABLE',
+  'I confirm I am aged 18 or older.',
+  'Submissions unavailable',
+  'not a purchase, order or binding commitment',
+  'No live summaries to search',
+  'Recipient',
+  'Proposal unavailable',
+  'Submit for moderation',
+]) assert.ok(app.includes(guardrail), `Missing prototype guardrail/content: ${guardrail}`);
+
+assert.ok(packageJson.dependencies['@supabase/supabase-js'], 'Supabase JS client dependency must exist.');
+assert.ok(studentDirectoryMigration.includes('create table public.institutions') && studentDirectoryMigration.includes('None')===false, 'The institution directory migration must be database-backed and must not seed unreviewed schools.');
+assert.ok(studentVerificationMigration.includes('guardian_consent_at') && studentVerificationMigration.includes('guardian_consent_required') && studentVerificationMigration.includes('student_verification_status'), 'Under-18 student verification must require guardian consent and preserve academic status separately.');
+assert.ok(studentVerificationPanel.includes('Student academic verification') && studentVerificationPanel.includes('guardianConsent') && studentVerificationReview.includes('Student academic review queue'), 'The student account UI and staff review queue must be connected.');
+assert.ok(studentVerificationService.includes('reserve_student_verification_document') && studentVerificationService.includes('verification-private'), 'Student evidence uploads must use the private verification storage flow.');
+assert.ok(productFunction.includes('get_student_verification_queue') && productFunction.includes('review_student_verification') && productFunction.includes('ageStatus') && productFunction.includes('sellingAllowed'), 'The product API must expose separate student, age and selling eligibility statuses.');
+assert.ok(client.includes('VITE_SUPABASE_PUBLISHABLE_KEY') && client.includes('VITE_SUPABASE_ANON_KEY'), 'Frontend should support publishable/legacy anon keys.');
+assert.ok(client.includes('YOUR_PROJECT_REF|REPLACE_ME|CHANGE_ME') && client.includes("!value.startsWith('sb_secret_')"), 'Example placeholders and obvious secret keys must not mark the frontend as configured.');
+assert.ok(!/VITE_SUPABASE_(?:SECRET|SERVICE_ROLE)/.test(client), 'Secret keys must never be read by the frontend client.');
+assert.ok(service.includes("functions.invoke('submit-need'"), 'Need submission must use the Edge Function.');
+assert.ok(service.includes('idempotencyKey = crypto.randomUUID()') && app.includes('submissionRequestRef.current.key'), 'Retry of the same draft must reuse its idempotency key.');
+assert.ok(reportService.includes("functions.invoke('submit-report'"), 'Report API must route through its Edge Function, not direct table inserts.');
+assert.ok(publicFeed.includes("readAppFeed<PublicNeedSummary>('need_summary_feed'") && publicFeed.includes("readAppFeed<PublicProposal>('public_proposal_feed'") && !publicFeed.includes(".from('needs')"), 'Frontend discovery must only query the allowlisted privacy-gated summary/proposal views.');
+assert.ok(proposalService.includes("functions.invoke('set-proposal-interest'") && app.includes('LIVE PUBLISHED TERMS') && app.includes('Save interest'), 'Live proposal terms and non-binding interest must be connected through the Edge Function.');
+assert.ok(app.includes("targetType: 'proposal'") && app.includes('Report proposal'), 'Live proposals must offer an actual-target report action.');
+assert.ok(app.includes('If group membership changes') && app.includes('summary is removed until it is checked again'), 'Discovery UI must explain why published summaries can disappear after membership changes.');
+assert.ok(contactService.includes("functions.invoke('get-contact-consent-status'") && contactService.includes("functions.invoke('set-contact-consent'") && app.includes('I explicitly authorise'), 'Proposal-specific consent must be server-backed, explicit and status-checked.');
+assert.ok(providerService.includes("functions.invoke('get-provider-proposals'") && providerService.includes("functions.invoke('get-consented-contact'") && app.includes('Request audited contact access'), 'Provider contact access must use server-side ownership, consent, privacy and audit checks.');
+assert.ok(app.includes('cleared after one minute') && app.includes('Hide contact details'), 'Revealed contact details need a temporary UI view and an immediate hide control.');
+assert.ok(privacyService.includes("functions.invoke('submit-privacy-request'") && app.includes('Submit privacy request') && app.includes('does not automatically export data'), 'Privacy rights requests must be idempotent, tracked and honest about non-automatic fulfillment.');
+assert.ok(privacyRequestFunction.includes('authenticateRequest(req)') && privacyRequestFunction.includes("admin.rpc('submit_privacy_request'") && privacyRequestFunction.includes("req.headers.get('x-idempotency-key')"), 'Privacy request intake must validate the caller JWT and use the idempotent service-only RPC.');
+assert.ok(providerListFunction.includes('authenticateRequest(req)') && providerListFunction.includes("admin.rpc('get_provider_proposals'"), 'Provider proposals must be selected through authenticated server-side ownership filtering.');
+assert.ok(packageJson.dependencies['@capacitor/core']?.startsWith('8.'), 'Capacitor 8 runtime should be configured.');
+assert.ok(packageJson.devDependencies['@capacitor/cli']?.startsWith('8.') && packageJson.dependencies['@capacitor/android']?.startsWith('8.'), 'Capacitor CLI and Android platform should be configured.');
+assert.ok(capacitorConfig.includes("appId: 'ng.projectsignal.app'") && capacitorConfig.includes("webDir: 'dist'"), 'Native Android app ID and build output must be configured.');
+assert.ok(!main.includes('serviceWorker.register') && !indexHtml.includes('rel="manifest"'), 'The app must not register a PWA service worker or link a web app manifest.');
+assert.equal(releaseMeta.status, 'development', 'Public release status must stay in development until verified.');
+assert.equal(releaseMeta.apkUrl, null, 'No APK link should exist before a signed release.');
+assert.equal(releaseMeta.playStoreUrl, null, 'No Play Store link should exist before the listing is published.');
+assert.ok(websiteJs.includes('validHash') && websiteJs.includes('validSize') && websiteJs.includes("status === 'released'"), 'Website must gate direct APK links on a release status, checksum and file size.');
+const lowerWebsiteHtml = websiteHtml.toLowerCase();
+assert.ok(lowerWebsiteHtml.includes('services') && lowerWebsiteHtml.includes('communities') && lowerWebsiteHtml.includes('news') && lowerWebsiteHtml.includes('crypto earn'), 'Public website must describe the agreed product areas.');
+assert.ok(svgFiles.length >= 13, 'Expected thirteen prepared Figma-import SVG screens.');
+assert.ok(app.includes('Find a service that fits.') && app.includes('A place to learn from others.') && app.includes('Know what has been checked.') && app.includes('Take part in paid research.') && app.includes('Find campaigns reviewed by the team.'), 'Each new product area must use plain-language screen copy.');
+assert.ok(app.includes('Project Signal does not provide a wallet') && app.includes('Rewards are not guaranteed income') && app.includes('Your listing was sent for review') === false, 'Product copy must keep crypto custody out of scope and avoid promising earnings.');
+assert.ok(productService.includes("functions.invoke('product-api'") && productFunction.includes('authenticateRequest(req)'), 'Product mutations must use the authenticated product Edge Function.');
+assert.ok(productFunction.includes('APP_ALLOWED_ORIGINS') && productFunction.includes('This origin is not allowed.') && !productFunction.includes("'Access-Control-Allow-Origin': '*'"), 'The new product API must use an origin allowlist rather than wildcard CORS.');
+for (const marker of ['service_listing_feed','community_directory','news_feed','funded_campaign_feed','crypto_campaign_feed','apply_to_campaign','review_campaign_evidence','review_news_submission','request_reward_payout','verified_payout_destination_required','adult_verification_required','public.service_user_has_role','create_service_inquiry','send_service_message','update_service_inquiry_status','submit_service_review','review_service_review','review_campaign_application','submit_campaign_appeal','review_campaign_appeal']) assert.ok(productMigration.includes(marker), `Missing product domain security marker: ${marker}`);
+assert.ok(productTests.includes('browser cannot insert a service listing directly') && productTests.includes('all product domain tables have RLS enabled') && productTests.includes('authenticated users cannot call the privileged campaign workflow RPC directly') && productTests.includes('users cannot self-verify payout destinations'), 'Product domain tests must cover direct writes, RLS and privileged RPC access.');
+assert.ok(productService.includes('fetchMyServiceInquiries') && app.includes('Adult verification is required to apply') && app.includes('Service messages') && app.includes('Send review for moderation') && app.includes('Submit appeal') && app.includes('Report story'), 'Services messaging, eligible reviews, and product-domain reporting must be connected in the UI.');
+assert.ok(communityMigration.includes("'signal-service-community'") && communityMigration.includes("'technology-phone-repairs'") && communityMigration.includes("'occupation_verified'"), 'Community migration must seed the shared group and trade groups.');
+for (const marker of ['request_community_occupation_access','review_community_occupation_request','approved_trade_group_access_required','revoke_trade_community_access_after_kyc_change','community_occupation_requests_one_open_idx']) assert.ok(communityMigration.includes(marker), `Missing trade-group access control: ${marker}`);
+assert.ok(communityMigration.includes('create policy verified_device_required') && deployScript.includes('20261104040507') && deployScript.includes('professional_groups'), 'Professional groups must retain device-session security and be included in the backend deployment checks.');
+const ownerMigration = await readFile(new URL('supabase/migrations/20261104052014_owner_workflows_v0_6_19.sql', root), 'utf8');
+const auditMigration = await readFile(new URL('supabase/migrations/20261104064037_admin_only_audit_log.sql', root), 'utf8');
+assert.ok(ownerMigration.includes('manage_owned_service_listing') && ownerMigration.includes('resubmit_news_submission') && auditMigration.includes("service_user_has_role(p_actor_user_id, 'admin')"), 'Owner workflows and administrator-only audit migration must be packaged.');
+assert.ok(productFunction.includes("manage_owned_service_listing") && productFunction.includes("resubmit_news_submission"), 'Product API must expose the owner workflow actions.');
+assert.ok(app.includes('request_community_occupation_access') && app.includes('communityOccupationRequests') && app.includes('Work verification required') && app.includes('Group rules'), 'Community UI must support occupation requests, plain-language rules and moderator decisions.');
+assert.ok(databaseScript.includes('trade group cannot be joined without moderator approval') && databaseScript.includes('pending request is not enough to join a trade group') && databaseScript.includes('approval adds the member to the trade group'), 'Database tests must cover trade-group access controls.');
+
+for (const marker of [
+  'alter table public.%I enable row level security',
+  'revoke all on all tables in schema public from anon, authenticated',
+  'create table public.idempotency_records',
+  'pg_advisory_xact_lock',
+  "public.service_user_has_role(p_actor_user_id, 'moderator')",
+  'create view public.need_summary_feed',
+  'create view public.public_proposal_feed',
+  'distinct ds.user_id',
+  'context_reidentification_passed = false',
+  'set published_at = null, privacy_review_passed = false',
+  'privacy_review_passed = true',
+  'public.authorize_contact_access',
+  'public.get_contact_consent_status',
+  'public.get_provider_proposals',
+  'public.submit_privacy_request',
+  'active_consents_revoked',
+  'privacy_request_rate_limited',
+  'privacy_request_created',
+  'email_contact_not_configured',
+  'contact_email_unavailable',
+  'v_appeal_until',
+  "'consented_contact_accessed'",
+  "'audit_log_viewed'",
+  "'need_appeal_submitted'",
+  'revoke all on function public.submit_need',
+  'grant execute on function public.submit_need',
+]) assert.ok(migration.includes(marker), `Missing backend security marker: ${marker}`);
+
+assert.ok(!/select u\.email into v_email from auth\.users/i.test(migration), 'Consent access must never silently fall back to the account-login email.');
+assert.ok(!/jsonb_build_object\(\s*'requester_id',\s*v_consent\.requester_id/i.test(migration), 'Provider contact responses must not expose an internal requester UUID.');
+assert.ok(migration.includes('least recently accessed consent first'), 'Repeated provider contact access should rotate among eligible consents rather than always selecting the newest.');
+assert.ok(migration.includes('Audit approved-provider workspace reads even when the eligible proposal list is empty') && testSql.includes('empty provider proposal list access is still audited'), 'Provider list access must be logged even when privacy filtering leaves no eligible offers.');
+assert.ok(!/grant\s+select\s+on\s+public\.(?:audit_events|moderation_cases|moderation_actions)\s+to\s+authenticated/i.test(migration), 'Privileged audit/case tables must not be directly readable by browser roles.');
+assert.ok(!/grant\s+insert\s+on\s+public\.needs\s+to\s+authenticated/i.test(migration), 'Needs must be inserted through the server-side submission path.');
+assert.ok(!/grant\s+update\s*\([^)]*\)\s+on\s+public\.needs\s+to\s+authenticated/i.test(migration), 'Need edits must be server-side and audited.');
+assert.ok(envExample.includes('NEVER place the following in this file'), 'Environment example must warn against secret leakage.');
+assert.ok(backendReadme.includes('must not be replayed') && backendReadme.includes('sixteen migration files') && backendReadme.includes('fourteen already recorded') && backendReadme.includes('20261104040507_professional_communities.sql') && backendReadme.includes('20261104040517_community_category_revoke.sql'), 'Backend setup must identify the connected deployment and prevent migration replay.');
+assert.ok(/select\s+plan\(\d+\)/i.test(testSql), 'Database RLS tests should declare their expected assertion count.');
+const declaredPlan = Number(testSql.match(/select\s+plan\((\d+)\)/i)?.[1]);
+const assertionCount = [...testSql.matchAll(/^select\s+(?:is|ok|pass|fail|throws_ok|lives_ok|results_eq|isnt|like|unlike)\s*\(/gim)].length;
+assert.equal(declaredPlan, assertionCount, 'pgTAP plan count must match the number of test assertions.');
+assert.ok(migration.includes('count(distinct ds.user_id)') && testSql.includes('summary is immediately suppressed after unique count falls below five') && testSql.includes('invalidates the previous contextual privacy review') && testSql.includes('unpublishes the old summary pending a fresh review'), 'Public feed and database tests must guard live unique-person counts and require re-review after membership changes.');
+assert.ok(hardeningMigration.includes('revoke all on tables from anon, authenticated') && hardeningMigration.includes('revoke execute on functions from public'), 'Default privileges must not expose future public-schema objects to browser roles.');
+assert.ok(hardeningTests.includes('every current public base table has row level security enabled') && /select\s+plan\(5\)/i.test(hardeningTests), 'Dedicated RLS hardening tests must cover all public base tables and sensitive grants.');
+assert.ok(/revoke\s+insert\s+on\s+public\.privacy_requests\s+from\s+anon,\s*authenticated/i.test(migration) && testSql.includes('browser cannot bypass the privacy request Edge Function') && testSql.includes('requester cannot view another account privacy requests'), 'Privacy request history must be requester-only and direct browser writes must be denied.');
+assert.ok(testSql.includes('provider cannot use a login email as fallback') && testSql.includes('contact update records consent revocation history') && testSql.includes('successful contact access is audited') && testSql.includes('approval response has no appeal deadline') && testSql.includes('approval review record has no appeal deadline') && testSql.includes('provider proposal list removes offers as soon as the linked demand summary becomes unsafe') && testSql.includes('provider proposal listing is server-only') && testSql.includes('provider contact retrieval rotates to a separately consenting requester not yet accessed') && testSql.includes('retry with the same privacy request key does not create a duplicate') && testSql.includes('browser cannot bypass the privacy request Edge Function'), 'RLS test suite must cover contact email consent/revocation/access audits, live provider-list gating and appeal deadline correctness.');
+
+// Ensure every configured Edge Function has source code on disk.
+const config = await readFile(new URL('supabase/config.toml', root), 'utf8');
+const configuredFunctions = [...config.matchAll(/^\[functions\.([^\]]+)\]/gm)].map((m) => m[1]);
+const functionBlocks = config.split(/\n(?=\[)/).filter((block) => /^\[functions\./.test(block.trimStart()));
+assert.equal(functionBlocks.length, configuredFunctions.length, 'Each configured Edge Function must have a separate config block.');
+for (const block of functionBlocks) { const publicFeedBlock = /^\[functions\.(public-feed|kyc-api|messaging-api|device-access)\]/.test(block.trimStart()); assert.ok(publicFeedBlock ? /verify_jwt\s*=\s*false/.test(block) : /verify_jwt\s*=\s*true/.test(block), 'Authenticated functions require gateway JWT validation; the public feed checks its app key and optional session in-handler.'); }
+for (const fn of configuredFunctions) {
+  assert.ok(await stat(new URL(`supabase/functions/${fn}/index.ts`, root)).then(() => true).catch(() => false), `Configured Edge Function missing source: ${fn}`);
+}
+for (const dirent of edgeFunctions.filter((entry) => entry.isDirectory() && entry.name !== '_shared')) {
+  assert.ok(await stat(new URL(`supabase/functions/${dirent.name}/index.ts`, root)).then(() => true).catch(() => false), `Function directory missing index.ts: ${dirent.name}`);
+}
+
+const communityWorkspace = await readFile(new URL('src/components/ProductWorkspace.tsx', root), 'utf8');
+assert.ok(communityWorkspace.includes('communitySearch') && communityWorkspace.includes('communityCategory') && communityWorkspace.includes('filteredCommunities'), 'Community discovery must support live text search and category filtering.');
+assert.ok(communityWorkspace.includes('Search groups') && communityWorkspace.includes('Filter groups by category') && communityWorkspace.includes('No groups match your search') && communityWorkspace.includes('Clear filters'), 'Community discovery filters must be accessible, show result counts and provide an empty-state reset.');
+assert.ok(communityWorkspace.includes('communityFeedSort') && communityWorkspace.includes('Sort group discussions') && communityWorkspace.includes('Newest first') && communityWorkspace.includes('Oldest first'), 'Community discussions must support accessible newest/oldest sorting.');
+assert.ok(communityWorkspace.includes('refreshCommunityFeed') && communityWorkspace.includes('Refresh feed') && communityWorkspace.includes('Group discussions are up to date.'), 'Community discussions must provide a working refresh action with feedback.');
+assert.ok(communityWorkspace.includes('communityPostSearch') && communityWorkspace.includes('Search discussions') && communityWorkspace.includes('No discussions match your search') && communityWorkspace.includes('Clear search'), 'Group discussions must support accessible post and author search with an empty-state reset.');
+assert.ok(communityWorkspace.includes('communityPostDraft') && communityWorkspace.includes('2,400 characters') && communityWorkspace.includes('aria-live="polite"') && communityWorkspace.includes('!communityPostDraft.trim()'), 'Group discussion composer must show an accessible character count and prevent blank submissions.');
+
+const socialComponent = await readFile(new URL('src/components/SocialFeedScreen.tsx', root), 'utf8');
+const socialMigration = await readFile(new URL('supabase/migrations/20261219090000_social_experience_foundation.sql', root), 'utf8');
+const socialApi = await readFile(new URL('supabase/functions/product-api/index.ts', root), 'utf8');
+const socialMessaging = await readFile(new URL('supabase/functions/messaging-api/index.ts', root), 'utf8');
+const socialPhotoMigration = await readFile(new URL('supabase/migrations/20261219120000_social_post_photos.sql', root), 'utf8');
+const socialPhotoBrowser = await readFile(new URL('tests/browser-social-photos.mjs', root), 'utf8');
+const socialBusinessBrowser = await readFile(new URL('tests/browser-social-business.mjs', root), 'utf8');
+assert.ok(socialMigration.includes('social_posts') && socialMigration.includes('social_post_likes') && socialMigration.includes('social_comments') && socialMigration.includes('social_follows'), 'Social schema must include posts, likes, comments and follows.');
+assert.ok(socialMigration.includes('social_following_post_feed') && socialMigration.includes('on conflict do nothing') && socialMigration.includes('app_notifications'), 'Following feed and idempotent social notifications must be implemented.');
+assert.ok(reportService.includes("'social_post'") && reportFunction.includes("'social_post'") && socialComponent.includes('Report'), 'Social posts must support the existing moderation/report workflow.');
+assert.ok(socialApi.includes('create_social_post') && socialApi.includes('set_social_post_like_notify') && socialApi.includes('create_social_comment') && socialApi.includes('set_user_follow'), 'Social writes must be routed through the authenticated product API.');
+assert.ok(socialMessaging.includes('target_type,target_id') && socialComponent.includes('Publish post') && socialComponent.includes('Following') && socialComponent.includes('Comment'), 'Social UI and notification destinations must be connected.');
+assert.ok(socialPhotoMigration.includes("purpose in ('chat','news','social')") && socialPhotoMigration.includes('media_id') && socialPhotoMigration.includes('bound_at'), 'Social photos must use the existing private media store and bind uploads to one post.');
+assert.ok(socialMessaging.includes('read_social_media') && socialMessaging.includes('createSignedUrl(photo.data.object_path,120)') && socialComponent.includes('uploadToSignedUrl') && socialComponent.includes('<PrivatePhoto id={post.media_id} social/>'), 'Social photo uploads and reads must use short-lived signed URLs with post visibility checks.');
+assert.ok(socialPhotoBrowser.includes('reserve_media') && socialPhotoBrowser.includes('read_social_media') && socialPhotoBrowser.includes('uploadToSignedUrl')===false, 'Social photo browser test must exercise the reservation, completion and read API flow.');
+assert.ok(socialApi.includes(".eq('status', 'approved')") && socialApi.includes('.limit(3)') && socialApi.includes('businesses: businesses ?? []') && socialComponent.includes('profile.businesses') && socialBusinessBrowser.includes('Yaba Repairs'), 'Social profiles must expose only a small set of approved business listings with browser coverage.');
+
+console.log(`Static verification passed: ${svgFiles.length} Figma import screens, Capacitor Android configuration and no-PWA checks, ${configuredFunctions.length} configured Edge Functions, safe public feeds, proposal interest/report forms, requester consent UI, provider-owned proposal listing and audited contact access, idempotent privacy-rights intake, Supabase client guardrails, SQL/RLS/idempotency/audit markers.`);

@@ -1,0 +1,29 @@
+{
+  "version": "0.6.10",
+  "build": "passed under Deno",
+  "android_sync": "passed; one current app bundle",
+  "android_xml": "parsed",
+  "http_assertions": 25,
+  "database_assertions": 127,
+  "image_header_assertions": 7,
+  "push_worker_fixture_assertions": 26,
+  "backend_deployment_guards": "passed with fixtures",
+  "device_notification_adapter": "passed with fixtures",
+  "browser_suites": {
+    "auth": "passed with fixtures",
+    "admin": "passed with fixtures",
+    "settings": "passed with fixtures",
+    "kyc": "passed with fixtures",
+    "messaging": "passed with fixtures"
+  },
+  "source_migrations": 9,
+  "source_functions": 22,
+  "hosted_messaging_deployment": "unconfirmed after expired request and timeouts",
+  "last_confirmed_hosted_migrations": 8,
+  "last_confirmed_hosted_functions": 21,
+  "native_apk_compilation": "not verified",
+  "gmail_delivery": "not verified",
+  "fcm_delivery": "not configured or verified",
+  "real_identity_or_message_data_used": false,
+  "sdk_setup_hotfix": "setup-android v3 \u2192 v4 after hosted obsolete tools package failure; YAML/shell syntax passed, hosted rerun pending"
+}

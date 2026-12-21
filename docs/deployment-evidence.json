@@ -1,0 +1,43 @@
+{
+  "project_ref": "gnzjjlwkzouppyrmxtoq",
+  "package_version": "0.6.5",
+  "runtime": "Deno",
+  "migration_versions": [
+    "20261018221340_secure_foundation",
+    "20261018221342_default_privilege_hardening",
+    "20261018221344_product_domains",
+    "20261018221356_operational_hardening",
+    "20261018222215_production_controls",
+    "20261018223425_active_staff_mfa"
+  ],
+  "functions": {
+    "_shared/http.ts": "7a4c73cd40ed2b94eaadf397d6617e4322f047f4133722871721367a9c26e536",
+    "close-need/index.ts": "66dad0a90cc25b5b142991d27129a84ecca3d02bddbdeb326bb6a5010f8d8c32",
+    "edit-need/index.ts": "512b80f325c5ee280831dfc0b977ff06ec17d590e19e361847192d9c6ce1fd2e",
+    "get-appeal-queue/index.ts": "af54b5a339f8d18ef8ca05b2d0beabd3d00d9d84e27ad24a0542a0a1cc740426",
+    "get-consented-contact/index.ts": "9a322f292fca9dd8c7311925376122cf90d594e9e484d8559604b9b3e1a30daa",
+    "get-contact-consent-status/index.ts": "8375d9a6be7f1775cbbfee64ccf09ea25ea4daebc9faaeb1cdfd247679740200",
+    "get-moderation-queue/index.ts": "4359b4d9b89c3178ead93f5a5556d59fcb76ad982a8c97abac6691b472c6fde0",
+    "get-provider-proposals/index.ts": "adc444425a65faeb810df3170006ec28f648e12ba78f8d25feb0d36dc63c8251",
+    "get-report-queue/index.ts": "89a6f5ccdc4de4fdb597586f42c9eeb364ddf422863f6d480ab6b9135835bc42",
+    "product-api/index.ts": "370afdbf92b27dea5366e1bba56ee728008e0341370b2f7295c6a2294b1af945",
+    "public-feed/index.ts": "af7de63300c33cd9f66e242226e1518ba58807309d807d1d9b0357112c7604c4",
+    "read-audit-log/index.ts": "9bc6d64a0f81f4e3393a064324ac60a148ed6ba2b8575001304bb524cb99b30d",
+    "review-appeal/index.ts": "4231449d4b0e0100789b45966909669d753e57574b97e441b5e403a1bdb56ebc",
+    "review-need/index.ts": "7812828a79891dbcaf6fdf9e59e56df50a0b25085dc04f80beb480b5f73495b1",
+    "review-report/index.ts": "e674dd085bff66550d54a126fe532e5df08bc1484f0266c9918283de8ffdc128",
+    "set-contact-consent/index.ts": "4ee942dcee0c9280a32f4bd0be6a632c9578fa092ebae04803580a7343b702ce",
+    "set-proposal-interest/index.ts": "ef1e431f15a53adfcf676899fd8e4ffcbf79a69067f8f57e2e0d45b3eb10e873",
+    "submit-need/index.ts": "91ab60f05977facd58d2aa3cea07a921966e4e4b03463d03b5a3ebb41521d9f2",
+    "submit-need-appeal/index.ts": "867e783ce33c1b1c407d865d78d9b0ada7e4fdda58d91c9ed23d1cf10be4a50a",
+    "submit-privacy-request/index.ts": "ac108c496e1a7dd4ceac5e71f3e4c2dbb498ae8e04c8346b084f1b7a133a34b1",
+    "submit-report/index.ts": "5b7f1dbd04dd96575cc5573b0513943e83ba5a7c22a8022f6cc41de9075e1d6c"
+  },
+  "checks": {
+    "database_assertions": 58,
+    "http_assertions": 25,
+    "live_catalog_assertions": 4,
+    "signed_apk": false,
+    "admin_accounts": 0
+  }
+}

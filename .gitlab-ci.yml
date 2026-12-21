@@ -1,0 +1,35 @@
+stages:
+  - verify
+
+default:
+  image: denoland/deno:2.9.6
+  interruptible: true
+  cache:
+    key:
+      files:
+        - deno.json
+        - package-lock.json
+    paths:
+      - .deno/
+      - node_modules/
+
+variables:
+  DENO_DIR: "$CI_PROJECT_DIR/.deno"
+  DENO_NO_UPDATE_CHECK: "1"
+  NO_COLOR: "1"
+
+project-signal-verification:
+  stage: verify
+  timeout: 40m
+  script:
+    - deno --version
+    - deno install --node-modules-dir=auto --allow-scripts=npm:esbuild
+    - deno task test
+    - deno task build
+    - deno task test:browser:install
+    - deno task test:browser
+  artifacts:
+    when: always
+    expire_in: 1 day
+    paths:
+      - dist/

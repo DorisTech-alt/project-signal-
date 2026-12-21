@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+const code=ts.transpileModule(readFileSync(new URL('../src/lib/deviceNotifications.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const values=new Map(),listeners=new Map(),actions=[];let configured=false,permission='prompt',prompts=0,registers=0,unregisters=0;let holdRegistration=false,releaseRegistration;const events=new EventTarget();let readyCount=0;events.addEventListener('signal:push-ready',()=>readyCount++);
+const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+const push={addListener:async(name,fn)=>listeners.set(name,fn),createChannel:async()=>{},checkPermissions:async()=>({receive:permission}),requestPermissions:async()=>{prompts++;permission='granted';return {receive:permission};},register:async()=>{registers++;listeners.get('registration')({value:'fixture-device-token'});},unregister:async()=>{unregisters++;},removeAllDeliveredNotifications:async()=>{}};
+const imports={'@capacitor/core':{Capacitor:{getPlatform:()=> 'android'}},'@capacitor/push-notifications':{PushNotifications:push},'../services/messagingApi':{messagingAction:async body=>{actions.push(body.action);if(body.action==='register_device'&&holdRegistration)await new Promise(resolve=>releaseRegistration=resolve);return body.action==='push_status'?{configured}:{saved:true};}}};
+const module={exports:{}};new Function('require','module','exports','localStorage','window',code)(name=>imports[name],module,module.exports,storage,events);
+const api=module.exports;
+await assert.rejects(api.enableDeviceNotifications(),/Firebase/);assert.equal(prompts,0);assert.equal(registers,0);
+configured=true;await assert.rejects(api.enableDeviceNotifications({requestPermission:false}),/blocked/);assert.equal(prompts,0);assert.equal(registers,0);
+await api.enableDeviceNotifications();await Promise.resolve();assert.equal(prompts,1);assert.equal(registers,1);assert.equal(values.get('signal:push-enabled'),'on');
+await api.disableDeviceNotifications();assert.equal(unregisters,1);assert.equal(values.has('signal:push-enabled'),false);
+const previous=actions.filter(a=>a==='register_device').length;listeners.get('registration')({value:'late-token'});await Promise.resolve();assert.equal(actions.filter(a=>a==='register_device').length,previous);
+holdRegistration=true;const beforeReady=readyCount;await api.enableDeviceNotifications();assert.equal(typeof releaseRegistration,'function');await api.disableDeviceNotifications();releaseRegistration();for(let i=0;i<8;i++)await Promise.resolve();assert.equal(values.has('signal:push-enabled'),false);assert.equal(readyCount,beforeReady,'In-flight registration cannot re-enable disabled notifications');assert.ok(actions.filter(a=>a==='disable_device').length>=3,'Late registration is disabled again server-side');
+console.log('Device notification adapter checks passed: in-flight registration cannot undo disable; missing provider blocks registration, resume does not prompt, explicit consent registers, disable unregisters and late token events cannot re-enable it. Native responses are fixtures.');

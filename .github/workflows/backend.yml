@@ -1,0 +1,57 @@
+name: Backend update
+on:
+  workflow_dispatch:
+    inputs:
+      apply_migration:
+        description: Apply reviewed database migrations if missing
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: signal-backend-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_TELEMETRY_DISABLED: '1'
+      DO_NOT_TRACK: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.6
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.121.0
+      - name: Install dependencies and verify source
+        run: |
+          deno install --node-modules-dir=auto --allow-scripts=npm:esbuild
+          deno task test
+      - name: Prepare database upgrade
+        env:
+          APPLY_MIGRATION: ${{ inputs.apply_migration }}
+        run: |
+          if [ "$APPLY_MIGRATION" = 'true' ]; then
+            deno run --allow-env=SUPABASE_ACCESS_TOKEN,SUPABASE_PROJECT_REF --allow-read=supabase/migrations --allow-net=api.supabase.com scripts/deploy-backend.mjs --apply
+          else
+            deno run --allow-env=SUPABASE_ACCESS_TOKEN,SUPABASE_PROJECT_REF --allow-read=supabase/migrations --allow-net=api.supabase.com scripts/deploy-backend.mjs
+          fi
+      - name: Deploy reviewed functions
+        run: |
+          supabase functions deploy public-feed --project-ref "$SUPABASE_PROJECT_REF" --use-api
+          supabase functions deploy device-access --project-ref "$SUPABASE_PROJECT_REF" --use-api
+          supabase functions deploy messaging-api --project-ref "$SUPABASE_PROJECT_REF" --use-api
+          supabase functions deploy kyc-api --project-ref "$SUPABASE_PROJECT_REF" --use-api
+          supabase functions deploy product-api --project-ref "$SUPABASE_PROJECT_REF" --use-api
+      - name: Verify deployment access controls
+        run: deno run --allow-env=SUPABASE_ACCESS_TOKEN,SUPABASE_PROJECT_REF --allow-read=supabase/migrations --allow-net=api.supabase.com scripts/deploy-backend.mjs
+      - name: Check app feeds against the deployed backend
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: deno task test:live

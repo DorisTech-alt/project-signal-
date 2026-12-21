@@ -1,0 +1,107 @@
+name: Android verification and APK
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Build a signed release (requires signing secrets)
+        type: boolean
+        default: false
+      live_login:
+        description: Test an existing dedicated account against the live backend
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.6
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Configure optional Android push
+        env:
+          FIREBASE_CONFIG: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$FIREBASE_CONFIG" ]; then printf '%s' "$FIREBASE_CONFIG" | base64 --decode > android/app/google-services.json; fi
+      - name: Install app dependencies
+        run: deno install --node-modules-dir=auto --allow-scripts=npm:esbuild
+      - name: Run regression checks
+        run: deno task test
+      - name: Install browser test runtime
+        run: deno task test:browser:install
+      - name: Build web assets and sync Android
+        run: deno task android:sync
+      - name: Test authentication, settings, messaging and notifications
+        run: deno task test:browser
+      - name: Test the live dedicated account
+        if: inputs.live_login == true
+        env:
+          TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+        run: |
+          test -n "$TEST_USER_EMAIL" && test -n "$TEST_USER_PASSWORD" || { echo 'Dedicated test-account secrets are required.'; exit 1; }
+          deno task test:live
+      - name: Configure release signing
+        if: inputs.release == true
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SIGNING_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SIGNING_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_BASE64" && test -n "$STORE_PASSWORD" && test -n "$SIGNING_ALIAS" && test -n "$SIGNING_PASSWORD" || { echo 'All four Android signing secrets are required.'; exit 1; }
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          chmod 600 "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: Compile and lint debug APK
+        if: inputs.release != true
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew --no-daemon lintDebug testDebugUnitTest assembleDebug
+      - name: Compile and lint signed release APK
+        if: inputs.release == true
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: chmod +x gradlew && ./gradlew --no-daemon lintRelease testReleaseUnitTest assembleRelease bundleRelease
+      - name: Verify APK signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          find android/app/build/outputs/apk -name '*.apk' -print0 | while IFS= read -r -d '' apk; do "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$apk"; done
+      - name: Generate checksums
+        run: find android/app/build/outputs -type f \( -name '*.apk' -o -name '*.aab' \) -exec sha256sum {} + > android/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: project-signal-android-${{ github.run_number }}
+          if-no-files-found: error
+          path: |
+            android/app/build/outputs/apk/**/*.apk
+            android/app/build/outputs/bundle/**/*.aab
+            android/app/build/reports/lint-results-*.html
+            android/SHA256SUMS.txt
+      - name: Delete temporary signing file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"

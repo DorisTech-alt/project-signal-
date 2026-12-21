@@ -1,0 +1,13 @@
+{
+  "status": "development",
+  "version": null,
+  "releaseDate": null,
+  "minimumAndroid": "To be confirmed during device testing",
+  "apkUrl": null,
+  "apkBytes": null,
+  "sha256": null,
+  "playStoreUrl": null,
+  "changelogUrl": "./release-notes.html",
+  "privacyUrl": "./privacy.html",
+  "supportEmail": null
+}

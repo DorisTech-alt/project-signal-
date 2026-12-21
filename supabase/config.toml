@@ -1,0 +1,91 @@
+# Project Signal connected backend.
+project_id = "gnzjjlwkzouppyrmxtoq"
+
+[api]
+enabled = true
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 500
+
+[db]
+major_version = 17
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://127.0.0.1:5173", "http://localhost:5173"]
+enable_signup = true
+# Keep email confirmation settings aligned with the real operating model before any pilot.
+
+[functions.submit-need]
+verify_jwt = true
+
+[functions.close-need]
+verify_jwt = true
+
+[functions.set-proposal-interest]
+verify_jwt = true
+
+[functions.set-contact-consent]
+verify_jwt = true
+
+[functions.get-consented-contact]
+verify_jwt = true
+
+[functions.edit-need]
+verify_jwt = true
+
+[functions.get-moderation-queue]
+verify_jwt = true
+
+[functions.review-need]
+verify_jwt = true
+
+[functions.read-audit-log]
+verify_jwt = true
+
+[functions.submit-need-appeal]
+verify_jwt = true
+
+[functions.get-appeal-queue]
+verify_jwt = true
+
+[functions.review-appeal]
+verify_jwt = true
+
+[functions.submit-report]
+verify_jwt = true
+
+[functions.get-report-queue]
+verify_jwt = true
+
+[functions.review-report]
+verify_jwt = true
+
+[functions.get-contact-consent-status]
+verify_jwt = true
+
+[functions.get-provider-proposals]
+verify_jwt = true
+
+[functions.submit-privacy-request]
+verify_jwt = true
+
+[functions.product-api]
+verify_jwt = true
+
+# App key checked in-handler; authenticated feeds also verify the user JWT.
+[functions.public-feed]
+verify_jwt = false
+
+# Caller sessions are verified in-handler; scheduled retention uses a scoped Vault token.
+[functions.kyc-api]
+verify_jwt = false
+
+# Sessions or the scoped worker token are verified in-handler.
+[functions.messaging-api]
+verify_jwt = false
+
+# Password-first sessions and OTP proof tokens are independently verified in-handler.
+[functions.device-access]
+verify_jwt = false

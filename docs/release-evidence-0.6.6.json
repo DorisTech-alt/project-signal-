@@ -1,0 +1,20 @@
+{
+  "package_version": "0.6.6",
+  "reviewed_at": "2026-10-18T22:55:16.152305+00:00",
+  "local_checks": {
+    "build": "passed under Deno",
+    "capacitor_sync": "passed under Deno",
+    "http_assertions": 25,
+    "database_assertions": 58,
+    "browser_auth": "passed under Deno with fixtures",
+    "browser_staff": "passed with fixtures",
+    "mobile_desktop": "passed 320/390/1440",
+    "workflow_yaml_and_shell_syntax": "passed"
+  },
+  "native_compile": "blocked: Gradle download unavailable, Android SDK and JDK 21 absent",
+  "hosted_github_workflow": "not yet run",
+  "administrator_account": "no matching account found; bootstrap prepared",
+  "real_login_and_email_delivery": "not verified",
+  "physical_haptics": "not verified",
+  "backend_changes_this_release": false
+}

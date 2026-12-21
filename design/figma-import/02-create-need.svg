@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844">
+<defs><filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="5" stdDeviation="8" flood-color="#193746" flood-opacity=".08"/></filter></defs>
+<rect x="0" y="0" width="390" height="844" rx="0" fill="#F6F8FA" stroke="none" stroke-width="1"/>
+<text x="195.0" y="35" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#607382" text-anchor="middle" letter-spacing="1.5">02  /  CREATE A NEED</text>
+<rect x="24" y="54" width="342" height="748" rx="28" fill="#FFFFFF" stroke="#DCE5E9" stroke-width="1" filter="url(#shadow)"/>
+<text x="45" y="80" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#152C3B" text-anchor="start" letter-spacing="0">9:41</text>
+<text x="346" y="80" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="700" fill="#152C3B" text-anchor="end" letter-spacing="0">●  ▰</text>
+<line x1="24" y1="95" x2="366" y2="95" stroke="#DCE5E9" stroke-width="1" stroke-linecap="round"/>
+<circle cx="49" cy="119" r="13" fill="#087F72" stroke="none" stroke-width="1"/>
+<circle cx="49" cy="119" r="5" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="69" y="124" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="800" fill="#152C3B" text-anchor="start" letter-spacing="0">Signal</text>
+<text x="343" y="124" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#607382" text-anchor="end" letter-spacing="0">•••</text>
+<text x="44" y="153" font-family="Inter, Arial, sans-serif" font-size="9" font-weight="800" fill="#087F72" text-anchor="start" letter-spacing="1">STEP 1 OF 2</text>
+<text x="44" y="181" font-family="Inter, Arial, sans-serif" font-size="23" font-weight="800" fill="#152C3B" text-anchor="start">
+<tspan x="44" dy="0">Describe the need</tspan>
+</text>
+<text x="44" y="205" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="400" fill="#607382" text-anchor="start" letter-spacing="0">Tell us about the problem, not personal details.</text>
+<text x="44" y="236" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#152C3B" text-anchor="start" letter-spacing="0">What do you need?</text>
+<rect x="42" y="247" width="306" height="93" rx="10" fill="#FFFFFF" stroke="#DCE5E9" stroke-width="1"/>
+<text x="55" y="270" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#8495A0" text-anchor="start">
+<tspan x="55" dy="0">e.g. affordable transport after</tspan>
+<tspan x="55" dy="17">evening classes…</tspan>
+</text>
+<text x="44" y="350" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#152C3B" text-anchor="start" letter-spacing="0">Broad area</text>
+<rect x="42" y="361" width="306" height="43" rx="10" fill="#FFFFFF" stroke="#DCE5E9" stroke-width="1"/>
+<text x="55" y="388" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#8495A0" text-anchor="start" letter-spacing="0">Choose a campus / community area</text>
+<text x="329" y="403" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#607382" text-anchor="start" letter-spacing="0">⌄</text>
+<text x="44" y="427" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#152C3B" text-anchor="start" letter-spacing="0">Category</text>
+<rect x="42" y="438" width="306" height="43" rx="10" fill="#FFFFFF" stroke="#DCE5E9" stroke-width="1"/>
+<text x="55" y="465" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#607382" text-anchor="start" letter-spacing="0">Choose after research</text>
+<text x="329" y="482" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#607382" text-anchor="start" letter-spacing="0">⌄</text>
+<text x="44" y="505" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#152C3B" text-anchor="start" letter-spacing="0">How often does this come up?</text>
+<rect x="42" y="518" width="80" height="32" rx="16.0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="82.0" y="537.74" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#607382" text-anchor="middle" letter-spacing="0">Once</text>
+<rect x="131" y="518" width="99" height="32" rx="16.0" fill="#DDF5EF" stroke="none" stroke-width="1"/>
+<text x="180.5" y="537.74" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#087F72" text-anchor="middle" letter-spacing="0">Sometimes</text>
+<rect x="239" y="518" width="109" height="32" rx="16.0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="293.5" y="537.74" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#607382" text-anchor="middle" letter-spacing="0">Often</text>
+<text x="44" y="569" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#152C3B" text-anchor="start" letter-spacing="0">Budget (optional)</text>
+<rect x="42" y="580" width="148" height="41" rx="10" fill="#FFFFFF" stroke="#DCE5E9" stroke-width="1"/>
+<text x="55" y="605" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#8495A0" text-anchor="start" letter-spacing="0">Minimum ₦</text>
+<rect x="200" y="580" width="148" height="41" rx="10" fill="#FFFFFF" stroke="#DCE5E9" stroke-width="1"/>
+<text x="213" y="605" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#8495A0" text-anchor="start" letter-spacing="0">Maximum ₦</text>
+<text x="44" y="639" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#152C3B" text-anchor="start" letter-spacing="0">Timing (optional)</text>
+<rect x="42" y="650" width="306" height="35" rx="10" fill="#FFFFFF" stroke="#DCE5E9" stroke-width="1"/>
+<text x="55" y="673" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="400" fill="#8495A0" text-anchor="start" letter-spacing="0">Choose a timeframe</text>
+<text x="329" y="673" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#607382" text-anchor="start" letter-spacing="0">⌄</text>
+<rect x="42" y="695" width="306" height="34" rx="12" fill="#087F72" stroke="none" stroke-width="1"/>
+<text x="195.0" y="716.2" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle" letter-spacing="0">Review need</text>
+<text x="195" y="730" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="400" fill="#152C3B" text-anchor="start" letter-spacing="0"></text>
+<line x1="24" y1="740" x2="366" y2="740" stroke="#DCE5E9" stroke-width="1" stroke-linecap="round"/>
+<text x="195" y="774" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="500" fill="#607382" text-anchor="middle" letter-spacing="0">You can edit or close this need later.</text>
+</svg>

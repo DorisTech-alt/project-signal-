@@ -1,0 +1,29 @@
+{
+  "version": "0.6.9",
+  "build": "passed under Deno",
+  "android_sync": "passed under Deno",
+  "edge_typecheck": "passed",
+  "static_and_website": "passed",
+  "http_assertions": 25,
+  "database_assertions": 85,
+  "image_header_assertions": 7,
+  "browser_suites": {
+    "auth": "passed with fixtures",
+    "staff": "passed with fixtures",
+    "settings": "passed with fixtures",
+    "kyc": "passed with synthetic fixtures"
+  },
+  "hosted_migrations": 8,
+  "hosted_functions": 21,
+  "kyc_live_denials": {
+    "anonymous": 401,
+    "unapproved_origin": 403,
+    "invalid_maintenance_token": 401
+  },
+  "retention_empty_queue_http": 200,
+  "real_applicant_evidence_used": false,
+  "native_apk_compilation": "not verified",
+  "gmail_delivery": "not verified",
+  "nimc_or_liveness_provider": "not integrated",
+  "bank_transfer_provider": "not integrated"
+}

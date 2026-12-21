@@ -1,0 +1,7 @@
+# Supabase backend — Project Signal 0.6.19
+
+This source tree contains sixteen migration files (fourteen already recorded and two social migrations pending) and twenty-three Edge Function sources. The connected project has fourteen migrations recorded. The social-experience and social-photo migrations are pending; the guarded Backend update workflow applies them in order only when explicitly enabled. The three latest community/owner migrations (`20261104040507_professional_communities.sql`, `20261104040517_community_category_revoke.sql`, `20261104052014_owner_workflows_v0_6_19.sql`) have filenames aligned to their actual remote migration versions; do not rename them or replay them under alternate timestamps. Existing production migrations must not be replayed.
+
+Use the guarded **Backend update** GitHub workflow to verify the existing project and deploy the checked-in Edge Functions. It updates `product-api`, whose current source includes provider listing edit/withdraw and editorial resubmission actions. The audit reader is admin-only and has no `PUBLIC`, `anon` or `authenticated` execute grant.
+
+Use `deno task test` for repeatable checks. `bootstrap-admin.sql` is an owner-operated setup script, not an automatic migration. Default CORS origins permit the native app. For a deployed web app, configure `APP_ALLOWED_ORIGINS` with the actual HTTPS web origin and `https://localhost`. Never put server credentials in frontend configuration.

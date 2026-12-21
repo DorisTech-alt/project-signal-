@@ -1,0 +1,27 @@
+{
+  "version": "0.6.12",
+  "android_version_code": 612,
+  "signup": "name/email/password then email OTP confirmation",
+  "login": "email/password; server-verified email OTP for unknown installation",
+  "recovery": "isolated recovery code, password update, return to login",
+  "device_trust_days": 30,
+  "migrations": 10,
+  "edge_functions": 23,
+  "build": "passed under Deno",
+  "android_sync": "passed; source only, native compile unverified",
+  "http_assertions": 25,
+  "device_access_assertions": 18,
+  "database_assertions": 140,
+  "image_header_assertions": 7,
+  "push_worker_assertions": 26,
+  "browser_suites": {
+    "auth": "passed with fixtures",
+    "admin": "passed with fixtures",
+    "settings": "passed with fixtures",
+    "kyc": "passed with fixtures",
+    "messaging": "passed with fixtures"
+  },
+  "hosted_device_deployment": "unverified; owner workflow required",
+  "live_email_delivery": "unverified",
+  "hosted_advisors": "request timed out"
+}

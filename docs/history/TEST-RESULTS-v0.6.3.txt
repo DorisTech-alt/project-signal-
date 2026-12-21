@@ -1,0 +1,20 @@
+Project Signal v0.6.3 — verification ledger
+Date: 2026-10-16
+
+PASSED
+- `npm test`: static source/security guardrails passed.
+- `npm test`: website release tests passed (3 HTML pages, 25 local references; development links stay disabled; release URL/hash/size validation passed).
+- TypeScript syntax transpilation: App.tsx, productApi.ts, reportApi.ts, product-api Edge Function, and submit-report Edge Function produced zero transpile diagnostics.
+- Archive/source file checks will be run after packaging.
+
+NOT RUN / BLOCKED
+- `npm install`: timed out in the authoring environment; dependencies are not present.
+- `npm run typecheck`: cannot be certified; global `tsc` reports missing React, Supabase and Lucide modules/types. Syntax transpilation is not a semantic typecheck.
+- `npm run build`: not run successfully because dependency installation did not complete.
+- PostgreSQL migration execution and `supabase test db`: not run; no local PostgreSQL/Supabase CLI runtime is available in this environment.
+- Live Supabase auth/RLS/Edge Function integration: not run. The connected Supabase project visible during this task had zero tables and zero migration history and was not modified because its intended purpose was not confirmed.
+- Supabase Security Advisors: not run against a staging schema.
+- Capacitor Android project generation, APK/AAB build, signing and device QA: not run.
+- Figma canvas update: not completed; editable SVGs remain in the source package for import.
+
+Do not interpret this report as a security certification or release approval.
