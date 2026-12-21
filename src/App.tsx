@@ -356,7 +356,7 @@ function App() {
 
             {screen === 'messages' && <MessagingPanel key={currentUser?.id ?? 'guest'} user={currentUser} onAccount={()=>navTo('account')}/>}
             {screen === 'notifications' && <NotificationInbox key={currentUser?.id ?? 'guest'} user={currentUser} onAccount={()=>navTo('account')} onOpenNotice={openNotificationDestination}/>}
-            {screen === 'social' && <SocialFeedScreen key={currentUser?.id ?? 'guest'} user={currentUser} noticeTarget={socialTarget} onAccount={()=>navTo('account')}/>}
+            {screen === 'social' && <SocialFeedScreen key={currentUser?.id ?? 'guest'} user={currentUser} noticeTarget={socialTarget} onAccount={()=>{setAccountTab('profile');navTo('account');}}/>}
             {screen === 'home' && <HomeScreen onHelp={() => setHelpOpen(true)} onArea={navTo} onCreate={() => navTo('create')} onExplore={() => navTo('explore')} onProvider={() => navTo('provider')} onTrust={() => navTo('trust')} />}
             {screen === 'create' && <CreateScreen need={need} onUpdate={updateNeed} onSubmit={handleNeedForm} />}
             {screen === 'review' && <ReviewScreen need={need} over18={over18} setOver18={setOver18} understandsPreview={understandsPreview} setUnderstandsPreview={setUnderstandsPreview} connectedMode={isSupabaseConfigured} submitting={submissionBusy} signedIn={Boolean(currentUser)} onBack={() => navTo('create')} onSubmit={completePreviewSubmission} />}
