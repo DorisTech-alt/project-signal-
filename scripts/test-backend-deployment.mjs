@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import {prepareBackend} from './deploy-backend.mjs';
 import {readFile} from 'node:fs/promises';
 const baseline=['20261018221340','20261018221342','20261018221344','20261018221356','20261018222215','20261018223425','20261018233355','20261018233417'].map(version=>({version,name:'foundation'}));
-let installed=false,recorded=false,writes=0,granted=false,deviceInstalled=false,deviceRecorded=false,communityInstalled=false,categoryInstalled=false,socialInstalled=false,socialRecorded=false,socialPhotoInstalled=false,socialPhotoRecorded=false,studentDirectoryInstalled=false,studentDirectoryRecorded=false,studentAcademicInstalled=false,studentAcademicRecorded=false,badStudentGrants=false;
+let installed=false,recorded=false,writes=0,granted=false,deviceInstalled=false,deviceRecorded=false,communityInstalled=false,categoryInstalled=false,socialInstalled=false,socialRecorded=false,socialPhotoInstalled=false,socialPhotoRecorded=false,studentDirectoryInstalled=false,studentDirectoryRecorded=false,studentAcademicInstalled=false,studentAcademicRecorded=false,badStudentGrants=false,timestampedSocialHistory=false;
 const queryFn=async sql=>{
-	 if(sql.startsWith('select version'))return [...baseline,...(recorded?[{version:'20261019032619',name:'messaging_notifications_media'}]:[]),...(deviceRecorded?[{version:'20261019090623',name:'device_email_verification'}]:[]),...(communityInstalled?[{version:'20261104040507',name:'professional_communities'}]:[]),...(categoryInstalled?[{version:'20261104040517',name:'community_category_revoke'}]:[]),...(socialRecorded?[{version:'20261219090000',name:'social_experience_foundation'}]:[]),...(socialPhotoRecorded?[{version:'20261219120000',name:'social_post_photos'}]:[]),...(studentDirectoryRecorded?[{version:'20261221010000',name:'student_registration_directory'}]:[]),...(studentAcademicRecorded?[{version:'20261222010000',name:'student_academic_verification'}]:[])];
+	 if(sql.startsWith('select version'))return [...baseline,...(recorded?[{version:'20261019032619',name:'messaging_notifications_media'}]:[]),...(deviceRecorded?[{version:'20261019090623',name:'device_email_verification'}]:[]),...(communityInstalled?[{version:'20261104040507',name:'professional_communities'}]:[]),...(categoryInstalled?[{version:'20261104040517',name:'community_category_revoke'}]:[]),...(socialRecorded?[{version:timestampedSocialHistory?'20261219121727':'20261219090000',name:'social_experience_foundation'}]:[]),...(socialPhotoRecorded?[{version:timestampedSocialHistory?'20261219121746':'20261219120000',name:'social_post_photos'}]:[]),...(studentDirectoryRecorded?[{version:'20261221010000',name:'student_registration_directory'}]:[]),...(studentAcademicRecorded?[{version:'20261222010000',name:'student_academic_verification'}]:[])];
  if(sql.includes(' as device_installed'))return [{device_installed:deviceInstalled,device_action:deviceInstalled,device_policy:deviceInstalled}];
  if(sql.includes(' as trust_read'))return [{trust_read:false,trust_write:false,ungated_tables:0}];
 	 if(sql.startsWith('select to_regclass'))return [{installed,actions:installed,worker:installed,bucket:installed,schedule:installed}];
@@ -24,6 +24,9 @@ const args={token:'fixture-token',projectRef:'gnzjjlwkzouppyrmxtoq',queryFn,read
 await assert.rejects(prepareBackend(args),/pending/);assert.equal(writes,0);
 assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});assert.equal(writes,8);
 await prepareBackend({...args,apply:true});assert.equal(writes,8);
+timestampedSocialHistory=true;
+await prepareBackend(args);assert.equal(writes,8);
+timestampedSocialHistory=false;
 socialRecorded=false;
 await assert.rejects(prepareBackend({...args,apply:true}),/Social objects exist without a matching migration record.*posts=true.*device_gate=true.*Related migration history: 20261219120000:social_post_photos/);
 assert.equal(writes,8);

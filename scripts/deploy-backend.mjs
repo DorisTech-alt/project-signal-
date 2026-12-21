@@ -131,7 +131,7 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   exists(select 1 from information_schema.columns where table_schema='public' and table_name='app_notifications' and column_name='target_type') as notice_targets,
   (select count(*)::int from pg_policies where schemaname='public' and tablename in ('social_posts','social_post_likes','social_comments','social_follows') and policyname='verified_device_required' and permissive='RESTRICTIVE')=4 as device_gate;`;
  let socialState=(await query(socialStateSql))[0];
- const socialRecorded=history.some(m=>m.version==='20261219090000'&&m.name==='social_experience_foundation');
+ const socialRecorded=history.some(m=>m.name==='social_experience_foundation');
  const socialObjects=['posts','likes','comments','follows','feed','following_feed','create_post','like_action','comment_action','follow_action','notice_targets','device_gate'];
  const describeSocialState=state=>socialObjects.map(key=>`${key}=${state?.[key]===true}`).join(', ');
  if(socialRecorded){
@@ -156,7 +156,7 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   exists(select 1 from pg_constraint where conrelid='public.app_media'::regclass and conname='app_media_purpose_check' and pg_get_constraintdef(oid) like '%social%') as social_media_purpose,
   to_regprocedure('public.create_social_post(uuid,text,uuid)') is not null as photo_post_action;`;
  let socialPhotoState=(await query(socialPhotoStateSql))[0];
- const socialPhotoRecorded=history.some(m=>m.version==='20261219120000'&&m.name==='social_post_photos');
+ const socialPhotoRecorded=history.some(m=>m.name==='social_post_photos');
  const socialPhotoObjects=['post_media','social_media_purpose','photo_post_action'];
  if(socialPhotoRecorded){
   if(!socialPhotoState||!socialPhotoObjects.every(key=>socialPhotoState[key]===true))throw new Error('Social photo migration history exists but its schema is incomplete. Stop and review.');
