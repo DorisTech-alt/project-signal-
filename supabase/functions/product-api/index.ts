@@ -449,7 +449,7 @@ async function handleProductRequest(req: Request): Promise<Response> {
     }
 
     if (action === 'get_student_verification_queue') {
-      requireStudentReviewerAccess(roles);
+      requireStudentReviewerAccess(roles, aal);
       const { data: applications, error } = await caller.from('student_verifications').select('id,user_id,course,academic_level,campus_name,status,submitted_at,decision_reason,retain_until,date_of_birth,guardian_consent_at').in('status',['submitted','under_review','approved']).order('submitted_at',{ascending:true}).limit(50);
       if (error) throw new Error('Student verification queue unavailable.');
       const result=[];
@@ -462,7 +462,7 @@ async function handleProductRequest(req: Request): Promise<Response> {
     }
 
     if (action === 'read_student_verification_document') {
-      requireStudentReviewerAccess(roles);
+      requireStudentReviewerAccess(roles, aal);
       const documentId = uuid(body.documentId, 'Document');
       const reason = text(body.reason,10,240,'Access reason');
       const { data: doc, error } = await caller.from('student_verification_documents').select('object_path,application_id,active,received_at,purged_at').eq('id',documentId).maybeSingle();
@@ -476,7 +476,7 @@ async function handleProductRequest(req: Request): Promise<Response> {
     }
 
     if (action === 'review_student_verification') {
-      requireStudentReviewerAccess(roles);
+      requireStudentReviewerAccess(roles, aal);
       const applicationId = uuid(body.applicationId, 'Student verification');
       const decision = text(body.decision, 8, 20, 'Decision');
       const reason = text(body.reason,10,1000,'Decision reason');
