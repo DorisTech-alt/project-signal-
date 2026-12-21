@@ -4,9 +4,9 @@ import { productAction } from '../services/productApi';
 type Tab = 'profile' | 'security' | 'verification' | 'staff';
 const tabs = [{key:'profile',label:'Profile',icon:UserRound},{key:'security',label:'Security',icon:ShieldCheck},{key:'verification',label:'Verification',icon:BadgeCheck},{key:'staff',label:'Staff tools',icon:Settings2}] as const;
 export default function AccountSections({ profile, security, verification, staff, initialTab = 'profile', onTabChange }: Record<Tab, ReactNode> & { initialTab?: Tab; onTabChange?: (tab: Tab) => void }) {
-  const [selected, setSelected] = useState<Tab>(initialTab), [canStaff, setCanStaff] = useState(false);
-  const selectTab = (tab: Tab) => { setSelected(tab); onTabChange?.(tab); };
-  useEffect(()=>setSelected(initialTab),[initialTab]);
+  const [canStaff, setCanStaff] = useState(false);
+  const selected = initialTab;
+  const selectTab = (tab: Tab) => onTabChange?.(tab);
   useEffect(()=>{window.dispatchEvent(new CustomEvent('signal:guide-context',{detail:selected==='profile'?'account':selected}));},[selected]);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   useEffect(() => {
