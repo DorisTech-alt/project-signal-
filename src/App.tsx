@@ -287,7 +287,7 @@ function App() {
     const content = `${item.title} ${item.body}`.toLocaleLowerCase();
     const kind = item.kind.toLocaleLowerCase();
     if (kind === 'chat' || content.includes('private message') || content.includes('conversation')) { navTo('messages'); return; }
-    if (content.includes('verification') || content.includes('identity check')) { setAccountTab('verification'); navTo('account'); return; }
+    if (content.includes('verification') || content.includes('identity check')) { navTo('account'); window.setTimeout(() => setAccountTab('verification'), 0); return; }
     if (content.includes('withdrawal') || content.includes('payout') || content.includes('reward')) { navTo('earn'); return; }
     if (content.includes('service listing') || content.includes('service approval')) { navTo('services'); return; }
     if (kind === 'social') { setSocialTarget(item.target_type && item.target_id ? {type:item.target_type,id:item.target_id} : null); navTo('social'); return; }
