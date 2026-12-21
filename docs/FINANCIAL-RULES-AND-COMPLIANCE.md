@@ -1,6 +1,6 @@
 # Project Signal Financial Rules and Compliance Specification
 
-**Version:** 0.1.2 (draft for review)  
+**Version:** 0.1.3 (draft for review)  
 **Prepared:** 21 December 2026  
 **Product:** Project Signal — Nigeria-first  
 **Status:** Design specification only; not legal advice, provider approval, or authorization to accept or disburse live funds.
@@ -227,17 +227,70 @@ Before a cycle opens, an authorized programme owner must publish and record:
 
 The cycle budget cannot exceed the amount actually approved and available for that programme.
 
-### 6.3 Fair scoring and abuse prevention
+### 6.3 Published contribution rubric
 
-- Evaluate useful, authentic contributions against a published rubric and human review.
-- Do not reward raw likes, follows, follower counts, invitations, paid plan status, or repeated low-quality posting by themselves.
+Use the following 100-point rubric as the default monthly assessment framework. Publish the rubric before each cycle opens. Any change applies prospectively to a future cycle and must be versioned.
+
+| Assessment area | Maximum points | What reviewers assess |
+| --- | ---: | --- |
+| Helpful and meaningful contributions | 25 | Accurate, relevant help that meaningfully assists other members |
+| Original and useful content | 20 | Original educational, creative, or community content with clear value |
+| Constructive participation | 15 | Respectful, relevant participation in discussions and activities |
+| Support for other members | 15 | Useful peer guidance, encouragement, and knowledge-sharing |
+| Consistency and genuine participation | 15 | Sustained, authentic participation across the cycle, not posting volume |
+| Safety and responsible conduct | 10 | Respect for community rules, privacy, inclusion, and safe participation |
+| **Total** | **100** | |
+
+Reviewers must use evidence relevant to the cycle and record concise reasons for material scoring decisions. A high score does not guarantee an award: available budget, eligibility, review, award caps, and approval still apply. The rubric is not a popularity contest.
+
+Do not award points merely for raw likes, views, follows, follower counts, comments, reposts, invitations, paid plan status, account age, school prestige, or repeated low-quality posting. Such signals may be used only as limited integrity/context indicators where necessary, never as a direct proxy for contribution quality. A member with a smaller audience must have an equal opportunity to qualify.
+
+There is no universal minimum post count or daily activity quota. Each cycle may publish reasonable participation and evidence requirements suited to its duration and programme capacity. Avoid rules that encourage spam, excessive screen time, or unnecessary personal-data collection.
+
+### 6.4 Fairness, integrity, and appeals
+
+- Evaluate useful, authentic contributions against the published rubric with human review; automated scoring may assist triage but must not make the final adverse decision alone.
 - Do not let subscription status, wealth, school prestige, or the ability to buy promotion influence award decisions.
 - Detect duplicate accounts, copied submissions, coordinated manipulation, harassment, spam, fake engagement, and attempts to game the scoring system.
-- Provide a reason for denial or adjustment and a reasonable appeal route.
-- Keep reviewer notes private and limited to what is necessary.
+- Apply proportionate action, explain material decisions, and provide a reasonable appeal/correction route with a reviewer who was not the original decision-maker where practical.
+- Keep reviewer notes private, factual, access-controlled, and limited to what is necessary.
+- Declare reviewer conflicts of interest and reassign conflicted cases.
 - Permit a programme pause when fraud, funding, safeguarding, or reviewer-capacity concerns arise.
 
-### 6.4 Award states
+### 6.5 Award allocation and no-guarantee rule
+
+Before the cycle begins, publish the total available budget, award categories or bands, maximum award per person, tie-break process, decision date, appeal window, and expected payout window. The programme owner and finance approver must confirm that awards fit within cleared funds. Do not invent fixed award amounts or recipient counts in this specification; set them in each approved cycle notice.
+
+If eligible candidates exceed the funded capacity, use the published rubric, documented tie-break rules, and review process. Do not promise a minimum award, guaranteed monthly income, or a payment merely for being active. If the cycle is paused or has no awards, explain the reason at programme level without exposing private applicant information.
+
+### 6.6 Referral policy — non-cash recognition only
+
+Project Signal may provide personal invite links or referral codes for organic community growth, but version one has no cash, wallet credit, subscription discount, token, prize draw entry, or other cash-equivalent referral reward.
+
+- Referral tracking is for attribution, abuse prevention, and measuring genuine voluntary growth.
+- A non-cash recognition badge or acknowledgement may be offered for verified, genuine community introductions under published rules.
+- Referral activity must not increase a monthly Signal Rewards score, scholarship score, academic-verification priority, moderation priority, or payout priority.
+- Do not reward mere installs, sign-ups, downloads, or unverified registrations.
+- Prohibit self-referrals, duplicate/fake accounts, purchased sign-ups, spam invitations, coercive recruitment, and misleading claims about earnings or benefits.
+- Users must be able to use Project Signal without inviting anyone. Do not make referrals a condition of core access, scholarship application, or reward eligibility.
+- Any future cash-equivalent referral programme requires a separate policy, budget, legal/provider review, fraud controls, and explicit approval before launch.
+
+### 6.7 Founding Member and early-user recognition
+
+Project Signal will offer a **permanent Founding Member profile badge** to accounts that meet the published founding-period eligibility rules. The badge is recognition of early membership, not a financial entitlement.
+
+Before public launch, the product owner must publish and freeze:
+- the official founding-member enrolment start and end dates;
+- the qualifying account-creation and account-standing requirements;
+- how existing beta/test accounts are treated;
+- the verification and appeal process for badge assignment; and
+- the date after which no new Founding Member status can be earned.
+
+Do not backdate or silently extend the founding period after seeing who qualifies. Apply the same published rules to all accounts. The badge remains on the qualifying account as a historical recognition marker, subject to ordinary account integrity and safety enforcement; it does not promise lifetime product access, cash, scholarships, guaranteed rewards, or immunity from moderation.
+
+Other optional non-financial recognition may include an Early Tester badge for meaningful product feedback, a Community Contributor badge for sustained helpful conduct, consent-based acknowledgement on a founding-members page, and invitations to beta tests or feedback sessions. These are separate recognitions with published criteria and must not confer financial, academic, moderation, or payout preference.
+
+### 6.8 Award states
 
 Suggested states are `draft`, `open`, `closed`, `under_review`, `approved`, `payable`, `paid`, `rejected`, `disputed`, `cancelled`, and `reversed`. Only approved awards from a funded cycle may become payable. Every state change must record the actor, timestamp, reason, source budget, and immutable reference.
 
@@ -433,7 +486,8 @@ These must be resolved before implementation or launch:
 6. Final reward scoring rubric, cycle caps, appeal window, and participant eligibility.
 7. Scholarship sponsor agreement, award criteria, and minor-safe disbursement model.
 8. Payout minimum/maximum, frequency, limits, fees, and exact two-person operating roster.
-9. Fresh Supabase migration history and schema audit before any financial schema work.
+9. Official founding-period dates and detailed account qualification rules before Founding Member badge launch.
+10. Fresh Supabase migration history and schema audit before any financial schema work.
 
 ---
 
