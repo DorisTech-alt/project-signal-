@@ -1,10 +1,18 @@
 // Owner-run deployment preparation. Requires a Supabase Management API access token.
 // This is never imported by the app or bundled into an APK.
 export async function prepareBackend({token,projectRef,apply=false,queryFn,readFile=path=>Deno.readTextFile(path),log=console.log}){
- if(projectRef!=='gnzjjlwkzouppyrmxtoq')throw new Error('This upgrade workflow is scoped to the connected project. Review new-environment setup before using another project.');
- if(!token||!projectRef||!/^[a-z0-9]{20}$/.test(projectRef))throw new Error('Set SUPABASE_ACCESS_TOKEN and SUPABASE_PROJECT_REF in the deployment workflow.');
+ let normalizedProjectRef=projectRef;
+ if(typeof normalizedProjectRef==='string' && /^https?:\/\//i.test(normalizedProjectRef)){
+  try{
+   const url=new URL(normalizedProjectRef);
+   const match=url.hostname.match(/^([a-z0-9]{20})\.supabase\.co$/i);
+   if(match)normalizedProjectRef=match[1].toLowerCase();
+  }catch{/* Keep the invalid value below, without exposing token or URL details. */}
+ }
+ if(normalizedProjectRef!=='gnzjjlwkzouppyrmxtoq')throw new Error('This upgrade workflow is scoped to the connected project. Review new-environment setup before using another project.');
+ if(!token||!normalizedProjectRef||!/^[a-z0-9]{20}$/.test(normalizedProjectRef))throw new Error('Set SUPABASE_ACCESS_TOKEN and SUPABASE_PROJECT_REF in the deployment workflow.');
  const query=queryFn??(async sql=>{
-  const response=await fetch(`https://api.supabase.com/v1/projects/${projectRef}/database/query`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({query:sql}),signal:AbortSignal.timeout(45000)});
+  const response=await fetch(`https://api.supabase.com/v1/projects/${normalizedProjectRef}/database/query`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({query:sql}),signal:AbortSignal.timeout(45000)});
   if(!response.ok)throw new Error(`Supabase database request failed (HTTP ${response.status}). Check project access; private server responses are not printed.`);
   const result=await response.json();if(!Array.isArray(result))throw new Error('Unexpected database response.');return result;
  });

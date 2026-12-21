@@ -28,4 +28,6 @@ badStudentGrants=true;await assert.rejects(prepareBackend(args),/Unexpected inst
 recorded=false;await assert.rejects(prepareBackend({...args,apply:true}),/partial deployment/);
 recorded=true;granted=true;await assert.rejects(prepareBackend(args),/Unexpected browser access/);
 await assert.rejects(prepareBackend({...args,queryFn:async()=>[]}),/foundation migrations/);
+granted=false;
+assert.deepEqual(await prepareBackend({...args,projectRef:'https://gnzjjlwkzouppyrmxtoq.supabase.co'}),{ready:true});
 console.log('Backend deployment guard checks passed: student migration applies transactionally once, reruns skip schema, partial schemas and unsafe directory/student grants are rejected, and existing backend guards remain enforced. API responses are fixtures.');
