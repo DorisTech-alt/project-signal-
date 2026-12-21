@@ -73,8 +73,8 @@ const blankNeed: NeedDraft = {
 
 const navItems: { key: Screen; label: string; icon: typeof Home }[] = [
   { key: 'home', label: 'Home', icon: Home },
-  { key: 'social', label: 'Social', icon: Users },
   { key: 'explore', label: 'Discover', icon: Compass },
+  { key: 'social', label: 'Social', icon: Users },
   { key: 'create', label: 'Describe a need', icon: Plus },
   { key: 'provider', label: 'For providers', icon: BriefcaseBusiness },
   { key: 'services', label: 'Services', icon: Store },
