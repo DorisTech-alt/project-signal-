@@ -10,8 +10,11 @@ export default function AccountProfileOverview({ user }: { user: User }) {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [connectionKind, setConnectionKind] = useState<'followers' | 'following' | null>(null);
   const [loading, setLoading] = useState(true);
+  const [connectionsLoading, setConnectionsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [connectionError, setConnectionError] = useState('');
   const [reload, setReload] = useState(0);
+  const [connectionsReload, setConnectionsReload] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -28,13 +31,18 @@ export default function AccountProfileOverview({ user }: { user: User }) {
     let active = true;
     if (!connectionKind) {
       setConnections([]);
+      setConnectionError('');
+      setConnectionsLoading(false);
       return () => { active = false; };
     }
+    setConnectionsLoading(true);
+    setConnectionError('');
     void fetchSocialConnections(user.id, connectionKind)
       .then((items) => { if (active) setConnections(items); })
-      .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : 'This list could not be loaded.'); });
+      .catch((cause) => { if (active) setConnectionError(cause instanceof Error ? cause.message : 'This list could not be loaded.'); })
+      .finally(() => { if (active) setConnectionsLoading(false); });
     return () => { active = false; };
-  }, [user.id, connectionKind]);
+  }, [user.id, connectionKind, connectionsReload]);
 
   return <section className="panel account-profile-overview" aria-labelledby="account-profile-heading">
     <div className="account-profile-header">
@@ -58,7 +66,10 @@ export default function AccountProfileOverview({ user }: { user: User }) {
       </div>
       {connectionKind && <div className="account-profile-connections">
         <div className="account-profile-connections-heading"><h3>{connectionKind === 'followers' ? 'Followers' : 'Following'}</h3><button type="button" className="text-button" onClick={() => setConnectionKind(null)}>Close</button></div>
-        {connections.length ? <ul>{connections.map(person => <li key={person.id}><span className="account-connection-avatar">{(person.display_name || 'P').slice(0, 1).toUpperCase()}</span><span>{person.display_name || 'Project Signal member'}</span></li>)}</ul> : <p className="account-profile-status"><Users size={16}/> No {connectionKind} to show yet.</p>}
+        {connectionsLoading ? <p className="account-profile-status" role="status">Loading {connectionKind}…</p>
+          : connectionError ? <p className="account-profile-status" role="alert">{connectionError} <button type="button" className="text-button" onClick={() => setConnectionsReload(value => value + 1)}>Try again</button></p>
+          : connections.length ? <ul>{connections.map(person => <li key={person.id}><span className="account-connection-avatar">{(person.display_name || 'P').slice(0, 1).toUpperCase()}</span><span>{person.display_name || 'Project Signal member'}</span></li>)}</ul>
+          : <p className="account-profile-status"><Users size={16}/> No {connectionKind} to show yet.</p>}
       </div>}
     </>}
   </section>;
