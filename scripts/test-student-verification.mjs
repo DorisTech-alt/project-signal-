@@ -7,7 +7,12 @@ import {
 } from '../supabase/functions/_shared/http.ts';
 
 for (const role of ['admin', 'support']) {
-  assert.doesNotThrow(() => requireStudentReviewerAccess([role]));
+  assert.doesNotThrow(() => requireStudentReviewerAccess([role], 'aal2'));
+  assert.throws(
+    () => requireStudentReviewerAccess([role], 'aal1'),
+    error => error instanceof HttpError && error.status === 403,
+    `${role} must complete MFA before reviewing student records`,
+  );
 }
 
 for (const role of [
@@ -20,14 +25,14 @@ for (const role of [
   'requester',
 ]) {
   assert.throws(
-    () => requireStudentReviewerAccess([role]),
+    () => requireStudentReviewerAccess([role], 'aal2'),
     error => error instanceof HttpError && error.status === 403,
     `${role} must not access student verification records`,
   );
 }
 
 assert.throws(
-  () => requireStudentReviewerAccess([]),
+  () => requireStudentReviewerAccess([], 'aal2'),
   error => error instanceof HttpError && error.status === 403,
 );
 
