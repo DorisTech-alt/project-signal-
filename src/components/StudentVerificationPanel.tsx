@@ -87,7 +87,7 @@ export default function StudentVerificationPanel() {
           return <label className="kyc-upload" key={kind}><b>{documentLabels[kind]}</b><span>{doc?.received_at&&!doc.purged_at?'Received · select a photo to replace':'Required photo'}</span><input aria-label={documentLabels[kind]} type="file" accept="image/jpeg,image/png,image/webp" capture={kind==='portrait'?'user':undefined} disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';void upload(kind,file);}}/></label>;
         })}</div>
         <button type="button" className="primary-button" disabled={busy||!complete} onClick={()=>void action('submit')}>Submit academic verification</button>
-      </>:<p>{item.status==='approved'?'Academic eligibility is approved. This is separate from adult KYC and seller approval.':'This application is awaiting academic review. Student verification does not create adult or seller privileges.'}</p>}
+      </>:<p>{item.status==='approved'?'Your student status is approved. This is separate from adult KYC and seller approval.':'This application is awaiting academic review. Student verification does not create adult or seller privileges.'}</p>}
       <button type="button" className="text-button" disabled={busy} onClick={()=>void action('withdraw')}>{item.status==='draft'?'Discard draft':'Withdraw student verification'}</button>
     </>:<form className="product-workspace-form" onSubmit={start}>
       <label>Date of birth<input name="dateOfBirth" type="date" required/></label>
