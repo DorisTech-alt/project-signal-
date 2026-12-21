@@ -187,11 +187,15 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
  let studentDirectoryState=(await query(studentDirectoryStateSql))[0];
  const studentDirectoryRecorded=history.some(m=>m.name==='student_registration_directory');
  const studentDirectoryObjects=['institution_table','campus_table','student_table','account_type','signup_trigger','directory_policy','campus_policy','student_owner_policy','directory_rls','campus_rls','student_rls'];
+ const describeStudentDirectory=state=>studentDirectoryObjects.map(key=>`${key}=${state?.[key]===true}`).join(', ');
  if(studentDirectoryRecorded){
   if(!studentDirectoryState||!studentDirectoryObjects.every(key=>studentDirectoryState[key]===true))throw new Error('Student registration migration history exists but its schema or access controls are incomplete. Stop and review.');
   log('Student registration and institution directory migration is already installed; skipping schema changes.');
  }else{
-  if(studentDirectoryState&&studentDirectoryObjects.some(key=>studentDirectoryState[key]===true))throw new Error('Student registration objects exist without a matching migration record. Automatic replay is blocked; review the database with its owner.');
+  if(studentDirectoryState&&studentDirectoryObjects.some(key=>studentDirectoryState[key]===true)){
+   const studentHistory=history.filter(m=>m.version.startsWith('20261221')).map(m=>`${m.version}:${m.name}`).join(', ')||'none';
+   throw new Error(`Student registration objects exist without a matching migration record. Automatic replay is blocked; review the database with its owner. Detected: ${describeStudentDirectory(studentDirectoryState)}. Related migration history: ${studentHistory}.`);
+  }
   if(!apply)throw new Error('Student registration and institution directory migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
   const sql=await readFile('supabase/migrations/20261221010000_student_registration_directory.sql');
   const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
