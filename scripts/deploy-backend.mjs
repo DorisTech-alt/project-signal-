@@ -226,7 +226,7 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   to_regprocedure('public.complete_student_verification_document(uuid,uuid)') is not null as complete_action,
   to_regprocedure('public.submit_student_verification(uuid,uuid)') is not null as submit_action,
   to_regprocedure('public.review_student_verification(uuid,uuid,text,text,text)') is not null as review_action,
-  exists(select 1 from pg_trigger where tgrelid='public.student_verification_documents'::regclass and tgname='queue_student_verification_delete' and not tgisinternal) as delete_queue_trigger,
+  exists(select 1 from pg_trigger where tgrelid=to_regclass('public.student_verification_documents') and tgname='queue_student_verification_delete' and not tgisinternal) as delete_queue_trigger,
   (select relrowsecurity from pg_class where oid=to_regclass('public.student_verifications')) as application_rls,
   (select relrowsecurity from pg_class where oid=to_regclass('public.student_verification_documents')) as document_rls;`;
  let studentAcademicState=(await query(studentAcademicStateSql))[0];
