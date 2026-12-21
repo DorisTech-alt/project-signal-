@@ -166,7 +166,22 @@ For each close period, finance calculates eligible net receipts after identifyin
 
 These are planning targets, not a promise that a fixed amount will be available every month. They must be configurable, versioned, approved before the period begins, and never retroactively changed to reduce an already-approved beneficiary award.
 
-### 5.3 No double counting
+### 5.3 Operations allocation: company budget, not automatic personal shares
+
+The 30% Operations allocation is a budget for approved Project Signal operating costs. It may fund reasonable, documented compensation for team members and a reasonable founder salary where the founder performs an actual role and the payment is properly approved, documented, affordable, and permitted by the operating entity's legal and tax requirements.
+
+This allocation is **not** an automatic 30% personal share for the founder or team, and it must not be divided equally or paid out simply because someone has a project title.
+
+- Team compensation must follow documented roles, work performed, and written employment or contractor terms.
+- Founder salary must be separately approved and recorded as compensation for work, not treated as an automatic ownership distribution.
+- Hosting, software, APIs, support, accounting, legal, compliance, administration, and approved marketing are also valid operating costs.
+- Unspent Operations allocation remains company funds; it does not automatically become a personal payment or dividend.
+- Dividends or other owner distributions are separate decisions and may be made only where legally permitted, properly approved, and supported by the entity's accounts, solvency, and tax treatment.
+- Spending must remain within an approved operating budget and be supported by records.
+
+The Operations allocation is a ceiling/budget category, not a requirement to spend the full 30%. Compensation amounts and timing must be set from actual responsibilities and available cash, not from an assumed fixed percentage of gross revenue.
+
+### 5.4 No double counting
 
 - Record subscription allocation runs by period and source transaction range.
 - A single source amount may be allocated only once.
