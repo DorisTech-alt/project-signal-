@@ -51,45 +51,73 @@ jobs:
       - name: Build web assets and sync Android
         run: deno task android:sync
       - name: Browser test 01 - onboarding
+        id: browser_onboarding
+        continue-on-error: true
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-onboarding.mjs
       - name: Browser test 02 - auth
+        id: browser_auth
+        continue-on-error: true
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-auth.mjs
       - name: Browser test 03 - admin
+        id: browser_admin
+        continue-on-error: true
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-admin.mjs
       - name: Browser test 04 - settings
+        id: browser_settings
+        continue-on-error: true
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-settings.mjs
       - name: Browser test 05 - kyc
+        id: browser_kyc
+        continue-on-error: true
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-kyc.mjs
       - name: Browser test 06 - messaging
+        id: browser_messaging
+        continue-on-error: true
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-messaging.mjs
       - name: Browser test 07 - social photos
+        id: browser_social_photos
+        continue-on-error: true
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-social-photos.mjs
       - name: Browser test 08 - social business
+        id: browser_social_business
+        continue-on-error: true
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-social-business.mjs
       - name: Browser test 09 - product
+        id: browser_product
+        continue-on-error: true
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-product.mjs
       - name: Browser test 10 - submissions
+        id: browser_submissions
+        continue-on-error: true
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-submissions.mjs
       - name: Browser test 11 - product actions
+        id: browser_product_actions
+        continue-on-error: true
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-product-actions.mjs
       - name: Browser test 12 - reliability
+        id: browser_reliability
+        continue-on-error: true
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-reliability.mjs
       - name: Browser test 13 - screen guides
+        id: browser_screen_guides
+        continue-on-error: true
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-screen-guides.mjs
       - name: Browser test 14 - session lock
+        id: browser_session_lock
+        continue-on-error: true
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-session-lock.mjs
       - name: Test the live dedicated account
@@ -142,6 +170,35 @@ jobs:
             android/app/build/outputs/bundle/**/*.aab
             android/app/build/reports/lint-results-*.html
             android/SHA256SUMS.txt
+      - name: Enforce browser regression results
+        if: always()
+        shell: bash
+        run: |
+          failed=0
+          for result in \
+            "onboarding=${{ steps.browser_onboarding.outcome }}" \
+            "auth=${{ steps.browser_auth.outcome }}" \
+            "admin=${{ steps.browser_admin.outcome }}" \
+            "settings=${{ steps.browser_settings.outcome }}" \
+            "kyc=${{ steps.browser_kyc.outcome }}" \
+            "messaging=${{ steps.browser_messaging.outcome }}" \
+            "social_photos=${{ steps.browser_social_photos.outcome }}" \
+            "social_business=${{ steps.browser_social_business.outcome }}" \
+            "product=${{ steps.browser_product.outcome }}" \
+            "submissions=${{ steps.browser_submissions.outcome }}" \
+            "product_actions=${{ steps.browser_product_actions.outcome }}" \
+            "reliability=${{ steps.browser_reliability.outcome }}" \
+            "screen_guides=${{ steps.browser_screen_guides.outcome }}" \
+            "session_lock=${{ steps.browser_session_lock.outcome }}"; do
+            name="${result%%=*}"
+            outcome="${result#*=}"
+            echo "$name: $outcome"
+            if [ "$outcome" != "success" ]; then failed=1; fi
+          done
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::One or more browser regression checks failed. Review all individual Browser test steps above."
+            exit 1
+          fi
       - name: Delete temporary signing file
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
