@@ -3,6 +3,14 @@ import { formatStatus } from '../lib/presentation';
 import { feedback } from '../lib/feedback';
 import { studentVerificationAction, uploadStudentVerificationImage, type StudentVerification } from '../services/studentVerificationApi';
 
+function isStudentVerification(value: unknown): value is StudentVerification {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const application = value as Partial<StudentVerification>;
+  return typeof application.id === 'string'
+    && typeof application.status === 'string'
+    && Array.isArray(application.documents);
+}
+
 const documentLabels: Record<string,string> = {
   student_id: 'Current student ID',
   school_evidence: 'School admission or registration evidence',
@@ -13,20 +21,23 @@ export default function StudentVerificationPanel() {
   const [item,setItem]=useState<StudentVerification|null>(null);
   const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
+  const [loadFailed,setLoadFailed]=useState(false);
   const [level,setLevel]=useState('undergraduate');
   const [minorConsent,setMinorConsent]=useState(false);
   const [accountType,setAccountType]=useState<'regular'|'student'|null>(null);
 
   const load=async()=>{
-    setLoading(true);setMessage('');
+    setLoading(true);setLoadFailed(false);setMessage('');
     try {
       const [data,age]=await Promise.all([
         studentVerificationAction<StudentVerification|null>({action:'get_student_verification'}),
         studentVerificationAction<{accountType:'regular'|'student'}>({action:'get_my_age_status'}),
       ]);
-      setItem(data);
       setAccountType(age.accountType==='student'?'student':'regular');
+      if(data!==null&&!isStudentVerification(data))throw new Error('Student verification details are invalid. Please refresh.');
+      setItem(data);
     } catch(error) {
+      setLoadFailed(true);
       setMessage(error instanceof Error?error.message:'Student verification could not be loaded.');
     } finally { setLoading(false); }
   };
@@ -67,7 +78,7 @@ export default function StudentVerificationPanel() {
   const complete=required.every(kind=>item?.documents.some(d=>d.kind===kind&&d.received_at&&!d.purged_at));
   return <section className="panel product-workspace-panel">
     <h3>Student academic verification</h3>
-    {loading?<p role="status">Loading student verification…</p>:accountType==='regular'?<p>Student academic verification is available only to accounts registered as students. Regular users can continue with normal features and apply for seller KYC separately.</p>:item?<>
+    {loading?<p role="status">Loading student verification…</p>:loadFailed?<p role="status">{message}</p>:accountType==='regular'?<p>Student academic verification is available only to accounts registered as students. Regular users can continue with normal features and apply for seller KYC separately.</p>:item?<>
       <div className="product-data-meta"><span className="product-data-pill">{formatStatus(item.status)}</span><span>{item.course} · {formatStatus(item.academic_level)}</span></div>
       {item.decision_reason&&<p>{item.decision_reason}</p>}
       {item.status==='draft'?<>
@@ -87,6 +98,6 @@ export default function StudentVerificationPanel() {
       <button type="submit" className="primary-button" disabled={busy}>Start student verification</button>
     </form>}
     {!loading&&<button type="button" className="outline-button" disabled={busy} onClick={()=>void load()}>Refresh student status</button>}
-    {message&&<p role="status">{message}</p>}
+    {!loadFailed&&message&&<p role="status">{message}</p>}
   </section>;
 }

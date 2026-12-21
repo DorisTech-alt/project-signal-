@@ -21,7 +21,7 @@ concurrency:
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
     env:
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
@@ -50,8 +50,48 @@ jobs:
         run: deno task test:browser:install
       - name: Build web assets and sync Android
         run: deno task android:sync
-      - name: Test authentication, settings, messaging and notifications
-        run: deno task test:browser
+      - name: Browser test 01 - onboarding
+        timeout-minutes: 5
+        run: deno run -A --node-modules-dir=auto tests/browser-onboarding.mjs
+      - name: Browser test 02 - auth
+        timeout-minutes: 5
+        run: deno run -A --node-modules-dir=auto tests/browser-auth.mjs
+      - name: Browser test 03 - admin
+        timeout-minutes: 5
+        run: deno run -A --node-modules-dir=auto tests/browser-admin.mjs
+      - name: Browser test 04 - settings
+        timeout-minutes: 5
+        run: deno run -A --node-modules-dir=auto tests/browser-settings.mjs
+      - name: Browser test 05 - kyc
+        timeout-minutes: 5
+        run: deno run -A --node-modules-dir=auto tests/browser-kyc.mjs
+      - name: Browser test 06 - messaging
+        timeout-minutes: 5
+        run: deno run -A --node-modules-dir=auto tests/browser-messaging.mjs
+      - name: Browser test 07 - social photos
+        timeout-minutes: 5
+        run: deno run -A --node-modules-dir=auto tests/browser-social-photos.mjs
+      - name: Browser test 08 - social business
+        timeout-minutes: 5
+        run: deno run -A --node-modules-dir=auto tests/browser-social-business.mjs
+      - name: Browser test 09 - product
+        timeout-minutes: 5
+        run: deno run -A --node-modules-dir=auto tests/browser-product.mjs
+      - name: Browser test 10 - submissions
+        timeout-minutes: 5
+        run: deno run -A --node-modules-dir=auto tests/browser-submissions.mjs
+      - name: Browser test 11 - product actions
+        timeout-minutes: 5
+        run: deno run -A --node-modules-dir=auto tests/browser-product-actions.mjs
+      - name: Browser test 12 - reliability
+        timeout-minutes: 5
+        run: deno run -A --node-modules-dir=auto tests/browser-reliability.mjs
+      - name: Browser test 13 - screen guides
+        timeout-minutes: 5
+        run: deno run -A --node-modules-dir=auto tests/browser-screen-guides.mjs
+      - name: Browser test 14 - session lock
+        timeout-minutes: 5
+        run: deno run -A --node-modules-dir=auto tests/browser-session-lock.mjs
       - name: Test the live dedicated account
         if: inputs.live_login == true
         env:

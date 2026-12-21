@@ -24,16 +24,16 @@ await context.route(`${backendUrl}/**`,async route=>{
  else if(url.pathname.endsWith('/otp')){otpRequests++;data={};}
  else if(url.pathname.endsWith('/private_contact_details')){if(req.method()==='POST'){writes++;assert.equal(body.user_id,user.id);assert.equal(body.email_for_contact,null);assert.equal(body.phone_for_contact,'+234 801 234 5678');assert.equal(body.phone,undefined);contact=body;}data=contact;}
  else if(url.pathname.endsWith('/payout_destinations'))data=[{id:'70000000-0000-4000-8000-000000000001',provider_ref:'fixture-destination',masked_label:'Test bank ••1234'}];
- else if(url.pathname.endsWith('/product-api')){switch(body.action){case 'get_account_access':data={data:{roles:['requester'],aal:'aal1'}};break;case 'get_my_age_status':data={data:{adultVerified:true}};break;case 'get_reward_balance':data={data:{ledger_kobo:20000,reserved_kobo:20000-payoutBalance,available_kobo:payoutBalance}};break;case 'get_product_review_queue':status=403;data={error:'Staff role required'};break;case 'request_payout':assert.equal(body.amountNaira,'100');assert.equal(body.destinationRef,'fixture-destination');payoutRequests++;payoutBalance-=10000;data={data:{id:'payout-fixture',status:'requested'}};break;default:data={data:[]};}}
+ else if(url.pathname.endsWith('/product-api')){switch(body.action){case 'get_account_access':data={data:{roles:['requester'],aal:'aal1'}};break;case 'get_my_age_status':data={data:{adultVerified:true,accountType:'individual',ageStatus:'adult',studentVerified:false,sellingAllowed:true}};break;case 'get_student_verification':data={data:null};break;case 'get_reward_balance':data={data:{ledger_kobo:20000,reserved_kobo:20000-payoutBalance,available_kobo:payoutBalance}};break;case 'get_product_review_queue':status=403;data={error:'Staff role required'};break;case 'request_payout':assert.equal(body.amountNaira,'100');assert.equal(body.destinationRef,'fixture-destination');payoutRequests++;payoutBalance-=10000;data={data:{id:'payout-fixture',status:'requested'}};break;default:data={data:[]};}}
  else if(url.pathname.endsWith('/public-feed'))data={data:[]};
  else if(url.pathname.includes('/rest/v1/'))data=[];
  await route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
 });
 const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.goto('https://localhost/#account',{waitUntil:'commit'});await page.locator('#boot-splash').waitFor();
-assert.equal(await page.locator('.boot-bar').count(),3);assert.equal(await page.locator('#root').getAttribute('inert'),'');
+assert.equal(await page.locator('.boot-track').count(),1);assert.equal(await page.locator('#root').getAttribute('inert'),'');
 await page.waitForTimeout(850);
-await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.boot-bar.one').evaluate(e=>getComputedStyle(e).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});
+await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.boot-track span').evaluate(e=>getComputedStyle(e).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});
 if(process.env.SPLASH_SCREENSHOT)await page.screenshot({path:process.env.SPLASH_SCREENSHOT});
 releaseModules();await page.locator('#boot-splash').waitFor({state:'detached'});assert.equal(await page.locator('#root').getAttribute('inert'),null);
 await page.getByLabel('Email address',{exact:true}).fill(user.email);await page.getByLabel('Password',{exact:true}).fill('correct-password');await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.locator('h2').filter({hasText:'Account overview'}).waitFor();
