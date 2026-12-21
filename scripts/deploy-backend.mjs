@@ -181,9 +181,9 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   exists(select 1 from pg_policies where schemaname='public' and tablename='institutions' and policyname='institutions_public_directory') as directory_policy,
   exists(select 1 from pg_policies where schemaname='public' and tablename='institution_campuses' and policyname='campuses_public_directory') as campus_policy,
   exists(select 1 from pg_policies where schemaname='public' and tablename='student_profiles' and policyname='student_profiles_select_own') as student_owner_policy,
-  (select relrowsecurity from pg_class where oid='public.institutions'::regclass) as directory_rls,
-  (select relrowsecurity from pg_class where oid='public.institution_campuses'::regclass) as campus_rls,
-  (select relrowsecurity from pg_class where oid='public.student_profiles'::regclass) as student_rls;`;
+  (select relrowsecurity from pg_class where oid=to_regclass('public.institutions')) as directory_rls,
+  (select relrowsecurity from pg_class where oid=to_regclass('public.institution_campuses')) as campus_rls,
+  (select relrowsecurity from pg_class where oid=to_regclass('public.student_profiles')) as student_rls;`;
  let studentDirectoryState=(await query(studentDirectoryStateSql))[0];
  const studentDirectoryRecorded=history.some(m=>m.version==='20261221010000'&&m.name==='student_registration_directory');
  const studentDirectoryObjects=['institution_table','campus_table','student_table','account_type','signup_trigger','directory_policy','campus_policy','student_owner_policy','directory_rls','campus_rls','student_rls'];
@@ -222,8 +222,8 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   to_regprocedure('public.submit_student_verification(uuid,uuid)') is not null as submit_action,
   to_regprocedure('public.review_student_verification(uuid,uuid,text,text,text)') is not null as review_action,
   exists(select 1 from pg_trigger where tgrelid='public.student_verification_documents'::regclass and tgname='queue_student_verification_delete' and not tgisinternal) as delete_queue_trigger,
-  (select relrowsecurity from pg_class where oid='public.student_verifications'::regclass) as application_rls,
-  (select relrowsecurity from pg_class where oid='public.student_verification_documents'::regclass) as document_rls;`;
+  (select relrowsecurity from pg_class where oid=to_regclass('public.student_verifications')) as application_rls,
+  (select relrowsecurity from pg_class where oid=to_regclass('public.student_verification_documents')) as document_rls;`;
  let studentAcademicState=(await query(studentAcademicStateSql))[0];
  const studentAcademicRecorded=history.some(m=>m.version==='20261222010000'&&m.name==='student_academic_verification');
  const studentAcademicObjects=['application_table','document_table','start_action','reserve_action','complete_action','submit_action','review_action','delete_queue_trigger','application_rls','document_rls'];
