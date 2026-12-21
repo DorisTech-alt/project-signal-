@@ -41,13 +41,21 @@ jobs:
           else
             deno run --allow-env=SUPABASE_ACCESS_TOKEN,SUPABASE_PROJECT_REF --allow-read=supabase/migrations --allow-net=api.supabase.com scripts/deploy-backend.mjs
           fi
+      - name: Normalize project ref for Supabase CLI
+        run: |
+          project_ref="$(printf '%s' "$SUPABASE_PROJECT_REF" | sed -E 's#^https?://([a-z0-9]{20})\.supabase\.co/?$#\1#')"
+          if ! [[ "$project_ref" =~ ^[a-z0-9]{20}$ ]]; then
+            echo "SUPABASE_PROJECT_REF must be a project ref or Supabase project URL." >&2
+            exit 1
+          fi
+          echo "SUPABASE_CLI_PROJECT_REF=$project_ref" >> "$GITHUB_ENV"
       - name: Deploy reviewed functions
         run: |
-          supabase functions deploy public-feed --project-ref "$SUPABASE_PROJECT_REF" --use-api
-          supabase functions deploy device-access --project-ref "$SUPABASE_PROJECT_REF" --use-api
-          supabase functions deploy messaging-api --project-ref "$SUPABASE_PROJECT_REF" --use-api
-          supabase functions deploy kyc-api --project-ref "$SUPABASE_PROJECT_REF" --use-api
-          supabase functions deploy product-api --project-ref "$SUPABASE_PROJECT_REF" --use-api
+          supabase functions deploy public-feed --project-ref "$SUPABASE_CLI_PROJECT_REF" --use-api
+          supabase functions deploy device-access --project-ref "$SUPABASE_CLI_PROJECT_REF" --use-api
+          supabase functions deploy messaging-api --project-ref "$SUPABASE_CLI_PROJECT_REF" --use-api
+          supabase functions deploy kyc-api --project-ref "$SUPABASE_CLI_PROJECT_REF" --use-api
+          supabase functions deploy product-api --project-ref "$SUPABASE_CLI_PROJECT_REF" --use-api
       - name: Verify deployment access controls
         run: deno run --allow-env=SUPABASE_ACCESS_TOKEN,SUPABASE_PROJECT_REF --allow-read=supabase/migrations --allow-net=api.supabase.com scripts/deploy-backend.mjs
       - name: Check app feeds against the deployed backend
