@@ -483,7 +483,7 @@ These must be resolved before implementation or launch:
 3. Whether subscription billing will be one-time monthly checkout or recurring billing, based on provider support and user consent.
 4. Final plan names, prices, and exact entitlements.
 5. Final accounting/tax treatment and any reserve methodology.
-6. Final reward scoring rubric, cycle caps, appeal window, and participant eligibility.
+6. Final cycle-specific award amounts, per-person caps, tie-break details, appeal window, and participant eligibility.
 7. Scholarship sponsor agreement, award criteria, and minor-safe disbursement model.
 8. Payout minimum/maximum, frequency, limits, fees, and exact two-person operating roster.
 9. Official founding-period dates and detailed account qualification rules before Founding Member badge launch.
