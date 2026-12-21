@@ -192,7 +192,8 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   if(!studentDirectoryState||!studentDirectoryObjects.every(key=>studentDirectoryState[key]===true))throw new Error('Student registration migration history exists but its schema or access controls are incomplete. Stop and review.');
   log('Student registration and institution directory migration is already installed; skipping schema changes.');
  }else{
-  if(studentDirectoryState&&studentDirectoryObjects.some(key=>studentDirectoryState[key]===true)){
+  const studentDirectorySchemaObjects=studentDirectoryObjects.filter(key=>key!=='signup_trigger');
+  if(studentDirectoryState&&studentDirectorySchemaObjects.some(key=>studentDirectoryState[key]===true)){
    const studentHistory=history.filter(m=>m.version.startsWith('20261221')).map(m=>`${m.version}:${m.name}`).join(', ')||'none';
    throw new Error(`Student registration objects exist without a matching migration record. Automatic replay is blocked; review the database with its owner. Detected: ${describeStudentDirectory(studentDirectoryState)}. Related migration history: ${studentHistory}.`);
   }
