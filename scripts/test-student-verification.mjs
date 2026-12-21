@@ -1,6 +1,35 @@
 import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
 import { readFile } from 'node:fs/promises';
+import {
+  HttpError,
+  requireStudentReviewerAccess,
+} from '../supabase/functions/_shared/http.ts';
+
+for (const role of ['admin', 'support']) {
+  assert.doesNotThrow(() => requireStudentReviewerAccess([role]));
+}
+
+for (const role of [
+  'moderator',
+  'editor',
+  'community_moderator',
+  'campaign_reviewer',
+  'finance_reviewer',
+  'provider',
+  'requester',
+]) {
+  assert.throws(
+    () => requireStudentReviewerAccess([role]),
+    error => error instanceof HttpError && error.status === 403,
+    `${role} must not access student verification records`,
+  );
+}
+
+assert.throws(
+  () => requireStudentReviewerAccess([]),
+  error => error instanceof HttpError && error.status === 403,
+);
 
 const db = new PGlite();
 await db.exec(`
