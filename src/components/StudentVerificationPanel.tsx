@@ -34,7 +34,7 @@ export default function StudentVerificationPanel() {
         studentVerificationAction<{accountType:'regular'|'student'}>({action:'get_my_age_status'}),
       ]);
       setAccountType(age.accountType==='student'?'student':'regular');
-      if(data!==null&&!isStudentVerification(data))throw new Error('Student verification details are invalid. Please refresh.');
+      if(data!==null&&!isStudentVerification(data))throw new Error('Student verification details could not be checked. Please try again.');
       setItem(data);
     } catch(error) {
       setLoadFailed(true);
@@ -97,7 +97,7 @@ export default function StudentVerificationPanel() {
       <label className="kyc-consent"><input type="checkbox" name="guardianConsent" checked={minorConsent} onChange={e=>setMinorConsent(e.target.checked)}/> I am at least 18, or my parent/guardian has given the applicable consent for this student-verification submission.</label>
       <button type="submit" className="primary-button" disabled={busy}>Start student verification</button>
     </form>}
-    {!loading&&<button type="button" className="outline-button" disabled={busy} onClick={()=>void load()}>Refresh student status</button>}
+    {!loading&&<button type="button" className="outline-button" disabled={busy} onClick={()=>void load()}>Check student status</button>}
     {!loadFailed&&message&&<p role="status">{message}</p>}
   </section>;
 }
