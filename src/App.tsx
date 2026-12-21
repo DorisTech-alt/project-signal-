@@ -76,7 +76,7 @@ const navItems: { key: Screen; label: string; icon: typeof Home }[] = [
   { key: 'create', label: 'Describe a need', icon: Plus },
   { key: 'provider', label: 'For providers', icon: BriefcaseBusiness },
   { key: 'services', label: 'Services', icon: Store },
-  { key: 'communities', label: 'Work groups', icon: UsersRound },
+  { key: 'communities', label: 'Communities', icon: UsersRound },
   { key: 'news', label: 'News', icon: Newspaper },
   { key: 'earn', label: 'Earn', icon: HandCoins },
   { key: 'crypto', label: 'Crypto Earn', icon: Link2 },
@@ -101,6 +101,9 @@ function App() {
   const noticeTimer = useRef<number>();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const menuScrollY = useRef(0);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const navigationRef = useRef<HTMLElement>(null);
+  const wasMenuOpen = useRef(false);
   const [exploreSearch, setExploreSearch] = useState('');
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [socialTarget, setSocialTarget] = useState<{type:'profile'|'post';id:string}|null>(null);
@@ -108,7 +111,12 @@ function App() {
   const [helpOpen,setHelpOpen]=useState(false);
   const [helpTopic,setHelpTopic]=useState<string|undefined>();
   useEffect(() => {
-    if (!mobileMenuOpen) return;
+    if (!mobileMenuOpen) {
+      if (wasMenuOpen.current) menuButtonRef.current?.focus({ preventScroll: true });
+      wasMenuOpen.current = false;
+      return;
+    }
+    wasMenuOpen.current = true;
     menuScrollY.current = window.scrollY;
     const body = document.body;
     const previous = { position: body.style.position, top: body.style.top, width: body.style.width, overflow: body.style.overflow };
@@ -117,6 +125,7 @@ function App() {
     body.style.top = `-${menuScrollY.current}px`;
     body.style.width = '100%';
     body.style.overflow = 'hidden';
+    navigationRef.current?.querySelector<HTMLButtonElement>('.side-nav-item')?.focus({ preventScroll: true });
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setMobileMenuOpen(false); };
     window.addEventListener('keydown', closeOnEscape);
     return () => {
@@ -193,7 +202,7 @@ function App() {
 
   const title = useMemo(() => ({
     home: 'Home', create: 'Describe a need', review: 'Review your need', submitted: submissionIsLive ? 'Need submitted' : 'Submission status',
-    explore: 'Explore needs', proposal: 'Proposal details', contact: 'Contact-sharing choice', provider: 'My services', trust: 'Trust & safety', privacy: 'Privacy & account controls', account: 'Account', services: 'Local services', communities: 'Work and business groups', news: 'News and updates', earn: 'Paid surveys and testing', crypto: 'Official crypto campaigns', messages: 'Messages', notifications: 'Notifications', social: 'Social',
+    explore: 'Explore needs', proposal: 'Proposal details', contact: 'Contact-sharing choice', provider: 'My services', trust: 'Trust & safety', privacy: 'Privacy & account controls', account: 'Account', services: 'Local services', communities: 'Communities', news: 'News and updates', earn: 'Paid surveys and testing', crypto: 'Official crypto campaigns', messages: 'Messages', notifications: 'Notifications', social: 'Social',
   } satisfies Record<Screen, string>)[screen], [screen, submissionIsLive]);
 
   useEffect(() => { document.getElementById('page-title')?.focus({ preventScroll: true }); }, [screen]);
@@ -312,12 +321,12 @@ function App() {
             <button type="button" className="icon-button" onClick={()=>navTo('notifications')} aria-label="Open notifications"><Bell size={18}/></button>
             <button type="button" className="icon-button help-button" onClick={() => setHelpOpen(true)} aria-label="Open help"><CircleHelp size={18} /></button>
             <button type="button" className="profile-button" onClick={() => navTo('account')} aria-label="Open account and sign-in"><span>{currentUser?.email?.slice(0, 2).toUpperCase() ?? 'PS'}</span><ChevronDown size={13} /></button>
-            <button type="button" className="icon-button menu-button" onClick={() => setMobileMenuOpen((open) => !open)} aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileMenuOpen} aria-controls="primary-navigation">{mobileMenuOpen ? <X size={19} /> : <Menu size={19} />}</button>
+            <button ref={menuButtonRef} type="button" className="icon-button menu-button" onClick={() => setMobileMenuOpen((open) => !open)} aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileMenuOpen} aria-controls="primary-navigation">{mobileMenuOpen ? <X size={19} /> : <Menu size={19} />}</button>
           </div>
         </header>
 
         <div className="layout">
-          <aside id="primary-navigation" className={`sidebar ${mobileMenuOpen ? 'sidebar-open' : ''}`} aria-label="Primary navigation">
+          <aside ref={navigationRef} id="primary-navigation" className={`sidebar ${mobileMenuOpen ? 'sidebar-open' : ''}`} aria-label="Primary navigation" role={mobileMenuOpen ? 'dialog' : undefined} aria-modal={mobileMenuOpen || undefined}>
             <div className="sidebar-label">MENU</div>
             <nav className="side-nav">
               {navItems.map((item) => {
@@ -401,9 +410,9 @@ function HomeScreen({ onCreate, onExplore, onProvider, onTrust, onHelp, onArea }
   return <div className="product-area-layout home-dashboard">
     <section className="home-hero">
       <div className="home-hero-copy">
-        <span className="home-hero-kicker"><span /> YOUR SPACE TO CONNECT AND GROW</span>
-        <h2>What are you looking for?<br/><em>Make things happen.</em></h2>
-        <p>Discover useful services, take part in communities and explore opportunities—all in one place.</p>
+        <span className="home-hero-kicker"><span /> LOCAL SERVICES · COMMUNITIES · OPPORTUNITIES</span>
+        <h2>Find the help and opportunities you need.</h2>
+        <p>Find local services, join communities and explore opportunities—all in one place.</p>
         <div className="home-hero-actions">
           <button type="button" className="primary-button" onClick={onExplore}>Explore opportunities <ArrowRight size={16}/></button>
           <button type="button" className="home-hero-secondary" onClick={onCreate}><Plus size={16}/> Describe a need</button>

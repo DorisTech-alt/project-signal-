@@ -17,7 +17,7 @@ const communityVisuals: Record<string, { src: string; alt: string }> = {
   'food-catering': { src: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=1200&q=85', alt: 'Freshly prepared food for catering' },
   'technology-phone-repairs': { src: 'https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1200&q=85', alt: 'Technology team working with computers' },
   'personal-care-beauty': { src: 'https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=1200&q=85', alt: 'Beauty and personal care tools' },
-  'other-local-services': { src: 'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1200&q=85', alt: 'Bright workspace for local service businesses' },
+  'other-local-services': { src: 'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1200&q=85', alt: 'Bright office for local service businesses' },
 };
 function communityVisual(slug: string) { return communityVisuals[slug] ?? communityVisuals['other-local-services']; }
 
@@ -287,7 +287,7 @@ export default function ProductAreaScreen({ area, user, onBack, onExplore, onCre
         </section>}
       </> : <>
         <section className="panel product-workspace-panel">
-          <h3>Work and business groups</h3>
+          <h3>Communities</h3>
           <p>Meet people in your line of work, share practical advice and learn from other local service providers. Some groups require work verification before joining.</p>
           <div className="community-discovery-controls" role="search" aria-label="Find a group">
             <label>Search groups<input type="search" aria-label="Search groups" value={communitySearch} onChange={event => setCommunitySearch(event.target.value)} placeholder="Search by name, work or topic"/></label>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, Eye, EyeOff, Mail, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Mail } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { createAuthFlowClient, supabase } from '../lib/supabase';
 import { deviceAccess, installationSecret } from '../lib/deviceAccess';
@@ -103,7 +103,7 @@ export default function AuthAccess({ onHelp, onBrowse, initialMode = 'login' }: 
  };
  const title=step==='password'?'Set a new password':step==='code'?'Check your email':mode==='signup'?'Create your account':mode==='recover'?'Reset password':'Welcome back';
  return <section className="auth-card" aria-busy={busy}>
-  <div className="auth-mark"><ShieldCheck size={28}/></div><span className="auth-release">Early access</span>
+  <div className="auth-mark"><img src="/signal.svg" width="42" height="42" alt=""/></div><span className="auth-release">Preview</span>
   {step==='details'&&mode!=='recover'&&<div className="auth-tabs" aria-label="Account access"><button type="button" aria-pressed={mode==='login'} disabled={busy} onClick={()=>reset('login')}>Log in</button><button type="button" aria-pressed={mode==='signup'} disabled={busy} onClick={()=>reset('signup')}>Sign up</button></div>}
   <div className="auth-step" key={`${mode}:${step}`}><h2>{title}</h2>
    <p className="auth-caption">{step==='code'?<>Code sent to <b>{email.trim()}</b></>:step==='password'?'Use at least 8 characters.':mode==='signup'?'Create an account, then verify your email. Student and regular accounts start with the same access; verification is separate.':mode==='recover'?'We’ll send a code to your email.':'Sign in to your account.'}</p>
