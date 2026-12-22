@@ -35,7 +35,8 @@ await context.route(`${backendUrl}/**`,async route=>{
   else if(body.action==='review'){assert.equal(staff,true);if(!body.independentlyChecked||!body.identityReference||!body.stateReference||!body.businessReference){status=400;data={error:'Independent checks and references are required.'};}else{app.status=body.decision;data={data:{saved:true}};}}
   else if(body.action==='withdraw'){assert.equal(staff,false);app.status='withdrawn';data={data:{saved:true}};}
  }
- else if(url.pathname.endsWith('/public-feed'))data={data:[]};else if(url.pathname.includes('/rest/v1/'))data=[];
+ else if(url.pathname.endsWith('/public-feed'))data={data:[]};else if(url.pathname.endsWith('/rest/v1/profiles')&&url.searchParams.get('select')==='account_setup_completed')data={account_setup_completed:true};
+ else if(url.pathname.includes('/rest/v1/'))data=[];
  await route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
 });
 const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('https://localhost/#account');await page.locator('#boot-splash').waitFor({state:'detached'});await page.getByLabel('Email address',{exact:true}).fill(user.email);await page.getByLabel('Password',{exact:true}).fill('correct-password');await page.getByRole('button',{name:'Sign in',exact:true}).click();
