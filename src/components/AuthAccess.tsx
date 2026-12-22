@@ -6,10 +6,22 @@ import { deviceAccess, installationSecret } from '../lib/deviceAccess';
 import { feedback } from '../lib/feedback';
 import { fetchInstitutions, type Institution } from '../services/institutionApi';
 import SignUpScreen from './SignUpScreen';
+import EmailVerification, { type EmailVerificationErrorKind } from './EmailVerification';
 
 type Mode = 'login' | 'signup' | 'recover';
 type Step = 'details' | 'code' | 'onboarding' | 'password';
 const cooldownKey = 'signal:email-code-next-at';
+
+function classifyVerificationError(cause: unknown, offline: boolean): EmailVerificationErrorKind {
+  const detail = cause && typeof cause === 'object' ? (cause as Record<string, unknown>) : {};
+  const code = [detail.code, detail.error_code].filter((value): value is string => typeof value === 'string').join(' ').toLowerCase();
+  const message = [detail.message, detail.msg, detail.name].filter((value): value is string => typeof value === 'string').join(' ').toLowerCase();
+
+  if (offline || /failed to fetch|network error|network request failed|offline|connection lost|internet disconnected/.test(message)) return 'offline';
+  if (/otp_expired|token_expired|expired_token/.test(code) || /expired|token has expired or is invalid/.test(message)) return 'expired_code';
+  if (/otp_invalid|invalid_token/.test(code) || /wrong|incorrect|invalid\s+(?:verification\s+)?(?:code|otp|token)|(?:code|otp|token)\s+(?:is\s+)?invalid/.test(message)) return 'wrong_code';
+  return null;
+}
 
 function readCooldown() {
   try {
@@ -39,7 +51,6 @@ export default function AuthAccess({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [code, setCode] = useState('');
   const [accountType, setAccountType] = useState<'regular' | 'student'>('regular');
   const [institutionName, setInstitutionName] = useState('');
   const [institutions, setInstitutions] = useState<Institution[]>([]);
@@ -48,12 +59,13 @@ export default function AuthAccess({
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [verificationErrorKind, setVerificationErrorKind] = useState<EmailVerificationErrorKind>(null);
   const [message, setMessage] = useState('');
+  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   const [clock, setClock] = useState(Date.now());
   const [nextSend, setNextSend] = useState(readCooldown);
 
   const lock = useRef(false);
-  const input = useRef<HTMLInputElement>(null);
   const passwordClient = useRef<ReturnType<typeof createAuthFlowClient> | null>(null);
   const proofClient = useRef<ReturnType<typeof createAuthFlowClient> | null>(null);
   const pending = useRef<Session | null>(null);
@@ -78,8 +90,15 @@ export default function AuthAccess({
   }, []);
 
   useEffect(() => {
-    if (step === 'code') input.current?.focus();
-  }, [step]);
+    const updateConnection = () => setOffline(typeof navigator !== 'undefined' && !navigator.onLine);
+    window.addEventListener('online', updateConnection);
+    window.addEventListener('offline', updateConnection);
+    updateConnection();
+    return () => {
+      window.removeEventListener('online', updateConnection);
+      window.removeEventListener('offline', updateConnection);
+    };
+  }, []);
 
   useEffect(() => {
     if (step !== 'onboarding' || accountType !== 'student' || directoryLoaded) return;
@@ -109,9 +128,9 @@ export default function AuthAccess({
     setStep('details');
     setPassword('');
     setConfirm('');
-    setCode('');
     setVisible(false);
     setError('');
+    setVerificationErrorKind(null);
     setMessage('');
     setAccountType('regular');
     setInstitutionName('');
@@ -146,12 +165,11 @@ export default function AuthAccess({
     pending.current = null;
     device.current = '';
     setPassword('');
-    setCode('');
     feedback('success');
   };
 
   const send = async (resend = false) => {
-    if (Date.now() < nextSend) throw new Error('Please wait before requesting another code.');
+    if (Date.now() < nextSend) throw new Error('Resend is temporarily unavailable. Try again shortly.');
     const client = proofClient.current ?? createAuthFlowClient('email-proof');
     proofClient.current = client;
     const result =
@@ -169,7 +187,6 @@ export default function AuthAccess({
     }
     wait();
     setStep('code');
-    setCode('');
     setMessage('Check your inbox for the code.');
     feedback('success');
   };
@@ -200,6 +217,7 @@ export default function AuthAccess({
     lock.current = true;
     setBusy(true);
     setError('');
+    setVerificationErrorKind(null);
     setMessage('');
 
     try {
@@ -246,7 +264,7 @@ export default function AuthAccess({
 
       if (mode === 'signup') {
         if (!name.trim()) throw new Error('Enter your name.');
-        if (Date.now() < nextSend) throw new Error('Please wait before requesting another code.');
+        if (Date.now() < nextSend) throw new Error('Resend is temporarily unavailable. Try again shortly.');
 
         const result = await client.auth.signUp({
           email: email.trim(),
@@ -314,6 +332,7 @@ export default function AuthAccess({
     lock.current = true;
     setBusy(true);
     setError('');
+    setVerificationErrorKind(null);
     try {
       await send(true);
     } catch (cause) {
@@ -324,12 +343,12 @@ export default function AuthAccess({
     }
   };
 
-  const verify = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const verify = async (token: string) => {
     if (lock.current || !supabase) return;
     lock.current = true;
     setBusy(true);
     setError('');
+    setVerificationErrorKind(null);
     setMessage('');
 
     try {
@@ -337,15 +356,25 @@ export default function AuthAccess({
       proofClient.current = proof;
       const result = await proof.auth.verifyOtp({
         email: email.trim(),
-        token: code.trim(),
+        token: token.trim(),
         type: mode === 'recover' ? 'recovery' : 'email',
       });
-      if (result.error || !result.data.session) {
-        throw new Error('Invalid or expired code. Try again or request a new one.');
+
+      if (result.error) {
+        const kind = classifyVerificationError(result.error, offline);
+        setVerificationErrorKind(kind);
+        setError(kind ? '' : "We couldn't verify that code. Check and try again.");
+        feedback('error');
+        return;
+      }
+
+      if (!result.data.session) {
+        setError("We couldn't verify that code. Check and try again.");
+        feedback('error');
+        return;
       }
 
       if (mode === 'recover') {
-        setCode('');
         setPassword('');
         setStep('password');
         feedback('success');
@@ -383,14 +412,15 @@ export default function AuthAccess({
       }
       await adopt(session);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Verification failed. Please try again.');
+      const kind = classifyVerificationError(cause, offline);
+      setVerificationErrorKind(kind);
+      setError(kind ? '' : cause instanceof Error ? cause.message : 'Verification failed. Please try again.');
       feedback('error');
     } finally {
       lock.current = false;
       setBusy(false);
     }
   };
-
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (lock.current || !proofClient.current) return;
@@ -441,23 +471,40 @@ export default function AuthAccess({
     );
   }
 
+  if (step === 'code') {
+    return (
+      <EmailVerification
+        email={email}
+        isSubmitting={busy}
+        isResending={busy}
+        isOffline={offline}
+        resendEnabled={remaining === 0}
+        codeLength={6}
+        errorKind={verificationErrorKind}
+        errorMessage={error}
+        statusMessage={message}
+        onVerify={(token) => void verify(token)}
+        onResend={() => void resend()}
+        onHelp={onHelp}
+        onBrowse={onBrowse}
+      />
+    );
+  }
+
   const title =
     step === 'password'
       ? 'Set a new password'
-      : step === 'code'
-        ? 'Check your email'
-        : step === 'onboarding'
-          ? 'Choose your account type'
-          : mode === 'recover'
-            ? 'Reset password'
-            : 'Welcome back';
+      : step === 'onboarding'
+        ? 'Choose your account type'
+        : mode === 'recover'
+          ? 'Reset password'
+          : 'Welcome back';
 
   return (
     <section className="auth-card" aria-busy={busy}>
       <div className="auth-mark">
         <img src="/signal.svg" width="42" height="42" alt="" />
       </div>
-      <span className="auth-release">Preview</span>
       {step === 'details' && mode !== 'recover' && (
         <div className="auth-tabs" aria-label="Account access">
           <button type="button" aria-pressed={mode === 'login'} disabled={busy} onClick={() => reset('login')}>
@@ -483,7 +530,7 @@ export default function AuthAccess({
                   : 'Sign in to your account.'}
         </p>
 
-        <form className="auth-form" onSubmit={step === 'code' ? verify : step === 'password' ? save : start}>
+        <form className="auth-form" onSubmit={step === 'password' ? save : start}>
           {step === 'details' && mode !== 'signup' && (
             <label htmlFor="auth-email">
               Email address
@@ -566,25 +613,6 @@ export default function AuthAccess({
             </>
           )}
 
-          {step === 'code' && (
-            <label htmlFor="auth-code">
-              Email code
-              <input
-                ref={input}
-                id="auth-code"
-                className="auth-code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{6,10}"
-                required
-                maxLength={10}
-                value={code}
-                disabled={busy}
-                onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 10))}
-              />
-            </label>
-          )}
-
           {(step === 'password' || (step === 'details' && mode === 'login')) && (
             <>
               <label htmlFor="auth-password">
@@ -638,33 +666,16 @@ export default function AuthAccess({
           >
             {busy
               ? 'Please wait…'
-              : step === 'code'
-                ? 'Verify code'
-                : step === 'password'
-                  ? 'Save password'
-                  : step === 'onboarding'
-                    ? 'Continue'
-                    : mode === 'recover'
-                      ? 'Send reset code'
-                      : 'Sign in'}
+              : step === 'password'
+                ? 'Save password'
+                : step === 'onboarding'
+                  ? 'Continue'
+                  : mode === 'recover'
+                    ? 'Send reset code'
+                    : 'Sign in'}
             <ArrowRight size={17} />
           </button>
 
-          {step === 'code' && (
-            <div className="auth-code-actions">
-              <button type="button" className="text-button" disabled={busy || remaining > 0} onClick={() => void resend()}>
-                {remaining > 0 ? 'Resend in ' + remaining + 's' : 'Resend code'}
-              </button>
-              <button type="button" className="text-button" disabled={busy} onClick={() => reset(mode)}>
-                {mode === 'login' ? 'Back to log in' : 'Change email'}
-              </button>
-            </div>
-          )}
-          {step === 'details' && mode !== 'login' && remaining > 0 && (
-            <p className="auth-inline-note" role="status">
-              Request another code in {remaining}s.
-            </p>
-          )}
         </form>
 
         {!supabase && (
