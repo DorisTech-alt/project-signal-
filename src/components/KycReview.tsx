@@ -86,7 +86,7 @@ function KycCorrectionRequest({
                     type="checkbox"
                     checked={Boolean(selected[document.id])}
                     disabled={disabled || busy || accepted || unavailable}
-                    onChange={event => setSelected(current => ({ ...current, [document.id]: event.currentTarget.checked }))}
+                    onChange={event => { const checked = event.currentTarget.checked; setSelected(current => ({ ...current, [document.id]: checked })); }}
                   />
                   <span>
                     <strong>{label}</strong>
@@ -98,7 +98,7 @@ function KycCorrectionRequest({
                     Note for applicant
                     <textarea
                       value={notes[document.id] ?? ''}
-                      onChange={event => setNotes(current => ({ ...current, [document.id]: event.currentTarget.value }))}
+                      onChange={event => { const value = event.currentTarget.value; setNotes(current => ({ ...current, [document.id]: value })); }}
                       minLength={1}
                       maxLength={1000}
                       required
