@@ -41,7 +41,7 @@ await context.route('https://localhost/**', route => {
  await page.getByRole('heading',{name:'Yaba Repairs',exact:true}).waitFor();
  await page.getByRole('alert').filter({hasText:'Reviews:'}).waitFor();
  assert.equal(await page.locator('.product-area-hero,.product-area-list').count(),0);
- await page.getByRole('button',{name:'Help',exact:true}).click();
+ await page.getByRole('button',{name:'Open help',exact:true}).click();
  const help=page.getByRole('dialog',{name:'Help',exact:true}); await help.waitFor();
  assert.equal(await help.getByText('Browse by service.',{exact:true}).isVisible(),true);
  await help.getByRole('button',{name:'Close help'}).click();
