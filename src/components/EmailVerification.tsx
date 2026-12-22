@@ -77,7 +77,7 @@ export default function EmailVerification({
           : errorMessage.trim();
 
   const applyDigits = (rawValue: string, startIndex: number) => {
-    const cleanValue = rawValue.replace(/\\D/g, '').slice(0, codeLength);
+    const cleanValue = rawValue.replace(/\D/g, '').slice(0, codeLength);
     if (!cleanValue) return;
 
     const start = cleanValue.length === codeLength ? 0 : startIndex;
@@ -94,7 +94,7 @@ export default function EmailVerification({
   };
 
   const handleChange = (index: number, rawValue: string) => {
-    const cleanValue = rawValue.replace(/\\D/g, '');
+    const cleanValue = rawValue.replace(/\D/g, '');
 
     if (cleanValue.length > 1) {
       applyDigits(cleanValue, index);
@@ -118,7 +118,7 @@ export default function EmailVerification({
   ) => {
     const cleanValue = event.clipboardData
       .getData('text')
-      .replace(/\\D/g, '');
+      .replace(/\D/g, '');
 
     if (!cleanValue) return;
 
