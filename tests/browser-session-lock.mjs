@@ -32,7 +32,7 @@ await context.route(`${backendUrl}/**`,async route=>{
 const page=await context.newPage(),errors=[]; await page.clock.install();page.on('pageerror',e=>errors.push(e.message));
 await page.goto('https://localhost/#account',{waitUntil:'commit'});await page.locator('#boot-splash').waitFor();
 assert.equal(await page.locator('.boot-track').count(),1);assert.equal(await page.locator('#root').getAttribute('inert'),'');
-await page.waitForTimeout(850);
+await page.clock.runFor(850);
 await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.boot-track span').evaluate(e=>getComputedStyle(e).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});
 if(process.env.SPLASH_SCREENSHOT)await page.screenshot({path:process.env.SPLASH_SCREENSHOT});
 releaseModules();await page.locator('#boot-splash').waitFor({state:'detached'});assert.equal(await page.locator('#root').getAttribute('inert'),null);
