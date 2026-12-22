@@ -147,7 +147,7 @@ begin
     end if;
   end if;
   if new.uploaded_at is null then new.uploaded_at:=coalesce(new.received_at,new.created_at,now()); end if;
-  if new.received_at is null and tg_op='INSERT' then new.received_at:=new.uploaded_at; end if;
+  -- Keep received_at null until the upload-completion check verifies the stored image.
   if v_submission_status='approved' and new.status='pending' then new.status:='accepted'; end if;
   return new;
 end;
