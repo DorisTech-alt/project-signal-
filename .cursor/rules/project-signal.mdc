@@ -1,0 +1,12 @@
+---
+description: Project Signal repository-wide coding and UI rules
+alwaysApply: true
+---
+
+Follow the repository-root `AGENTS.md` as the primary source of project instructions. Before UI or Android work, read `CODEBASE_RULES.md`, `ANDROID_TOKENS.md`, `ANDROID_UX_RULES.md`, `TYPOGRAPHY.md`, and `MICROCOPY_RULES.md`, plus the screen-specific requirements.
+
+Project architecture: Java Android host, Capacitor shell, React + TypeScript product UI in the WebView, XML native resources, AppCompat DayNight. Product screens must be React + TypeScript + existing CSS. Do not use Compose, add Material 3 Compose, or implement product-screen layouts in Java/XML. Reuse existing CSS and XML tokens; do not hardcode colors or arbitrary spacing. Report any mismatch.
+
+Apply MICROCOPY_RULES.md to every visible string, including placeholders and accessibility-facing copy. No banned developer terms, AI-tone words, filler, internal timers, raw IDs, or technical error details. Every error must explain what happened and what to do next.
+
+Inspect current source before editing. Use existing patterns, run relevant checks, and report checks not run.
