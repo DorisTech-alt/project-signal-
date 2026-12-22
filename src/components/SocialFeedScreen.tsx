@@ -103,7 +103,7 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
  };
  if(!user)return <section className="panel social-shell"><h2>Social</h2><p>Sign in to see posts and connect with other members.</p><button className="primary-button" onClick={onAccount}>Sign in</button></section>;
  return <section className="social-shell">
-  <header className="social-hero"><div><span className="social-eyebrow">PROJECT SIGNAL COMMUNITY</span><h2>Connect. Share. Grow.</h2><p>Share useful updates, follow people and businesses, and join conversations.</p></div><div className="social-hero-actions"><button className="outline-button" disabled={loading||busy} onClick={()=>void load()}><RefreshCw size={16}/> Reload feed</button></div></header>
+  <header className="social-hero"><div><span className="social-eyebrow">PROJECT SIGNAL COMMUNITY</span><h2>Connect. Share. Grow.</h2><p>Share useful updates, follow people and businesses, and join conversations.</p></div><div className="social-hero-actions"><button className="outline-button" disabled={loading||busy} onClick={()=>void load()}><RefreshCw size={16}/> Reload feed</button><button type="button" className="outline-button" onClick={()=>{setConnectionKind("");setError("");setSelectedProfile(user.id);}}>My profile</button></div></header>
   {error&&<div className="product-status-message error" role="alert">{error}</div>}
   {message&&<div className="product-status-message" role="status">{message}</div>}
   {!adultVerified&&<div className="product-status-message">You can browse public posts. Verify your age to post, like, comment or follow.</div>}
