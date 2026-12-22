@@ -12,8 +12,16 @@ Before any UI or Android-related work, read:
 4. `TYPOGRAPHY.md`
 5. `MICROCOPY_RULES.md`
 6. `NOTIFICATION_AND_PLATFORM_RULES.md`
+7. `AUTH_ACCOUNT_RULES.md`
+8. `KYC_STUDENT_VERIFICATION_RULES.md`
+9. `NEEDS_PROPOSALS_CONTACT_RULES.md`
+10. `SERVICES_MARKETPLACE_RULES.md`
+11. `MESSAGING_RULES.md`
+12. `COMMUNITY_RULES.md`
+13. `FEED_RULES.md`
+14. `DISCOVER_RULES.md`
 
-Also read the screen-specific requirements and inspect the current implementation of the screen being changed. If a relevant skill or reference file is not present or accessible, say so; never claim to have read it or invent its contents.
+Also read the screen-specific requirements and inspect the current implementation of the screen being changed. Relevant rule files include `AUTH_ACCOUNT_RULES.md`, `KYC_STUDENT_VERIFICATION_RULES.md`, `NEEDS_PROPOSALS_CONTACT_RULES.md`, `SERVICES_MARKETPLACE_RULES.md`, `MESSAGING_RULES.md`, `COMMUNITY_RULES.md`, `FEED_RULES.md`, and `DISCOVER_RULES.md`. If a relevant skill or reference file is not present or accessible, say so; never claim to have read it or invent its contents.
 
 ## Authoritative architecture
 
@@ -38,6 +46,9 @@ Rules:
 - Re-inspect manifests, dependencies, source, and tokens before implementation; this file records the verified baseline, not a substitute for checking current code.
 
 ## Rule precedence
+
+For product UI work, apply the detailed precedence specified by the product owner: (1) `ANDROID_TOKENS.md`; (2) screen-specific requirements; (3) `FEED_RULES.md` for post cards on Home, Discover, Community, and Profile; (4) `MESSAGING_RULES.md`; (5) `COMMUNITY_RULES.md`; (6) `MICROCOPY_RULES.md`; (7) `NOTIFICATION_AND_PLATFORM_RULES.md`; (8) screenshot/Recents privacy; (9) permission rules; (10) accessibility; (11) connectivity; (12) motion restraint; (13) the actual Capacitor stack over Compose examples. Read all applicable files and do not invent backend states, actions, permissions, or product capabilities. Where financial/payout rules remain under review in PR #3, do not generate or implement those flows from draft requirements until that PR is approved and merged.
+
 
 Apply rules in this order:
 
