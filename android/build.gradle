@@ -4,6 +4,8 @@ buildscript {
     
     repositories {
         google()
+        // Use Maven Central's canonical HTTPS endpoint as a fallback when the standard host rate-limits CI.
+        maven { url 'https://repo1.maven.org/maven2' }
         mavenCentral()
     }
     dependencies {
@@ -20,6 +22,8 @@ apply from: "variables.gradle"
 allprojects {
     repositories {
         google()
+        // Use Maven Central's canonical HTTPS endpoint as a fallback when the standard host rate-limits CI.
+        maven { url 'https://repo1.maven.org/maven2' }
         mavenCentral()
     }
 }
