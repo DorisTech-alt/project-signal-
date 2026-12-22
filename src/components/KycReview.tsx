@@ -250,7 +250,7 @@ export default function KycReview() {
                 disabled={busy || Boolean(document.purged_at) || !document.received_at}
                 onClick={() => void view(document.id)}
               >
-                View {documentLabel(document)}
+                View {formatStatus(document.kind)}
               </button>
             ))}
           </div>
