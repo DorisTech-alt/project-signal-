@@ -313,7 +313,7 @@ function App() {
           <div className="topbar-actions">
             <button type="button" className="icon-button notification-button" onClick={()=>navTo('notifications')} aria-label="Open notifications"><Bell size={18}/></button>
             <button type="button" className="icon-button help-button" onClick={() => setHelpOpen(true)} aria-label="Open help"><CircleHelp size={18} /></button>
-            <button type="button" className="profile-button" onClick={() => navTo('account') aria-label="Open your profile"><span>{currentUser?.email?.slice(0, 2).toUpperCase() ?? 'PS'}</span><ChevronDown size={13} /></button>
+            <button type="button" className="profile-button" onClick={() => navTo('account')} aria-label="Open your profile"><span>{currentUser?.email?.slice(0, 2).toUpperCase() ?? 'PS'}</span><ChevronDown size={13} /></button>
             <button ref={menuButtonRef} type="button" className="icon-button menu-button" onClick={() => setMobileMenuOpen((open) => !open)} aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileMenuOpen} aria-controls="primary-navigation">{mobileMenuOpen ? <X size={19} /> : <Menu size={19} />}</button>
           </div>
         </header>
