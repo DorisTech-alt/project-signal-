@@ -140,8 +140,6 @@ function App() {
   }, [mobileMenuOpen]);
   useEffect(()=>setHelpTopic(undefined),[screen]);
   useEffect(()=>{const open=(event:Event)=>{setHelpTopic((event as CustomEvent<string>).detail);setHelpOpen(true);};const context=(event:Event)=>setHelpTopic((event as CustomEvent<string>).detail);window.addEventListener('signal:help-topic',open);window.addEventListener('signal:guide-context',context);return()=>{window.removeEventListener('signal:help-topic',open);window.removeEventListener('signal:guide-context',context);};},[]);
-  const [accountBusy, setAccountBusy] = useState(false);
-  const [accountMessage, setAccountMessage] = useState('');
   const [submissionBusy, setSubmissionBusy] = useState(false);
   const [submittedNeedId, setSubmittedNeedId] = useState<string | null>(null);
   const [submissionIsLive, setSubmissionIsLive] = useState(false);
@@ -167,7 +165,7 @@ function App() {
       // Leave the Auth lock before invoking another Supabase API.
       window.setTimeout(() => { if (active && stamp === revision) void accept(session, stamp); }, 0);
       if (_event === 'SIGNED_OUT') {
-        forgetSessionLock(); setCurrentUser(null); setNeed(blankNeed); setSelectedProposal(null);
+        forgetSessionLock(); void setProtectedForRoute(null).catch(() => {}); setCurrentUser(null); setNeed(blankNeed); setSelectedProposal(null);
         setInterest(''); setSubmittedNeedId(null); setSubmissionIsLive(false);
         submissionRequestRef.current = null;
       }
@@ -208,7 +206,7 @@ function App() {
 
   const title = useMemo(() => ({
     home: 'Home', create: 'Describe a need', review: 'Review your need', submitted: submissionIsLive ? 'Need submitted' : 'Submission status',
-    explore: 'Explore needs', proposal: 'Proposal details', contact: 'Contact-sharing choice', provider: 'My services', trust: 'Trust & safety', privacy: 'Privacy & account controls', account: 'Account', services: 'Local services', communities: 'Communities', news: 'News and updates', earn: 'Paid surveys and testing', crypto: 'Official crypto campaigns', messages: 'Messages', notifications: 'Notifications', social: 'Social',
+    explore: 'Explore needs', proposal: 'Proposal details', contact: 'Contact-sharing choice', provider: 'My services', trust: 'Trust & safety', privacy: 'Privacy & account controls', account: 'Settings', services: 'Local services', communities: 'Communities', news: 'News and updates', earn: 'Paid surveys and testing', crypto: 'Official crypto campaigns', messages: 'Messages', notifications: 'Notifications', social: 'Social',
   } satisfies Record<Screen, string>)[screen], [screen, submissionIsLive]);
 
   useLayoutEffect(() => {
@@ -283,13 +281,15 @@ function App() {
     toast('Submissions are unavailable. Please try again when the service is connected.');
   };
 
-  const handleSignOut = async () => {
-    if (!supabase) return;
-    setAccountBusy(true);
-    try { await disableDeviceNotifications(); } catch { /* The dispatcher also verifies session revocation before sending. */ }
-    const { error } = await supabase.auth.signOut();
-    setAccountBusy(false);
-    setAccountMessage(error ? 'Sign-out could not be completed. Please retry.' : 'You have signed out.');
+  const handleSignOut = async (): Promise<boolean> => {
+    if (!supabase) return false;
+    try {
+      try { await disableDeviceNotifications(); } catch { /* Continue with session revocation if device cleanup is unavailable. */ }
+      const { error } = await supabase.auth.signOut({ scope: 'global' });
+      return !error;
+    } catch {
+      return false;
+    }
   };
 
 
@@ -375,7 +375,7 @@ function App() {
             {screen === 'provider' && <ProviderScreen onViewRules={() => navTo('privacy')} backendConfigured={isSupabaseConfigured} signedIn={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to access an approved provider account.'), 0); }} />}
             {screen === 'trust' && <TrustScreen onShowTips={() => setShowTips((value) => !value)} showTips={showTips} />}
             {screen === 'privacy' && <PrivacyScreen onBack={() => navTo('home')} backendConfigured={isSupabaseConfigured} hasAccount={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to submit or review your privacy requests.'), 0); }} />}
-            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<><AccountScreen user={currentUser} busy={accountBusy} message={accountMessage} onSignOut={handleSignOut} onExplore={()=>navTo('home')}/><AccountSections initialTab={accountTab} onSensitiveRoute={setProtectedForRoute} profile={<><ContactSettings/><InteractionSettings/></>} security={<><AccountSecurity/><ChangePassword/></>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycEntryScreen/></>} staff={<><AdminConsole/><StudentVerificationReview/><KycReview/></>}/></>:<AuthAccess initialMode={authMode} onSensitiveRoute={setProtectedForRoute} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
+            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<AccountSections email={currentUser.email ?? ''} userId={currentUser.id} fallbackName={String(currentUser.user_metadata?.display_name ?? '')} initialTab={accountTab} onSensitiveRoute={setProtectedForRoute} onSignOut={handleSignOut} onOpenPrivacyRequests={()=>navTo('privacy')} changePassword={<ChangePassword/>} security={<AccountSecurity/>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycEntryScreen/></>} screenshots={<ScreenshotSettings/>} contacts={<ContactSettings/>} interactions={<InteractionSettings/>} staff={<><AdminConsole/><StudentVerificationReview/><KycReview/></>}/>:<AuthAccess initialMode={authMode} onSensitiveRoute={setProtectedForRoute} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
             {(['services', 'communities', 'news', 'earn', 'crypto'] as const).includes(screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto') && <ProductAreaScreen key={`${screen}:${currentUser?.id ?? 'guest'}`} area={screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto'} user={currentUser} onBack={() => navTo('home')} onExplore={() => navTo('explore')} onCreate={() => navTo('create')} onAccount={() => navTo('account')} />}
 
 
@@ -921,8 +921,7 @@ function PrivacyScreen({ onBack, backendConfigured, hasAccount, onRequireSignIn 
 
   const statusLabel = (status: PrivacyRequest['status']) => ({ received: 'Received', reviewing: 'Under review', completed: 'Completed', declined_with_reason: 'Declined with reason' } satisfies Record<PrivacyRequest['status'], string>)[status];
   return <><div className="privacy-hero"><div className="privacy-hero-icon"><LockKeyhole size={25} /></div><div><div className="eyebrow">PRIVACY & ACCOUNT CONTROLS</div><h2>Privacy and account settings</h2><p>{backendConfigured ? 'Manage your contact-sharing permissions and submit privacy requests.' : 'Online privacy services are unavailable. No request will be sent.'}</p></div></div>
-    <ScreenshotSettings/>
-    <section className="panel privacy-request-panel"><div className="section-title-line"><div><div className="eyebrow">YOUR PRIVACY RIGHTS</div><h2>Submit a privacy request</h2><p className="section-intro">Request access, correction or deletion of your information.</p></div></div>
+        <section className="panel privacy-request-panel"><div className="section-title-line"><div><div className="eyebrow">YOUR PRIVACY RIGHTS</div><h2>Submit a privacy request</h2><p className="section-intro">Request access, correction or deletion of your information.</p></div></div>
       {!backendConfigured ? <div className="launch-blocker-note"><Info size={16}/><p>Privacy requests are currently unavailable. Please try again later.</p></div>
         : !hasAccount ? <div className="launch-blocker-note"><Info size={16}/><p>Sign in to create or view your own privacy requests. <button type="button" className="text-button" onClick={onRequireSignIn}>Sign in</button></p></div>
         : <form className="privacy-request-form" onSubmit={(event) => void handlePrivacyRequest(event)}><div className="input-group"><label htmlFor="privacy-request-type">Request type</label><select id="privacy-request-type" value={requestType} onChange={(event) => { setRequestType(event.target.value as PrivacyRequestType); requestRef.current = null; }} disabled={requestBusy}><option value="access">Access my information</option><option value="correction">Correct my information</option><option value="deletion">Request deletion</option></select></div><div className="input-group"><label htmlFor="privacy-request-details">Additional details {requestType === 'correction' ? '(required)' : '(optional)'}</label><textarea id="privacy-request-details" rows={3} maxLength={2000} required={requestType === 'correction'} value={requestDetails} onChange={(event) => { setRequestDetails(event.target.value); requestRef.current = null; }} disabled={requestBusy} placeholder={requestType === 'correction' ? 'Describe what needs correction, without adding unrelated sensitive information.' : requestType === 'deletion' ? 'Optional context for the operator reviewing the deletion request.' : 'Optional scope or date range to help locate your information.'} /><small>Do not include passwords, full payment credentials, identity documents or unrelated sensitive data. Maximum 2,000 characters.</small></div>{requestType === 'deletion' && <div className="launch-blocker-note"><Info size={16}/><p>This submits a deletion request; it does not automatically delete your account or override lawful retention exceptions. A responsible operator must review and act on the request.</p></div>}<button className="primary-button" type="submit" disabled={requestBusy || (requestType === 'correction' && requestDetails.trim().length < 5)}>{requestBusy ? 'Submitting securely…' : 'Submit privacy request'} <ArrowRight size={15}/></button></form>}
@@ -931,10 +930,5 @@ function PrivacyScreen({ onBack, backendConfigured, hasAccount, onRequireSignIn 
     </section>
     <section className="panel privacy-actions-panel"><div className="privacy-action-copy"><h3>Account and support</h3><p>Access, correction and deletion requests require review. Sending a request does not complete the requested action.</p></div><div className="privacy-action-buttons"><button type="button" className="outline-button" onClick={() => window.print()}>Print this overview <FileText size={14} /></button><button type="button" className="primary-button" onClick={onBack}>Back to home <ArrowRight size={14} /></button></div></section></>;
 }
-
-function AccountScreen({ user, busy, message, onSignOut, onExplore }: { user: User; busy: boolean; message: string; onSignOut: () => void; onExplore: () => void }) {
-  return <section className="panel account-panel"><h2>Account overview</h2><div className="signed-in-card"><span className="account-avatar">{user.email?.slice(0,1).toUpperCase()??'U'}</span><div><b>{user.email??'Your account'}</b><details><summary>Account ID</summary><small>{user.id}</small></details></div></div><div className="review-actions"><button type="button" className="outline-button" onClick={onSignOut} disabled={busy}>{busy?'Signing out…':'Sign out'}</button><button type="button" className="primary-button" onClick={onExplore}>Go to home <ArrowRight size={15}/></button></div>{message&&<p role="status">{message}</p>}</section>;
-}
-
 
 export default App;

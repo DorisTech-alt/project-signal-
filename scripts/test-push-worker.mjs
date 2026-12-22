@@ -11,7 +11,7 @@ const service={project_id:'signal-fixture',client_email:'fixture@signal-fixture.
 const module={exports:{}};new Function('module','exports','Deno',compiled)(module,module.exports,{env:{get:()=>configured?JSON.stringify(service):undefined}});
 const admin={storage:{from:()=>({remove:async()=>({error:null})})},rpc:async(name,args)=>{
  if(name==='app_media_cleanup_candidates')return {data:[],error:null};
- if(name==='claim_push_batch'){claimed++;return {data:[{id:'job',notificationId:'notice',userId:'fixture-user',attempts:1}],error:null};}
+ if(name==='claim_push_batch'){claimed++;return {data:[{id:'job',notificationId:'notice',userId:'fixture-user',attempts:1,kind:'chat'}],error:null};}
  if(name==='get_api_access')return {data:{active:args.p_session_id==='active'},error:null};
  throw new Error(name);
 },from:table=>{let operation='select',value,filters=[];const result={select:()=>result,eq:(...a)=>{filters.push(a);return result;},lte:()=>result,lt:()=>result,in:()=>result,limit:()=>result,update:v=>{operation='update';value=v;return result;},delete:()=>{operation='delete';return result;},insert:v=>{operation='insert';value=v;return result;},then:(resolve,reject)=>Promise.resolve().then(()=>{
@@ -30,6 +30,8 @@ globalThis.fetch=async(url,options)=>{
  assert.equal(url,'https://fcm.googleapis.com/v1/projects/signal-fixture/messages:send');checks++;
  const payload=JSON.parse(options.body);sent.push(payload);assert.equal(payload.message.token,'fixture-active-token');checks++;
  assert.equal(payload.message.notification.body,'You have a new update. Open the app to view it.');checks++;
+ assert.equal(payload.message.android.notification.channel_id,'signal_messages');checks++;
+ assert.equal(payload.message.android.priority,'HIGH');checks++;
  return Response.json(providerStatus===200?{name:'fixture-message'}:{error:{details:[{errorCode:providerStatus===404?'UNREGISTERED':'UNAVAILABLE'}]}},{status:providerStatus});
 };
 try{

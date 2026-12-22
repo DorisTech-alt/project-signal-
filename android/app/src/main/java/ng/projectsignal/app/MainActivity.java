@@ -2,6 +2,9 @@ package ng.projectsignal.app;
 
 import android.app.Activity;
 import android.content.Context;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.os.Build;
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
 import java.util.Arrays;
@@ -23,7 +26,9 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SignalFeedbackPlugin.class);
         registerPlugin(SignalUnlockPlugin.class);
         registerPlugin(ScreenshotPlugin.class);
+        registerPlugin(NotificationSettingsPlugin.class);
         super.onCreate(savedInstanceState);
+        createNotificationChannels();
 
         // React establishes the current route after the WebView starts.
         activeRouteName = null;
@@ -34,6 +39,27 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         applyCurrentScreenshotProtection(this);
+    }
+
+    private void createNotificationChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        manager.createNotificationChannel(new NotificationChannel(
+            "signal_account", "Account", NotificationManager.IMPORTANCE_HIGH
+        ));
+        manager.createNotificationChannel(new NotificationChannel(
+            "signal_activity", "Activity", NotificationManager.IMPORTANCE_DEFAULT
+        ));
+        manager.createNotificationChannel(new NotificationChannel(
+            "signal_messages", "Messages", NotificationManager.IMPORTANCE_HIGH
+        ));
+        manager.createNotificationChannel(new NotificationChannel(
+            "signal_reminders", "Reminders", NotificationManager.IMPORTANCE_DEFAULT
+        ));
+        // Retain the prior default channel for older notification senders.
+        manager.createNotificationChannel(new NotificationChannel(
+            "signal_updates", "Account updates", NotificationManager.IMPORTANCE_DEFAULT
+        ));
     }
 
     public static void applyScreenshotProtection(Activity activity, boolean screenshotsAllowed) {

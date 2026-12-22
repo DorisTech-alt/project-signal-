@@ -4,8 +4,7 @@ import { feedback } from '../lib/feedback';
 export default function ChangePassword() {
   const [current,setCurrent]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState(''),[nonce,setNonce]=useState('');
   const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
-  const [nonceSentAt,setNonceSentAt]=useState(0);
-  const sendCode=async()=>{if(!supabase||busy)return;if(Date.now()-nonceSentAt<60000){setMessage('Wait one minute before requesting another security code.');return;}setBusy(true);try{const {error}=await supabase.auth.reauthenticate();if(error)throw error;setNonceSentAt(Date.now());setMessage('Check your account email for the security code.');}catch{setMessage('The security code could not be sent. Try again later.');}finally{setBusy(false);}};
+  const sendCode=async()=>{if(!supabase||busy)return;setBusy(true);try{const {error}=await supabase.auth.reauthenticate();if(error)throw error;setMessage('Check your account email for the security code.');}catch{setMessage('The security code could not be sent. Try again later.');}finally{setBusy(false);}};
   const change=async(event:FormEvent)=>{
     event.preventDefault();if(!supabase||busy)return;
     if(password!==confirm){setMessage('The new passwords do not match.');return;}
@@ -17,8 +16,9 @@ export default function ChangePassword() {
       if(error||data.user?.id!==owner.user.id){setMessage('Your current password could not be verified.');feedback('error');return;}
       const result=await supabase.auth.updateUser({password,current_password:current,...(nonce.trim()?{nonce:nonce.trim()}:{})});
       if(result.error){const code=result.error.code;if(code==='reauthentication_needed'||code==='reauthentication_not_valid')setMessage('Request a security code, enter the latest code from your account email and try again.');else setMessage('Password could not be changed. Check password requirements and complete your authenticator verification if enabled.');feedback('error');return;}
-      setMessage('Password changed. Log in again to verify this device.');
-      await supabase.auth.signOut({scope:'local'});setNonce('');feedback('success');
+      await supabase.auth.signOut({ scope: 'others' }).catch(() => {});
+      setMessage('Password changed.');
+      setNonce('');feedback('success');
     }catch{setMessage('Password could not be changed. Check your connection and sign in again if needed.');}
     finally{await check.auth.signOut({scope:'local'}).catch(()=>{});setCurrent('');setPassword('');setConfirm('');setBusy(false);}
   };

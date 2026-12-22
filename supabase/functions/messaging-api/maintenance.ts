@@ -21,12 +21,13 @@ export async function runMaintenance(admin:any){
   const token=await accessToken(service);const batch=await admin.rpc('claim_push_batch');if(batch.error)throw new Error('Push queue unavailable.');
   for(const item of batch.data??[]){
    if(Date.now()>deadline)break;
+   const channelId=item.kind==='chat'?'signal_messages':item.kind==='admin'||item.kind==='review'?'signal_account':item.kind==='reminder'?'signal_reminders':'signal_activity';
    const devices=await admin.from('push_devices').select('id,token,session_id').eq('user_id',item.userId).eq('enabled',true).limit(3);if(devices.error)throw new Error('Device lookup failed.');let retry=false,accepted=0;
    for(const device of devices.data??[]){
     if(Date.now()>deadline){retry=true;break;}
     const access=await admin.rpc('get_api_access',{p_user_id:item.userId,p_session_id:device.session_id});if(access.error){retry=true;continue;}if(!access.data?.active){await admin.from('push_devices').update({enabled:false}).eq('id',device.id);continue;}
     try{
-     const response=await fetch(`https://fcm.googleapis.com/v1/projects/${service.project_id}/messages:send`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({message:{token:device.token,notification:{title:'Project Signal',body:'You have a new update. Open the app to view it.'},data:{notificationId:item.notificationId},android:{priority:'NORMAL',ttl:'3600s',collapse_key:'signal_updates',notification:{channel_id:'signal_updates',icon:'ic_stat_signal'}}}}),signal:AbortSignal.timeout(5000)});
+     const response=await fetch(`https://fcm.googleapis.com/v1/projects/${service.project_id}/messages:send`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({message:{token:device.token,notification:{title:'Project Signal',body:'You have a new update. Open the app to view it.'},data:{notificationId:item.notificationId},android:{priority:channelId==='signal_messages'||channelId==='signal_account'?'HIGH':'NORMAL',ttl:'3600s',collapse_key:channelId,notification:{channel_id:channelId,icon:'ic_stat_signal'}}}}),signal:AbortSignal.timeout(5000)});
      const result=await response.json();const unregistered=result.error?.details?.some((d:any)=>d.errorCode==='UNREGISTERED');
      if(unregistered)await admin.from('push_devices').update({enabled:false}).eq('id',device.id);
      else if(!response.ok)retry=true;else accepted++;
