@@ -70,6 +70,11 @@ alter table public.kyc_submissions enable row level security;
 revoke all on public.kyc_submissions from public,anon,authenticated;
 grant all on public.kyc_submissions to service_role;
 
+create policy verified_device_required on public.kyc_submissions
+  as restrictive for all to authenticated
+  using ((select app_private.has_verified_session()))
+  with check ((select app_private.has_verified_session()));
+
 -- Create a submission for newly-started applications and keep legacy status
 -- writes aligned with the applicant-facing correction contract.
 create function app_private.sync_kyc_submission_from_application()
