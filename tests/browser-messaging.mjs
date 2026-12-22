@@ -25,6 +25,7 @@ await context.route(`${backendUrl}/**`,async route=>{
  else if(url.pathname.endsWith('/kyc-api'))data={data:[]};
  else if(url.pathname.endsWith('/public-feed'))data={data:b.feed==='community_directory'?[{id:group,name:'Engineers association',category_key:'Engineering',rules:'Respect members',description:'Professional engineering discussion'}]:[]};
  else if(url.pathname.includes('/rest/v1/community_memberships'))data=[{community_id:group,status:'active'}];
+ else if(url.pathname.endsWith('/rest/v1/profiles')&&url.searchParams.get('select')==='account_setup_completed')data={account_setup_completed:true};
  else if(url.pathname.includes('/rest/v1/'))data=[];
  else if(url.pathname.endsWith('/messaging-api')){
   if(b.action==='inbox')data={data:{threads:accepted?[{id:thread,requester_id:other,recipient_id:user.id,status:'accepted',updated_at:new Date().toISOString()}]:[{id:thread,requester_id:other,recipient_id:user.id,status:'requested',updated_at:new Date().toISOString()}]}};
