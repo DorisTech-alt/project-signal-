@@ -47,19 +47,23 @@ Rules:
 
 ## Rule precedence
 
-For product UI work, apply the detailed precedence specified by the product owner: (1) `ANDROID_TOKENS.md`; (2) screen-specific requirements; (3) `FEED_RULES.md` for post cards on Home, Discover, Community, and Profile; (4) `MESSAGING_RULES.md`; (5) `COMMUNITY_RULES.md`; (6) `MICROCOPY_RULES.md`; (7) `NOTIFICATION_AND_PLATFORM_RULES.md`; (8) screenshot/Recents privacy; (9) permission rules; (10) accessibility; (11) connectivity; (12) motion restraint; (13) the actual Capacitor stack over Compose examples. Read all applicable files and do not invent backend states, actions, permissions, or product capabilities. Where financial/payout rules remain under review in PR #3, do not generate or implement those flows from draft requirements until that PR is approved and merged.
+Apply the product owner's precedence order:
 
+1. `ANDROID_TOKENS.md` for colors and typography.
+2. Screen-specific rules (Home, Discover, KYC, Create Account, Profile, Lock, and the relevant feature rules).
+3. `FEED_RULES.md` for all post cards on Home, Discover, Community, and Profile.
+4. `MESSAGING_RULES.md`.
+5. `COMMUNITY_RULES.md`.
+6. `MICROCOPY_RULES.md` and error-humanization rules for all visible text.
+7. `NOTIFICATION_AND_PLATFORM_RULES.md`.
+8. Screenshot / Recents privacy rules.
+9. Permission rules.
+10. Accessibility rules.
+11. Connectivity rules.
+12. Motion restraint rules in `ANDROID_UX_RULES.md`.
+13. The actual Capacitor stack takes precedence over Compose-oriented samples.
 
-Apply rules in this order:
-
-1. `ANDROID_TOKENS.md` is authoritative for existing colors and typography references. Do not invent missing tokens.
-2. Screen-specific requirements govern that screen's layout and behavior.
-3. `MICROCOPY_RULES.md` governs all visible text and overrides generated copy, including placeholders.
-4. `NOTIFICATION_AND_PLATFORM_RULES.md` governs system/in-app notifications, screenshot privacy, permissions, accessibility, connectivity, lifecycle, and first-run behavior.
-5. Motion restraint rules in `ANDROID_UX_RULES.md`.
-6. General design guidance, only where available and compatible with this repository's architecture.
-
-The actual Capacitor/React stack always takes precedence over guidance written for Compose. If two project documents conflict, report the conflict instead of silently choosing or inventing a rule.
+Read all applicable files and do not invent backend states, actions, permissions, or product capabilities. Where financial/payout rules remain under review in PR #3, do not generate or implement those flows from draft requirements until that PR is approved and merged. If two rules conflict, the higher-priority rule wins. If two rules at the same level conflict, report the conflict rather than silently inventing a resolution.
 
 ## Product quality requirements
 
