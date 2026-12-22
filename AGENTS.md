@@ -1,0 +1,72 @@
+# Project Signal — Agent Instructions
+
+These instructions apply to every agent and coding assistant working in this repository. Read and follow them before planning, generating, editing, or reviewing code. Do not rely on conversation history or assumptions about the project.
+
+## Required reading
+
+Before any UI or Android-related work, read:
+
+1. `CODEBASE_RULES.md`
+2. `ANDROID_TOKENS.md`
+3. `ANDROID_UX_RULES.md`
+4. `TYPOGRAPHY.md`
+5. `MICROCOPY_RULES.md`
+
+Also read the screen-specific requirements and inspect the current implementation of the screen being changed. If a relevant skill or reference file is not present or accessible, say so; never claim to have read it or invent its contents.
+
+## Authoritative architecture
+
+The current verified stack is:
+
+- Android host: Java
+- Android UI shell: Capacitor
+- Product UI: React + TypeScript, rendered in the Capacitor WebView
+- Native resources: Android XML
+- Native theme: AppCompat DayNight; **not** Material 3 Compose
+
+Rules:
+
+- Implement product screens in the existing React + TypeScript + CSS stack.
+- Do not implement product-screen layouts in Java or XML.
+- Do not generate Jetpack Compose, Compose navigation, or install Material 3 Compose.
+- Do not migrate the project architecture unless the user explicitly approves a separate migration.
+- Native platform capabilities (system bars, system Back, biometrics, camera, permissions, notifications, and other Android APIs) belong in existing Capacitor plugins or the Java bridge. Product UI may call supported bridge methods; it must not reimplement native platform UI in React.
+- Reuse existing CSS tokens and Android XML resources. Do not hardcode colors or arbitrary spacing.
+- If CSS tokens and Android resources conflict, report the mismatch. Do not guess which value should win.
+- Do not add a new CSS framework, component library, or dependency without explicit approval and a documented reason.
+- Re-inspect manifests, dependencies, source, and tokens before implementation; this file records the verified baseline, not a substitute for checking current code.
+
+## Rule precedence
+
+Apply rules in this order:
+
+1. `ANDROID_TOKENS.md` is authoritative for existing colors and typography references. Do not invent missing tokens.
+2. Screen-specific requirements govern that screen's layout and behavior.
+3. `MICROCOPY_RULES.md` governs all visible text and overrides generated copy, including placeholders.
+4. Motion restraint rules in `ANDROID_UX_RULES.md`.
+5. General design guidance, only where available and compatible with this repository's architecture.
+
+The actual Capacitor/React stack always takes precedence over guidance written for Compose. If two project documents conflict, report the conflict instead of silently choosing or inventing a rule.
+
+## Product quality requirements
+
+- Use existing components and navigation patterns; inspect the relevant code first.
+- Every interactive control must perform a real action or state change.
+- Use accessible touch targets, keyboard support, visible focus, and semantic elements.
+- Async screens must handle loading, empty, error, and offline states where applicable.
+- Loading uses skeletons, shimmer, or a small inline spinner; never a visible internal timer.
+- Errors must use human-readable copy and a working next action.
+- Preserve entered data when practical and safe.
+- Keep screen layouts specific to their purpose. Do not create generic dashboard-like layouts as a shortcut.
+- Do not add custom SVG or VectorDrawable icons without first presenting the proposal and receiving explicit user approval. After approval, follow the project export requirements.
+- Follow the image-source, attribution, caching, and hotlink rules in `ANDROID_UX_RULES.md`; do not scrape arbitrary image sites.
+
+## Before finishing
+
+- Run the relevant typecheck, tests, and build tasks available in the repository.
+- Review the complete diff for scope and regressions.
+- Perform the visible-text audit in `MICROCOPY_RULES.md` for every screen or UI change.
+- Report checks that were not run and any unresolved token/resource mismatch.
+- Do not claim that an implementation, test, build, or deployment succeeded unless its result was observed.
+
+These instructions are repository guidance. Some third-party agents may require an additional tool-specific rules file or explicit repository-instruction setting to load them automatically; do not claim universal automatic loading across every agent product.
