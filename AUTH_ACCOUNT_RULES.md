@@ -10,11 +10,16 @@ Applies to AuthAccess.tsx, AccountSecurity.tsx, and SessionGuard.tsx.
 - Do not implement auth in Java. Do not implement biometric UI in React beyond calling the bridge.
 
 ## Sign-up
-- Fields: email or phone, password. Nothing else on the first screen.
-- Password requirements shown inline as helper text under the field, not as a paragraph above it.
-- Primary button disabled until the required fields are valid.
+- Step 1 fields: full name, email address, and password, in that order. Do not collect phone number, account type, or institution metadata on this step.
+- Full name is required and is saved as the user's `display_name` metadata during account creation.
+- Use email-only sign-up until phone-based authentication is explicitly supported by the backend.
+- Password requirements are shown inline as helper text directly under the password field, not as a paragraph above it.
+- The current application and browser-auth fixtures enforce a minimum of 8 characters (and a maximum of 128 characters). The checked-in Supabase Auth config does not declare a separate minimum-length setting; verify the hosted Supabase Auth password policy before release and keep the UI helper exactly aligned with that server-side policy.
+- The primary button is labelled "Continue" and remains disabled until full name is non-empty, the email input passes native browser validity, and the password satisfies the configured minimum length.
+- On successful account creation, proceed to email verification when required.
+- After email verification, collect account type and any required institution metadata in the next onboarding step. Do not send placeholder account-type or institution values during initial sign-up.
+- Show the existing "Need help?" and "Browse first" footer actions, plus a "Sign in" link back to Login.
 - If the product supports Google/Apple sign-in, show it as a secondary button below the primary. Do not add providers the backend does not have.
-- On success: go directly to email/phone verification if required, otherwise to the next required step (KYC or Home depending on product rules).
 - Never show a "Welcome" hero or a full-screen celebration animation.
 
 ## Login
