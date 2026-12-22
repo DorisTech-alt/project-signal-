@@ -36,7 +36,7 @@ try{
  await page.goto('https://localhost/#account');await page.getByRole('tab',{name:'Profile',exact:true}).waitFor();
  await page.getByRole('button',{name:'Open navigation',exact:true}).click();
  await page.locator('.side-nav').getByRole('button',{name:'Social',exact:true}).click();
- await page.getByRole('button',{name:'My profile',exact:true}).click();
+ await page.getByLabel('Share an update',{exact:true}).waitFor();await page.getByRole('button',{name:'My profile',exact:true}).click();
  await page.getByRole('heading',{name:'Ayo Member',exact:true}).waitFor();
  const business=page.getByRole('region',{name:'Approved business listings',exact:true});
  await business.waitFor();
