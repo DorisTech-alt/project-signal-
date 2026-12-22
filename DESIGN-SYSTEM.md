@@ -33,3 +33,30 @@ Mobile-first, calm, clear, evidence-first, and private-by-default. Use plain lan
 
 ## Notes
 The provider and moderation desktop views are included as role-based concept screens. Demo proposal content is explicitly labelled illustrative. Nothing in this file proves market validation, legal approval, security certification, or launch readiness.
+
+## Typography system
+
+### Font stack
+- Display and headings: `Inter, ui-sans-serif, system-ui, sans-serif`.
+- Body: `Inter, ui-sans-serif, system-ui, sans-serif`.
+- Monospace: `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace` for code, tabular data, and compact technical labels.
+- Use no more than two font families in a given interface: the shared sans-serif family and the monospace family. Do not introduce a separate display face.
+
+### Type scale
+
+| Role | Size | Weight | Line height | Tracking |
+|---|---:|---:|---:|---:|
+| Display | 48–56 px | 600–700 | 1.1 | -0.02em |
+| H1 | 32–36 px | 600 | 1.2 | -0.01em |
+| H2 | 24–28 px | 600 | 1.3 | 0 |
+| H3 | 20–22 px | 500 | 1.4 | 0 |
+| Body | 15–16 px | 400 | 1.6 | 0 |
+| Caption | 12–13 px | 400 | 1.4 | 0.01em |
+
+### Usage rules
+- Headlines use strong weights and tight tracking; keep hierarchy clear and consistent.
+- Body copy uses a comfortable 1.6 line height for readability.
+- Establish hierarchy primarily through type size and weight, not color or decorative boxes.
+- Use monospace only where fixed-width alignment or technical distinction improves comprehension.
+- Preserve readable sizing and line lengths on narrow mobile screens; scale display and heading sizes down responsively when needed.
+
