@@ -598,6 +598,9 @@ export default function AuthAccess({
                     Choose a listed university or polytechnic, enter one that is not listed, or choose None.
                     This does not verify student status.
                   </small>
+                  {!directoryLoaded && !directoryError && (
+                    <small className="auth-field-help" role="status">Loading approved institutions…</small>
+                  )}
                   {!directoryError && directoryLoaded && institutions.length === 0 && (
                     <small className="auth-field-help">
                       No approved institutions are listed yet. Enter your institution or choose None.
@@ -660,9 +663,12 @@ export default function AuthAccess({
           <button
             type="submit"
             className="primary-button auth-submit"
-            disabled={busy || !supabase || (step === 'details' && mode !== 'login' && remaining > 0)}
+            disabled={busy || offline || !supabase || (step === 'details' && mode !== 'login' && remaining > 0)}
           >
-            {busy
+            {busy && step === 'onboarding' && (
+              <span className="email-verification-spinner" aria-hidden="true" />
+            )}
+            {busy && step !== 'onboarding'
               ? 'Please wait…'
               : step === 'password'
                 ? 'Save password'
@@ -681,7 +687,10 @@ export default function AuthAccess({
             Sign-in is unavailable. Please try again later.
           </p>
         )}
-        {error && <p className="auth-feedback error" role="alert">{error}</p>}
+        {step === 'onboarding' && offline && (
+          <p className="auth-feedback error" role="status">You're offline. Check your connection.</p>
+        )}
+        {error && !(step === 'onboarding' && offline) && <p className="auth-feedback error" role="alert">{error}</p>}
         {message && <p className="auth-feedback" role="status">{message}</p>}
 
         {step === 'details' && mode === 'login' && (
@@ -701,7 +710,7 @@ export default function AuthAccess({
       <div className="auth-bottom">
         <button type="button" className="text-button" disabled={busy} onClick={onHelp}>Need help?</button>
         <button type="button" className="text-button" disabled={busy} onClick={onBrowse}>Browse first</button>
-        {mode === 'signup' && (
+        {(mode === 'signup' || (mode === 'signup' && step === 'onboarding')) && (
           <button type="button" className="text-button" disabled={busy} onClick={() => reset('login')}>Sign in</button>
         )}
       </div>
