@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { Check, Pencil, Users, X } from 'lucide-react';
-import { fetchMySocialPosts, fetchSocialConnections, fetchSocialProfile, updateMyProfileDisplayName, type MySocialPost, type SocialProfile } from '../services/productApi';
+import { fetchMySocialPosts, fetchSocialConnections, fetchSocialProfile, updateMyProfileUsername, type MySocialPost, type SocialProfile } from '../services/productApi';
 import PrivatePhoto from './PrivatePhoto';
 
 type Connection = { id: string; display_name: string };
@@ -20,7 +20,7 @@ export default function AccountProfileOverview({ user }: { user: User }) {
   const [reload, setReload] = useState(0);
   const [connectionsReload, setConnectionsReload] = useState(0);
   const [editing, setEditing] = useState(false);
-  const [displayName, setDisplayName] = useState('');
+  const [username, setUsername] = useState('');
   const [savingName, setSavingName] = useState(false);
   const [nameMessage, setNameMessage] = useState('');
 
@@ -28,7 +28,7 @@ export default function AccountProfileOverview({ user }: { user: User }) {
     let active = true;
     setLoading(true); setError('');
     void fetchSocialProfile(user.id)
-      .then(value => { if (active) { setProfile(value); setDisplayName(value.display_name ?? ''); } })
+      .then(value => { if (active) { setProfile(value); setUsername(value.username ?? ''); } })
       .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Your profile could not be loaded.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -60,9 +60,9 @@ export default function AccountProfileOverview({ user }: { user: User }) {
     if (savingName) return;
     setSavingName(true); setNameMessage('');
     try {
-      const saved = await updateMyProfileDisplayName(displayName);
+      const saved = await updateMyProfileUsername(username);
       setProfile(current => current ? { ...current, display_name: saved } : current);
-      setDisplayName(saved); setEditing(false); setNameMessage('Your profile name was updated.');
+      setUsername(saved); setEditing(false); setNameMessage('Your username was updated.');
       window.dispatchEvent(new Event('signal:profile-updated'));
     } catch (cause) {
       setNameMessage(cause instanceof Error ? cause.message : 'Your profile name could not be saved.');
@@ -75,20 +75,20 @@ export default function AccountProfileOverview({ user }: { user: User }) {
         <span className="account-profile-avatar" aria-hidden="true">{(profile?.display_name || user.email || 'P').slice(0, 1).toUpperCase()}</span>
         <div className="account-profile-identity">
           <span className="eyebrow">YOUR PROFILE</span>
-          <h2 id="account-profile-heading">{profile?.display_name || 'Your profile'}</h2>
+          <h2 id="account-profile-heading">{profile?.display_name || 'Your profile'}</h2>{profile?.username && <p className="account-profile-username">@{profile.username}</p>}
           {profile?.created_at && <p>Member since {new Date(profile.created_at).toLocaleDateString()}</p>}
         </div>
-        <button type="button" className="account-profile-edit" aria-label="Edit profile name" title="Edit profile name" onClick={() => { setEditing(value => !value); setNameMessage(''); }}>
+        <button type="button" className="account-profile-edit" aria-label="Edit username" title="Edit username" onClick={() => { setEditing(value => !value); setNameMessage(''); }}>
           {editing ? <X size={18}/> : <Pencil size={17}/>}
         </button>
       </div>
       {editing && <form className="account-profile-edit-form" onSubmit={event => void saveDisplayName(event)}>
-        <label htmlFor="account-profile-name">Profile name</label>
-        <input id="account-profile-name" value={displayName} onChange={event => setDisplayName(event.target.value)} maxLength={80} minLength={1} required disabled={savingName}/>
-        <small>This is the name people see beside your posts and on your profile.</small>
+        <label htmlFor="account-profile-username">Username</label>
+        <input id="account-profile-username" value={username} onChange={event => setUsername(event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))} autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={24} minLength={3} pattern="[a-z0-9][a-z0-9_]{2,23}" required disabled={savingName}/>
+        <small>Your unique public handle. Use 3–24 lowercase letters, numbers or underscores.</small>
         <div className="account-profile-edit-actions">
-          <button type="submit" className="primary-button" disabled={savingName || !displayName.trim()}>{savingName ? 'Saving…' : 'Save name'} <Check size={15}/></button>
-          <button type="button" className="outline-button" disabled={savingName} onClick={() => { setDisplayName(profile?.display_name ?? ''); setEditing(false); }}>Cancel</button>
+          <button type="submit" className="primary-button" disabled={savingName || !/^[a-z0-9][a-z0-9_]{2,23}$/.test(username)}>{savingName ? 'Saving…' : 'Save name'} <Check size={15}/></button>
+          <button type="button" className="outline-button" disabled={savingName} onClick={() => { setUsername(profile?.username ?? ''); setEditing(false); }}>Cancel</button>
         </div>
       </form>}
       {nameMessage && <p role="status" className="account-profile-status">{nameMessage}</p>}

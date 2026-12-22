@@ -751,7 +751,7 @@ async function handleProductRequest(req: Request): Promise<Response> {
 
     if (action === 'get_social_profile') {
       const profileId = uuid(body.userId, 'Profile');
-      const { data: profile, error: profileError } = await caller.from('profiles').select('id,display_name,created_at').eq('id', profileId).maybeSingle();
+      const { data: profile, error: profileError } = await caller.from('profiles').select('id,display_name,username,created_at').eq('id', profileId).maybeSingle();
       if (profileError || !profile) throw new HttpError(404, 'This profile is unavailable.');
       const [{ count: followers, error: followersError }, { count: following, error: followingError }, { count: posts, error: postsError }, { data: relation, error: relationError }] = await Promise.all([
         caller.from('social_follows').select('follower_id', { count: 'exact', head: true }).eq('followed_id', profileId),
