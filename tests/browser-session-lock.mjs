@@ -81,13 +81,14 @@ await page.getByText('Unlock was not completed. Retry or sign in again.',{exact:
 assert.equal(await page.locator('.account-profile-overview').count(),0);
 await page.evaluate(()=>window.__unlockMode='success');
 await page.getByRole('button',{name:'Unlock with device',exact:true}).click();
-await page.locator('.account-profile-overview').waitFor();
+// The route before this lock was Settings, so a valid unlock must restore Settings rather than Profile.
+await page.locator('.account-settings-page').waitFor();
 await page.clock.fastForward(301000);
 await page.getByRole('heading',{name:'Welcome back',exact:true}).waitFor();
 await page.route(`${backendUrl}/auth/v1/user`,route=>route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({msg:'Session expired'})}));
 await page.getByRole('button',{name:'Unlock with device',exact:true}).click();
 await page.getByText('Session expired. Sign in again.',{exact:true}).waitFor();
-assert.equal(await page.locator('.account-profile-overview').count(),0,'A device match cannot create a server session');
+assert.equal(await page.locator('.account-settings-page').count(),0,'A device match cannot create a server session or reveal the previous Settings page');
 assert.deepEqual(errors,[]);
 console.log('Session lock browser checks passed: five minute boundary, private content removed, reload lock, password fallback, activity resets timer; native bridge cancellation, invalid result, success and expired server session (fixtures).');
 await browser.close();
