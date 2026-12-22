@@ -62,9 +62,30 @@ await page.getByRole('heading',{name:'Welcome back',exact:true}).waitFor();
 await context.addInitScript(() => {
  window.androidBridge = {};
  window.__unlockMode = 'cancel';
+ window.__screenshotRoutes = [];
+ window.__screenshotsAllowed = false;
+ const pluginHeaders = [
+  {name:'SignalUnlock',methods:[{name:'authenticate',rtype:'promise'}]},
+  {name:'SignalFeedback',methods:[{name:'pulse',rtype:'promise'}]},
+  {name:'Screenshot',methods:[{name:'isAllowed',rtype:'promise'},{name:'setAllowed',rtype:'promise'},{name:'setProtectedForRoute',rtype:'promise'}]}
+ ];
  window.Capacitor = {
-  PluginHeaders: [{name:'SignalUnlock',methods:[{name:'authenticate',rtype:'promise'}]},{name:'SignalFeedback',methods:[{name:'pulse',rtype:'promise'}]}],
-  nativePromise: async (plugin) => {
+  PluginHeaders: pluginHeaders,
+  getPlatform: () => 'android',
+  isPluginAvailable: name => pluginHeaders.some(plugin => plugin.name === name),
+  nativePromise: async (plugin, method, options) => {
+   if (plugin === 'Screenshot') {
+    if (method === 'isAllowed') return {allowed:window.__screenshotsAllowed};
+    if (method === 'setAllowed') {
+     window.__screenshotsAllowed = Boolean(options?.allowed);
+     return {allowed:window.__screenshotsAllowed};
+    }
+    if (method === 'setProtectedForRoute') {
+     const routeName = options?.routeName ?? null;
+     window.__screenshotRoutes.push(routeName);
+     return {protected:!window.__screenshotsAllowed || ['kyc','otp','password','payment'].includes(routeName)};
+    }
+   }
    if (plugin !== 'SignalUnlock') return {};
    if (window.__unlockMode === 'cancel') throw new Error('Cancelled');
    return {verified:window.__unlockMode === 'success'};
@@ -83,6 +104,10 @@ assert.equal(await page.locator('h2').filter({hasText:'Account overview'}).count
 await page.evaluate(()=>window.__unlockMode='success');
 await page.getByRole('button',{name:'Unlock with device',exact:true}).click();
 await page.locator('h2').filter({hasText:'Account overview'}).waitFor();
+await page.getByRole('tab',{name:'Security',exact:true}).click();
+await page.waitForFunction(()=>window.__screenshotRoutes.includes('password'));
+await page.getByRole('tab',{name:'Profile',exact:true}).click();
+await page.waitForFunction(()=>window.__screenshotRoutes.at(-1) === null);
 await page.clock.fastForward(301000);
 await page.getByRole('heading',{name:'Welcome back',exact:true}).waitFor();
 await page.route(`${backendUrl}/auth/v1/user`,route=>route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({msg:'Session expired'})}));

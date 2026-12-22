@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Mail } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { createAuthFlowClient, supabase } from '../lib/supabase';
@@ -40,10 +40,12 @@ export default function AuthAccess({
   onHelp,
   onBrowse,
   initialMode = 'login',
+  onSensitiveRoute,
 }: {
   onHelp: () => void;
   onBrowse: () => void;
   initialMode?: 'login' | 'signup';
+  onSensitiveRoute: (routeName: string | null) => void;
 }) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [step, setStep] = useState<Step>('details');
@@ -71,6 +73,17 @@ export default function AuthAccess({
   const pending = useRef<Session | null>(null);
   const device = useRef('');
   const remaining = Math.max(0, Math.ceil((nextSend - clock) / 1000));
+
+  useLayoutEffect(() => {
+    const routeName = step === 'code'
+      ? 'otp'
+      : step === 'password' || (step === 'details' && mode !== 'recover')
+        ? 'password'
+        : null;
+    onSensitiveRoute(routeName);
+  }, [mode, step, onSensitiveRoute]);
+
+  useEffect(() => () => onSensitiveRoute(null), [onSensitiveRoute]);
 
   const clear = () => {
     const clients = [passwordClient.current, proofClient.current];

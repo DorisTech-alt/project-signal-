@@ -17,13 +17,15 @@ import VerificationOverview from './components/VerificationOverview';
 import AuthAccess from './components/AuthAccess';
 import HelpDialog from './components/HelpDialog';
 import InteractionSettings from './components/InteractionSettings';
+import ScreenshotSettings from './components/ScreenshotSettings';
+import { setProtectedForRoute } from './lib/screenshotProtection';
 import { installFeedback } from './lib/feedback';
 import AccountSecurity from './components/AccountSecurity';
 import AdminConsole from './components/AdminConsole';
 import ProductAreaScreen from './components/ProductWorkspace';
 import SocialFeedScreen from './components/SocialFeedScreen';
 import { flushSync } from 'react-dom';
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { deviceAccess } from './lib/deviceAccess';
@@ -178,7 +180,9 @@ function App() {
     // Preserve a valid incoming deep link (for example /#account) on first load.
     window.history.replaceState({ screen }, '', `#${screen}`);
     const onBack = (event: PopStateEvent) => {
-      setScreen((event.state?.screen as Screen) ?? 'home');
+      const next = (event.state?.screen as Screen) ?? 'home';
+      void setProtectedForRoute(next === 'earn' ? 'payment' : next).catch(() => {});
+      setScreen(next);
       setMobileMenuOpen(false); setNotice(''); window.setTimeout(() => window.scrollTo({top:0,behavior:'instant'}), 0);
     };
     window.addEventListener('popstate', onBack);
@@ -186,6 +190,7 @@ function App() {
   }, []);
 
   const setRoute = (next: Screen) => {
+    void setProtectedForRoute(next === 'earn' ? 'payment' : next).catch(() => {});
     if (next !== screen) window.history.pushState({ screen: next }, '', `#${next}`);
     setScreen(next);
     setNotice('');
@@ -205,6 +210,11 @@ function App() {
     home: 'Home', create: 'Describe a need', review: 'Review your need', submitted: submissionIsLive ? 'Need submitted' : 'Submission status',
     explore: 'Explore needs', proposal: 'Proposal details', contact: 'Contact-sharing choice', provider: 'My services', trust: 'Trust & safety', privacy: 'Privacy & account controls', account: 'Account', services: 'Local services', communities: 'Communities', news: 'News and updates', earn: 'Paid surveys and testing', crypto: 'Official crypto campaigns', messages: 'Messages', notifications: 'Notifications', social: 'Social',
   } satisfies Record<Screen, string>)[screen], [screen, submissionIsLive]);
+
+  useLayoutEffect(() => {
+    // Account sub-flows set their own sensitive route (OTP, password, or KYC).
+    if (screen !== 'account') void setProtectedForRoute(screen === 'earn' ? 'payment' : screen).catch(() => {});
+  }, [screen]);
 
   useEffect(() => { document.getElementById('page-title')?.focus({ preventScroll: true }); }, [screen]);
 
@@ -365,7 +375,7 @@ function App() {
             {screen === 'provider' && <ProviderScreen onViewRules={() => navTo('privacy')} backendConfigured={isSupabaseConfigured} signedIn={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to access an approved provider account.'), 0); }} />}
             {screen === 'trust' && <TrustScreen onShowTips={() => setShowTips((value) => !value)} showTips={showTips} />}
             {screen === 'privacy' && <PrivacyScreen onBack={() => navTo('home')} backendConfigured={isSupabaseConfigured} hasAccount={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to submit or review your privacy requests.'), 0); }} />}
-            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<><AccountScreen user={currentUser} busy={accountBusy} message={accountMessage} onSignOut={handleSignOut} onExplore={()=>navTo('home')}/><AccountSections initialTab={accountTab} profile={<><ContactSettings/><InteractionSettings/></>} security={<><AccountSecurity/><ChangePassword/></>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycPanel/></>} staff={<><AdminConsole/><StudentVerificationReview/><KycReview/></>}/></>:<AuthAccess initialMode={authMode} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
+            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<><AccountScreen user={currentUser} busy={accountBusy} message={accountMessage} onSignOut={handleSignOut} onExplore={()=>navTo('home')}/><AccountSections initialTab={accountTab} onSensitiveRoute={setProtectedForRoute} profile={<><ContactSettings/><InteractionSettings/></>} security={<><AccountSecurity/><ChangePassword/></>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycPanel/></>} staff={<><AdminConsole/><StudentVerificationReview/><KycReview/></>}/></>:<AuthAccess initialMode={authMode} onSensitiveRoute={setProtectedForRoute} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
             {(['services', 'communities', 'news', 'earn', 'crypto'] as const).includes(screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto') && <ProductAreaScreen key={`${screen}:${currentUser?.id ?? 'guest'}`} area={screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto'} user={currentUser} onBack={() => navTo('home')} onExplore={() => navTo('explore')} onCreate={() => navTo('create')} onAccount={() => navTo('account')} />}
 
 
@@ -911,6 +921,7 @@ function PrivacyScreen({ onBack, backendConfigured, hasAccount, onRequireSignIn 
 
   const statusLabel = (status: PrivacyRequest['status']) => ({ received: 'Received', reviewing: 'Under review', completed: 'Completed', declined_with_reason: 'Declined with reason' } satisfies Record<PrivacyRequest['status'], string>)[status];
   return <><div className="privacy-hero"><div className="privacy-hero-icon"><LockKeyhole size={25} /></div><div><div className="eyebrow">PRIVACY & ACCOUNT CONTROLS</div><h2>Privacy and account settings</h2><p>{backendConfigured ? 'Manage your contact-sharing permissions and submit privacy requests.' : 'Online privacy services are unavailable. No request will be sent.'}</p></div></div>
+    <ScreenshotSettings/>
     <section className="panel privacy-request-panel"><div className="section-title-line"><div><div className="eyebrow">YOUR PRIVACY RIGHTS</div><h2>Submit a privacy request</h2><p className="section-intro">Request access, correction or deletion of your information.</p></div></div>
       {!backendConfigured ? <div className="launch-blocker-note"><Info size={16}/><p>Privacy requests are currently unavailable. Please try again later.</p></div>
         : !hasAccount ? <div className="launch-blocker-note"><Info size={16}/><p>Sign in to create or view your own privacy requests. <button type="button" className="text-button" onClick={onRequireSignIn}>Sign in</button></p></div>

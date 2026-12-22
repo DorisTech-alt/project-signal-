@@ -1,11 +1,19 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { UserRound, ShieldCheck, BadgeCheck, Settings2 } from 'lucide-react';
 import { productAction } from '../services/productApi';
 type Tab = 'profile' | 'security' | 'verification' | 'staff';
 const tabs = [{key:'profile',label:'Profile',icon:UserRound},{key:'security',label:'Security',icon:ShieldCheck},{key:'verification',label:'Verification',icon:BadgeCheck},{key:'staff',label:'Staff tools',icon:Settings2}] as const;
-export default function AccountSections({ profile, security, verification, staff, initialTab = 'profile' }: Record<Tab, ReactNode> & { initialTab?: Tab }) {
+export default function AccountSections({ profile, security, verification, staff, initialTab = 'profile', onSensitiveRoute }: Record<Tab, ReactNode> & { initialTab?: Tab; onSensitiveRoute: (routeName: string | null) => void }) {
   const [selected, setSelected] = useState<Tab>(initialTab), [canStaff, setCanStaff] = useState(false);
   useEffect(()=>setSelected(initialTab),[initialTab]);
+  useLayoutEffect(() => {
+    onSensitiveRoute(selected === 'verification' || selected === 'staff'
+      ? 'kyc'
+      : selected === 'security'
+        ? 'password'
+        : null);
+  }, [selected, onSensitiveRoute]);
+  useEffect(() => () => onSensitiveRoute(null), [onSensitiveRoute]);
   useEffect(()=>{window.dispatchEvent(new CustomEvent('signal:guide-context',{detail:selected==='profile'?'account':selected}));},[selected]);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   useEffect(() => {
