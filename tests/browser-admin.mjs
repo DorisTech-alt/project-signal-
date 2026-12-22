@@ -9,7 +9,7 @@ const backendUrl=process.env.VITE_SUPABASE_URL || 'https://gnzjjlwkzouppyrmxtoq.
  const session=()=>({access_token:jwt(),refresh_token:'fixture-refresh',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user});
  const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE || undefined,headless:true,args:['--no-sandbox','--single-process','--no-zygote','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader']});
  const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,ignoreHTTPSErrors:true});
- await ctx.addInitScript(({value,key})=>localStorage.setItem(key,JSON.stringify(value)),{value:session(),key:`sb-${new URL(backendUrl).hostname.split('.')[0]}-auth-token`});
+ await ctx.addInitScript('localStorage.setItem("sb-gnzjjlwkzouppyrmxtoq-auth-token",'+JSON.stringify(JSON.stringify(session()))+')');
  await ctx.route('https://localhost/**',async route=>{let p=new URL(route.request().url()).pathname;await route.fulfill({path:path.resolve(root,'.'+(p==='/'?'/index.html':p))});});
  await ctx.route(`${backendUrl}/**`,async route=>{
   const corsHeaders={'access-control-allow-origin':'https://localhost','access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,PUT,PATCH,DELETE,OPTIONS','access-control-allow-headers':'authorization, apikey, content-type, x-client-info'};
