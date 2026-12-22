@@ -64,7 +64,7 @@ export default function StudentVerificationReview() {
   if(!allowed)return null;
   return <section className="panel product-workspace-panel">
     <h3>Student academic review queue</h3>
-    <button type="button" className="outline-button" disabled={busy} onClick={()=>void load()}>Refresh student queue</button>
+    <button type="button" className="outline-button" disabled={busy} onClick={()=>void load()}>Reload student review queue</button>
     {!busy&&!failed&&items.length===0&&<p>No student applications awaiting review.</p>}
     {items.map(item=><article className="product-data-card" key={item.id}>
       <h4>Academic application</h4>
@@ -78,7 +78,7 @@ export default function StudentVerificationReview() {
         <button type="submit" className="primary-button" disabled={busy}>Save student decision</button>
       </form>
     </article>)}
-    <dialog ref={dialog} className="kyc-preview" aria-label="Private student verification document" onCancel={()=>setPreview('')}><button type="button" className="outline-button" onClick={()=>setPreview('')}>Close private student document</button><p>Audited access · closes only when manually closed</p>{preview&&<img src={preview} alt="Private academic evidence" referrerPolicy="no-referrer"/>}</dialog>
+    <dialog ref={dialog} className="kyc-preview" aria-label="Private student verification document" onCancel={()=>setPreview('')}><button type="button" className="outline-button" onClick={()=>setPreview('')}>Close private student document</button><p>Close the private document when your review is complete.</p>{preview&&<img src={preview} alt="Private academic evidence" referrerPolicy="no-referrer"/>}</dialog>
     {message&&<p role="status">{message}</p>}
   </section>;
 }

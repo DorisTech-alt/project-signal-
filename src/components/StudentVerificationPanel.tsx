@@ -34,7 +34,7 @@ export default function StudentVerificationPanel() {
         studentVerificationAction<{accountType:'regular'|'student'}>({action:'get_my_age_status'}),
       ]);
       setAccountType(age.accountType==='student'?'student':'regular');
-      if(data!==null&&!isStudentVerification(data))throw new Error('Student verification details are invalid. Please refresh.');
+      if(data!==null&&!isStudentVerification(data))throw new Error('Student verification details could not be checked. Please try again.');
       setItem(data);
     } catch(error) {
       setLoadFailed(true);
@@ -87,7 +87,7 @@ export default function StudentVerificationPanel() {
           return <label className="kyc-upload" key={kind}><b>{documentLabels[kind]}</b><span>{doc?.received_at&&!doc.purged_at?'Received · select a photo to replace':'Required photo'}</span><input aria-label={documentLabels[kind]} type="file" accept="image/jpeg,image/png,image/webp" capture={kind==='portrait'?'user':undefined} disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';void upload(kind,file);}}/></label>;
         })}</div>
         <button type="button" className="primary-button" disabled={busy||!complete} onClick={()=>void action('submit')}>Submit academic verification</button>
-      </>:<p>{item.status==='approved'?'Academic eligibility is approved. This is separate from adult KYC and seller approval.':'This application is awaiting academic review. Student verification does not create adult or seller privileges.'}</p>}
+      </>:<p>{item.status==='approved'?'Your student status is approved. This is separate from adult KYC and seller approval.':'This application is awaiting academic review. Student verification does not create adult or seller privileges.'}</p>}
       <button type="button" className="text-button" disabled={busy} onClick={()=>void action('withdraw')}>{item.status==='draft'?'Discard draft':'Withdraw student verification'}</button>
     </>:<form className="product-workspace-form" onSubmit={start}>
       <label>Date of birth<input name="dateOfBirth" type="date" required/></label>
@@ -97,7 +97,7 @@ export default function StudentVerificationPanel() {
       <label className="kyc-consent"><input type="checkbox" name="guardianConsent" checked={minorConsent} onChange={e=>setMinorConsent(e.target.checked)}/> I am at least 18, or my parent/guardian has given the applicable consent for this student-verification submission.</label>
       <button type="submit" className="primary-button" disabled={busy}>Start student verification</button>
     </form>}
-    {!loading&&<button type="button" className="outline-button" disabled={busy} onClick={()=>void load()}>Refresh student status</button>}
+    {!loading&&<button type="button" className="outline-button" disabled={busy} onClick={()=>void load()}>Check student status</button>}
     {!loadFailed&&message&&<p role="status">{message}</p>}
   </section>;
 }

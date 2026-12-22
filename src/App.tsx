@@ -1,5 +1,5 @@
 import SessionGuard, { forgetSessionLock } from './components/SessionGuard';
-import AccountSections from './components/AccountSections';
+import AccountSettings from './components/AccountSettings';
 import Onboarding, { hasSeenIntroduction, rememberIntroduction } from './components/Onboarding';
 import { fetchServices, fetchNews, type ServiceListing, type NewsArticle, type ProductArea } from './services/productApi';
 import MessagingPanel from './components/MessagingPanel';
@@ -7,22 +7,12 @@ import NotificationInbox from './components/NotificationInbox';
 import type { AppNotice } from './services/messagingApi';
 import {disableDeviceNotifications,enableDeviceNotifications,isAndroidDevice} from './lib/deviceNotifications';
 import {resetMessagingCooldown} from './services/messagingApi';
-import KycPanel from './components/KycPanel';
-import KycReview from './components/KycReview';
-import StudentVerificationPanel from './components/StudentVerificationPanel';
-import StudentVerificationReview from './components/StudentVerificationReview';
-import ContactSettings from './components/ContactSettings';
-import ChangePassword from './components/ChangePassword';
-import VerificationOverview from './components/VerificationOverview';
 import AuthAccess from './components/AuthAccess';
 import HelpDialog from './components/HelpDialog';
-import InteractionSettings from './components/InteractionSettings';
 import { installFeedback } from './lib/feedback';
-import AccountSecurity from './components/AccountSecurity';
-import AdminConsole from './components/AdminConsole';
 import ProductAreaScreen from './components/ProductWorkspace';
 import SocialFeedScreen from './components/SocialFeedScreen';
-import { flushSync } from 'react-dom';
+import AccountProfileOverview from './components/AccountProfileOverview';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
@@ -38,17 +28,17 @@ import {
   Bell, MessageCircle, Activity, ArrowLeft, ArrowRight, BadgeCheck, Flag,
   BriefcaseBusiness, Check, CheckCircle2, ChevronDown, CircleHelp, ClipboardCheck,
   Clock3, Compass, FileText, Home, Info, LockKeyhole,
-  MapPin, Menu, Plus, Search, ShieldCheck, Users, X, Store, UsersRound, Newspaper, HandCoins, Link2,
+  MapPin, Menu, Plus, Search, ShieldCheck, Users, X, Store, UsersRound, Newspaper, HandCoins, Link2, UserRound, Settings2,
 } from 'lucide-react';
 
-type Screen = 'home' | 'create' | 'review' | 'submitted' | 'explore' | 'proposal' | 'contact' | 'provider' | 'trust' | 'privacy' | 'account' | 'services' | 'communities' | 'news' | 'earn' | 'crypto' | 'messages' | 'notifications' | 'social';
+type Screen = 'home' | 'create' | 'review' | 'submitted' | 'explore' | 'proposal' | 'contact' | 'provider' | 'trust' | 'privacy' | 'account' | 'settings' | 'services' | 'communities' | 'news' | 'earn' | 'crypto' | 'messages' | 'notifications' | 'social';
 
 // Only screens whose state is safe to restore from a URL are deep-linkable.
 // Draft/review/confirmation screens intentionally return to Home because their
 // in-memory form data is not persisted across reloads.
 const restorableScreens = new Set<Screen>([
   'home', 'explore', 'provider', 'trust', 'privacy', 'account',
-  'services', 'communities', 'news', 'earn', 'crypto', 'messages', 'notifications', 'social',
+  'services', 'communities', 'news', 'earn', 'crypto', 'messages', 'notifications', 'social', 'settings',
 ]);
 
 function readInitialScreen(): Screen {
@@ -72,8 +62,8 @@ const blankNeed: NeedDraft = {
 
 const navItems: { key: Screen; label: string; icon: typeof Home }[] = [
   { key: 'home', label: 'Home', icon: Home },
+  { key: 'explore', label: 'Discover', icon: Compass },
   { key: 'social', label: 'Social', icon: Users },
-  { key: 'explore', label: 'Explore', icon: Compass },
   { key: 'create', label: 'Describe a need', icon: Plus },
   { key: 'provider', label: 'For providers', icon: BriefcaseBusiness },
   { key: 'services', label: 'Services', icon: Store },
@@ -84,11 +74,12 @@ const navItems: { key: Screen; label: string; icon: typeof Home }[] = [
   { key: 'messages', label: 'Messages', icon: MessageCircle },
   { key: 'notifications', label: 'Notifications', icon: Bell },
   { key: 'trust', label: 'Trust & safety', icon: ShieldCheck },
+  { key: 'account', label: 'Profile', icon: UserRound },
+  { key: 'settings', label: 'Settings', icon: Settings2 },
 ];
 
 function App() {
   const [screen, setScreen] = useState<Screen>(readInitialScreen);
-  const [accountTab, setAccountTab] = useState<'profile' | 'security' | 'verification' | 'staff'>('profile');
   const [introductionOpen, setIntroductionOpen] = useState(() => !hasSeenIntroduction());
   const [replayingIntroduction, setReplayingIntroduction] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
@@ -203,8 +194,8 @@ function App() {
 
   const title = useMemo(() => ({
     home: 'Home', create: 'Describe a need', review: 'Review your need', submitted: submissionIsLive ? 'Need submitted' : 'Submission status',
-    explore: 'Explore needs', proposal: 'Proposal details', contact: 'Contact-sharing choice', provider: 'My services', trust: 'Trust & safety', privacy: 'Privacy & account controls', account: 'Account', services: 'Local services', communities: 'Communities', news: 'News and updates', earn: 'Paid surveys and testing', crypto: 'Official crypto campaigns', messages: 'Messages', notifications: 'Notifications', social: 'Social',
-  } satisfies Record<Screen, string>)[screen], [screen, submissionIsLive]);
+    explore: 'Discover', proposal: 'Proposal details', contact: 'Contact-sharing choice', provider: 'My services', trust: 'Trust & safety', privacy: 'Privacy & controls', account: currentUser ? 'Profile' : 'Account', settings: 'Settings', services: 'Local services', communities: 'Communities', news: 'News and updates', earn: 'Paid surveys and testing', crypto: 'Official crypto campaigns', messages: 'Messages', notifications: 'Notifications', social: 'Social',
+  } satisfies Record<Screen, string>)[screen], [screen, submissionIsLive, currentUser?.id]);
 
   useEffect(() => { document.getElementById('page-title')?.focus({ preventScroll: true }); }, [screen]);
 
@@ -288,14 +279,15 @@ function App() {
     const content = `${item.title} ${item.body}`.toLocaleLowerCase();
     const kind = item.kind.toLocaleLowerCase();
     if (kind === 'chat' || content.includes('private message') || content.includes('conversation')) { navTo('messages'); return; }
-    if (content.includes('verification') || content.includes('identity check')) { flushSync(() => setAccountTab('verification')); navTo('account'); return; }
+    if (item.target_type === 'profile' && item.target_id && item.target_id === currentUser?.id) { navTo('account'); return; }
+    if (content.includes('verification') || content.includes('identity check')) { navTo('settings'); window.setTimeout(() => document.getElementById('settings-verification')?.scrollIntoView({behavior:'smooth',block:'start'}), 120); return; }
     if (content.includes('withdrawal') || content.includes('payout') || content.includes('reward')) { navTo('earn'); return; }
     if (content.includes('service listing') || content.includes('service approval')) { navTo('services'); return; }
     if (kind === 'social') { setSocialTarget(item.target_type && item.target_id ? {type:item.target_type,id:item.target_id} : null); navTo('social'); return; }
     if (['like', 'follow'].includes(kind) || /\b(liked|following|followed)\b/.test(content)) { setSocialTarget(item.target_type && item.target_id ? {type:item.target_type,id:item.target_id} : null); navTo('social'); return; }
     if (content.includes('news') || content.includes('story')) { navTo('news'); return; }
     if (content.includes('community') || content.includes('group access')) { navTo('communities'); return; }
-    setAccountTab('profile'); navTo('account');
+    navTo('account');
   };
 
   const openIntroduction = () => { setHelpOpen(false); setReplayingIntroduction(true); setIntroductionOpen(true); };
@@ -309,9 +301,9 @@ function App() {
   }
 
   const content = (
-    <div className={`site-shell ${screen==='account'&&!currentUser?'auth-mode':''}`}>
+    <div className={`site-shell ${['account','settings'].includes(screen)&&!currentUser?'auth-mode':''}`}>
       <HelpDialog topic={helpTopic ?? (['create','review','submitted','explore','proposal'].includes(screen)?'requests':screen==='contact'?'privacy':screen)} open={helpOpen} onClose={()=>setHelpOpen(false)} onIntroduction={openIntroduction}/>
-      {!isSupabaseConfigured && <div className="prototype-banner" role="status"><span className="banner-dot"/><strong>SERVICE UNAVAILABLE</strong><span>Online services are unavailable. Please try again later.</span></div>}
+      {!isSupabaseConfigured && <div className="prototype-banner" role="status"><span className="banner-dot"/><strong>Some features are unavailable</strong><span>Please try again later.</span></div>}
       <div className="app-frame">
         <header className="topbar">
           <button type="button" className="brand" onClick={() => navTo('home')} aria-label="Project Signal home">
@@ -319,9 +311,9 @@ function App() {
             <span className="brandtext">Project <b>Signal</b></span>
           </button>
           <div className="topbar-actions">
-            <button type="button" className="icon-button" onClick={()=>navTo('notifications')} aria-label="Open notifications"><Bell size={18}/></button>
+            <button type="button" className="icon-button notification-button" onClick={()=>navTo('notifications')} aria-label="Open notifications"><Bell size={18}/></button>
             <button type="button" className="icon-button help-button" onClick={() => setHelpOpen(true)} aria-label="Open help"><CircleHelp size={18} /></button>
-            <button type="button" className="profile-button" onClick={() => navTo('account')} aria-label="Open account and sign-in"><span>{currentUser?.email?.slice(0, 2).toUpperCase() ?? 'PS'}</span><ChevronDown size={13} /></button>
+            <button type="button" className="profile-button" onClick={() => navTo('account')} aria-label="Open your profile"><span>{currentUser?.email?.slice(0, 2).toUpperCase() ?? 'PS'}</span><ChevronDown size={13} /></button>
             <button ref={menuButtonRef} type="button" className="icon-button menu-button" onClick={() => setMobileMenuOpen((open) => !open)} aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileMenuOpen} aria-controls="primary-navigation">{mobileMenuOpen ? <X size={19} /> : <Menu size={19} />}</button>
           </div>
         </header>
@@ -330,10 +322,10 @@ function App() {
           <aside ref={navigationRef} id="primary-navigation" className={`sidebar ${mobileMenuOpen ? 'sidebar-open' : ''}`} aria-label="Primary navigation" role={mobileMenuOpen ? 'dialog' : undefined} aria-modal={mobileMenuOpen || undefined}>
             <div className="sidebar-label">MENU</div>
             <nav className="side-nav">
-              {navItems.map((item) => {
+              {navItems.filter(item => item.key !== 'settings' || Boolean(currentUser)).map((item) => {
                 const Icon = item.icon;
                 const active = screen === item.key || (screen === 'review' && item.key === 'create') || (screen === 'submitted' && item.key === 'create') || (screen === 'proposal' && item.key === 'explore') || (screen === 'contact' && item.key === 'explore');
-                return <button type="button" key={item.key} className={`side-nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => navTo(item.key)}><Icon size={18} strokeWidth={1.9} /><span>{item.label}</span></button>;
+                return <button type="button" key={item.key} className={`side-nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => navTo(item.key)}><Icon size={18} strokeWidth={1.9} /><span>{item.key === 'account' && !currentUser ? 'Account' : item.label}</span></button>;
               })}
             </nav>
             <div className="sidebar-divider" />
@@ -346,7 +338,7 @@ function App() {
           <main className="main-content" key={`${screen}:${currentUser?.id ?? 'guest'}`} aria-labelledby="page-title">
             <div className="page-heading">
               <div>
-                <div className="breadcrumb">{screen!=='home'&&<><span>Home</span><span className="crumb-slash">/</span></>}<b>{screen === 'create' || screen === 'review' || screen === 'submitted' ? 'Describe a need' : title}</b></div>
+                {screen !== 'home' && <div className="breadcrumb"><span>Home</span><span className="crumb-slash">/</span></div>}
                 <h1 id="page-title" tabIndex={-1}>{title}</h1>
               </div>
               {['home','explore','provider'].includes(screen)&&<button type="button" className="outline-button heading-action" onClick={() => navTo('create')}><Plus size={16} /> Describe a need</button>}
@@ -365,19 +357,21 @@ function App() {
             {screen === 'provider' && <ProviderScreen onViewRules={() => navTo('privacy')} backendConfigured={isSupabaseConfigured} signedIn={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to access an approved provider account.'), 0); }} />}
             {screen === 'trust' && <TrustScreen onShowTips={() => setShowTips((value) => !value)} showTips={showTips} />}
             {screen === 'privacy' && <PrivacyScreen onBack={() => navTo('home')} backendConfigured={isSupabaseConfigured} hasAccount={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to submit or review your privacy requests.'), 0); }} />}
-            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<><AccountScreen user={currentUser} busy={accountBusy} message={accountMessage} onSignOut={handleSignOut} onExplore={()=>navTo('home')}/><AccountSections initialTab={accountTab} profile={<><ContactSettings/><InteractionSettings/></>} security={<><AccountSecurity/><ChangePassword/></>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycPanel/></>} staff={<><AdminConsole/><StudentVerificationReview/><KycReview/></>}/></>:<AuthAccess initialMode={authMode} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
+            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your profile…</div>:currentUser?<AccountProfileOverview user={currentUser}/>:<AuthAccess initialMode={authMode} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
+            {screen === 'settings' && <>{authLoading?<div className="auth-loading" role="status">Opening settings…</div>:currentUser?<AccountSettings user={currentUser} busy={accountBusy} message={accountMessage} onSignOut={handleSignOut}/>:<AuthAccess initialMode={authMode} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
             {(['services', 'communities', 'news', 'earn', 'crypto'] as const).includes(screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto') && <ProductAreaScreen key={`${screen}:${currentUser?.id ?? 'guest'}`} area={screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto'} user={currentUser} onBack={() => navTo('home')} onExplore={() => navTo('explore')} onCreate={() => navTo('create')} onAccount={() => navTo('account')} />}
 
 
           </main>
         </div>
         <nav className="mobile-nav" aria-label="Mobile navigation">
-          {navItems.filter((item) => ['home', 'social', 'services', 'communities'].includes(item.key)).map((item) => {
+          {(['home','explore','social','account'] as const).map((key) => {
+            const item = navItems.find(entry => entry.key === key)!;
             const Icon = item.icon;
-            const active = screen === item.key || (screen === 'crypto' && item.key === 'earn');
-            return <button type="button" key={item.key} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => navTo(item.key)}><Icon size={19} /><span>{item.label}</span></button>;
+            const active = screen === key;
+            const label = key === 'account' && !currentUser ? 'Account' : item.label;
+            return <button type="button" key={key} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => navTo(key)}><Icon size={19} /><span>{label}</span></button>;
           })}
-          <button type="button" className={mobileMenuOpen || !['home', 'social', 'services', 'communities'].includes(screen) ? 'active' : ''} onClick={() => setMobileMenuOpen((open) => !open)} aria-expanded={mobileMenuOpen} aria-controls="primary-navigation" aria-label="More navigation options"><Menu size={19} /><span>More</span></button>
         </nav>
       </div>
       {notice && <div className="toast" role="status"><Info size={17} /><span>{notice}</span><button type="button" onClick={() => setNotice('')} aria-label="Dismiss notification"><X size={15} /></button></div>}
@@ -403,40 +397,43 @@ function HomeScreen({ onCreate, onExplore, onProvider, onTrust, onHelp, onArea }
   };
   useEffect(() => { void load(); return () => { ++requestId.current; }; }, []);
   const shortcuts = [
-    { area: 'services', label: 'Services', text: 'Find local providers', icon: Store, hint: 'Explore' },
-    { area: 'communities', label: 'Communities', text: 'Learn and connect', icon: UsersRound, hint: 'Join in' },
-    { area: 'news', label: 'News', text: 'Read reviewed stories', icon: Newspaper, hint: 'Read' },
-    { area: 'earn', label: 'Earn', text: 'Surveys and testing', icon: HandCoins, hint: 'Discover' },
+    { area: 'services', label: 'Services', text: 'Find local providers', icon: Store },
+    { area: 'communities', label: 'Communities', text: 'Learn and connect', icon: UsersRound },
+    { area: 'news', label: 'News', text: 'Read reviewed stories', icon: Newspaper },
+    { area: 'earn', label: 'Earn', text: 'Surveys and testing', icon: HandCoins },
   ] as const;
   return <div className="product-area-layout home-dashboard">
     <section className="home-hero">
       <div className="home-hero-copy">
-        <span className="home-hero-kicker"><span /> LOCAL SERVICES · COMMUNITIES · OPPORTUNITIES</span>
-        <h2>Find the help and opportunities you need.</h2>
-        <p>Find local services, join communities and explore opportunities—all in one place.</p>
+        <span className="home-hero-kicker"><span /> PROJECT SIGNAL</span>
+        <h2>Find help and opportunities near you.</h2>
+        <p>Browse local services, connect with people and discover what’s next.</p>
         <div className="home-hero-actions">
-          <button type="button" className="primary-button" onClick={onExplore}>Explore opportunities <ArrowRight size={16}/></button>
+          <button type="button" className="primary-button" onClick={onExplore}>Discover opportunities <ArrowRight size={16}/></button>
           <button type="button" className="home-hero-secondary" onClick={onCreate}><Plus size={16}/> Describe a need</button>
         </div>
         <button type="button" className="home-help-link" onClick={onHelp}><CircleHelp size={15}/> New here? See how Project Signal works</button>
       </div>
       <div className="home-hero-art" aria-hidden="true">
-        <div className="home-orbit home-orbit-one"/><div className="home-orbit home-orbit-two"/>
-        <div className="home-signal-mark"><span/><span/><span/><span/></div>
-        <div className="home-art-caption"><b>Discover</b><span>Connect · Participate · Grow</span></div>
+        <div className="home-discovery-preview">
+          <div className="home-discovery-preview-head"><span><Compass size={15}/> Discover</span><small>PROJECT SIGNAL</small></div>
+          <div className="home-preview-item"><span className="home-preview-icon"><Store size={17}/></span><span><b>Local services</b><small>Find help nearby</small></span><ArrowRight size={15}/></div>
+          <div className="home-preview-item"><span className="home-preview-icon community"><UsersRound size={17}/></span><span><b>Communities</b><small>Meet and learn together</small></span><ArrowRight size={15}/></div>
+          <div className="home-preview-item"><span className="home-preview-icon news"><Newspaper size={17}/></span><span><b>Opportunities</b><small>Find your next step</small></span><ArrowRight size={15}/></div>
+        </div>
       </div>
     </section>
-    <section className="home-shortcuts" aria-label="Explore Project Signal">
-      {shortcuts.map(item => { const Icon = item.icon; return <button type="button" className="panel home-shortcut" key={item.area} onClick={() => onArea(item.area)}><span className="home-shortcut-icon"><Icon size={21}/></span><strong>{item.label}</strong><span>{item.text}</span><small>{item.hint} <ArrowRight size={13}/></small></button>; })}
+    <section className="home-shortcuts" aria-label="Quick access">
+      {shortcuts.map(item => { const Icon = item.icon; return <button type="button" className="panel home-shortcut" key={item.area} onClick={() => onArea(item.area)}><span className="home-shortcut-icon"><Icon size={21}/></span><strong>{item.label}</strong><span>{item.text}</span></button>; })}
     </section>
-    {error && <div className="product-status-message error" role="alert">{error}<button type="button" className="outline-button" onClick={() => void load()} disabled={loading}>Retry</button></div>}
+    {error && <div className="product-status-message error" role="alert">{error}<button type="button" className="outline-button" onClick={() => void load()} disabled={loading}>Try again</button></div>}
     {loading ? <div className="home-loading" role="status"><span/><span/></div> : <div className="home-feed-grid">
-      {services !== null && <section className="panel product-workspace-panel home-feed-panel"><div className="section-title-line"><div><span className="eyebrow">DISCOVER NEAR YOU</span><h2>Recent services</h2></div><button type="button" className="text-button" onClick={() => onArea('services')}>See all <ArrowRight size={15}/></button></div>{services.length ? services.slice(0,3).map(item => <button type="button" className="home-feed-item" key={item.id} onClick={() => onArea('services')}><strong>{item.business_name}</strong><span>{item.category_key} · {item.broad_area}</span></button>) : <div className="empty-state compact-empty home-feed-empty" role="status"><div className="empty-illustration"><Store size={21}/></div><h3>No approved services yet</h3><p>Provider listings will appear after review. Explore services to see what is available.</p><button type="button" className="text-button" onClick={() => onArea('services')}>Explore services <ArrowRight size={14}/></button></div>}</section>}
-      {news !== null && <section className="panel product-workspace-panel home-feed-panel"><div className="section-title-line"><div><span className="eyebrow">EDITORIAL UPDATES</span><h2>Latest news</h2></div><button type="button" className="text-button" onClick={() => onArea('news')}>See all <ArrowRight size={15}/></button></div>{news.length ? news.slice(0,3).map(item => <button type="button" className="home-feed-item" key={item.id} onClick={() => onArea('news')}><strong>{item.title}</strong><span>{new Date(item.published_at).toLocaleDateString()}</span></button>) : <div className="empty-state compact-empty home-feed-empty" role="status"><div className="empty-illustration"><Newspaper size={21}/></div><h3>No reviewed stories yet</h3><p>Published community stories will appear here after editorial review.</p><button type="button" className="text-button" onClick={() => onArea('news')}>Explore news <ArrowRight size={14}/></button></div>}</section>}
+      {services !== null && <section className="panel product-workspace-panel home-feed-panel"><div className="section-title-line"><div><span className="eyebrow">NEAR YOU</span><h2>Recent services</h2></div><button type="button" className="text-button" onClick={() => onArea('services')}>See all <ArrowRight size={15}/></button></div>{services.length ? services.slice(0,3).map(item => <button type="button" className="home-feed-item" key={item.id} onClick={() => onArea('services')}><strong>{item.business_name}</strong><span>{item.category_key} · {item.broad_area}</span></button>) : <div className="empty-state compact-empty home-feed-empty" role="status"><div className="empty-illustration"><Store size={21}/></div><h3>No services listed yet</h3><p>New local services will appear here after review.</p><button type="button" className="text-button" onClick={() => onArea('services')}>View services <ArrowRight size={14}/></button></div>}</section>}
+      {news !== null && <section className="panel product-workspace-panel home-feed-panel"><div className="section-title-line"><div><span className="eyebrow">EDITORIAL UPDATES</span><h2>Latest news</h2></div><button type="button" className="text-button" onClick={() => onArea('news')}>See all <ArrowRight size={15}/></button></div>{news.length ? news.slice(0,3).map(item => <button type="button" className="home-feed-item" key={item.id} onClick={() => onArea('news')}><strong>{item.title}</strong><span>{new Date(item.published_at).toLocaleDateString()}</span></button>) : <div className="empty-state compact-empty home-feed-empty" role="status"><div className="empty-illustration"><Newspaper size={21}/></div><h3>No news yet</h3><p>New stories will appear here after review.</p><button type="button" className="text-button" onClick={() => onArea('news')}>View news <ArrowRight size={14}/></button></div>}</section>}
     </div>}
     <section className="home-bottom-panel">
       <div><span className="eyebrow">GET STARTED</span><h2>Have something in mind?</h2><p>Share a need, explore approved requests or manage your provider services.</p></div>
-      <div className="home-bottom-actions"><button type="button" className="primary-button" onClick={onCreate}>Describe a need <Plus size={15}/></button><button type="button" className="outline-button" onClick={onExplore}>Explore requests</button><button type="button" className="text-button" onClick={onProvider}>My services</button><button type="button" className="text-button" onClick={onTrust}>Trust & safety</button></div>
+      <div className="home-bottom-actions"><button type="button" className="primary-button" onClick={onCreate}>Describe a need <Plus size={15}/></button><button type="button" className="outline-button" onClick={onExplore}>Discover requests</button><button type="button" className="text-button" onClick={onProvider}>My services</button><button type="button" className="text-button" onClick={onTrust}>Trust & safety</button></div>
     </section>
   </div>;
 }
@@ -471,7 +468,7 @@ function ReviewScreen({ need, over18, setOver18, understandsPreview, setUndersta
   const acknowledgementTitle = connectedMode ? 'I agree to submit this request for review.' : 'The submission service is unavailable.';
   const acknowledgementDetail = connectedMode
     ? 'It will be stored as pending and is not public. Only my account and authorised moderation staff should be able to access the raw need.'
-    : 'My draft will not be transmitted to a live service, database or moderator.';
+    : 'This draft stays on your device and is not submitted.';
   return <div className="review-layout"><section className="panel review-panel"><div className="form-step-heading"><span className="step-count">STEP 2 OF 2</span><span className="form-step-line"><i className="full" /></span><span className="step-name">Review</span></div><h2>Check before continuing</h2><p className="section-intro">{connectedMode ? 'Review your request and confirm the terms below.' : 'Submissions are currently unavailable. You can review your draft here.'}</p>
     <div className="review-card"><div className="review-card-header"><span className="mini-label">YOUR DRAFT</span><span className="status-chip pending"><span /> Not submitted</span></div><p className="review-description">{need.description || 'No description entered.'}</p><div className="review-details"><ReviewDetail icon={<MapPin size={15} />} label="Broad area" value={need.area || 'Not selected'} /><ReviewDetail icon={<Compass size={15} />} label="Category" value={need.category || 'Not selected'} /><ReviewDetail icon={<Activity size={15} />} label="Frequency" value={need.frequency} /><ReviewDetail icon={<Clock3 size={15} />} label="Timing" value={need.timing || 'No preference'} /><ReviewDetail icon={<span className="naira-sign">₦</span>} label="Budget range" value={need.budgetMin || need.budgetMax ? `₦${need.budgetMin || '0'} – ₦${need.budgetMax || 'No maximum'}` : 'Not provided'} /></div><button type="button" className="edit-link" onClick={onBack}><ArrowLeft size={14} /> Edit draft</button></div>
     <div className="review-privacy"><div className="privacy-large-icon"><ShieldCheck size={21} /></div><div><h3>Private first. Reviewed before display.</h3><p>Only reviewed summaries may be published. Interest is not an order.</p></div></div>
@@ -525,7 +522,7 @@ function ExploreScreen({ search, setSearch, onProposal, backendConfigured, signe
       setReportDetails('');
       setReportReason('privacy');
     } catch (error) {
-      setReportMessages((previous) => ({ ...previous, [summary.id]: { tone: 'error', text: error instanceof Error ? error.message : 'The report could not be sent. Please retry.' } }));
+      setReportMessages((previous) => ({ ...previous, [summary.id]: { tone: 'error', text: error instanceof Error ? error.message : 'The report could not be sent. Please try again.' } }));
     } finally {
       setReportBusy(false);
     }
@@ -570,13 +567,13 @@ function ExploreScreen({ search, setSearch, onProposal, backendConfigured, signe
     `${item.summary_text} ${item.category_key} ${item.broad_area_label}`.toLocaleLowerCase().includes(query));
 
   return <>
-    <div className="explore-intro"><div><div className="eyebrow">APPROVED NEED SUMMARIES</div><h2>Browse approved summaries</h2><p>Only summaries approved for publication appear here. Original requests and individual activity stay private.</p></div><div className="explore-symbol"><Compass size={28} /></div></div>
-    <div className="explore-toolbar"><label className="search-box"><Search size={16} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search approved summaries" aria-label="Search approved summaries" /></label><button type="button" className="filter-button" onClick={() => setSearch('')}><X size={14} /> Clear</button></div>
-    {loading ? <div className="empty-state explore-empty" role="status"><div className="empty-illustration"><Activity size={26} /></div><h3>Loading approved summaries</h3><p>Loading approved summaries. If none are available, we will not add sample requests.</p></div>
-      : loadFailed ? <div className="empty-state explore-empty" role="alert"><div className="empty-illustration"><Info size={26} /></div><h3>Discovery could not be loaded</h3><p>Check your connection and try again.</p><button type="button" className="outline-button" onClick={() => setReload(value => value + 1)}>Retry discovery</button></div>
-      : !backendConfigured ? <div className="empty-state explore-empty"><div className="empty-illustration"><Search size={25} /></div><h3>No live summaries to search</h3><p>{query ? `“${search.trim()}” was not searched against a database.` : 'Published requests are currently unavailable.'} No live discovery service is connected.</p><button type="button" className="outline-button" onClick={() => setSearch('')}>Clear search <X size={14} /></button>{!backendConfigured && <button type="button" className="text-button" onClick={() => onProposal()}>View the example offer <ArrowRight size={14} /></button>}</div>
-      : summaries.length === 0 ? <div className="empty-state explore-empty"><div className="empty-illustration"><Compass size={28} /></div><span className="tiny-overline">NO PUBLISHED DATA</span><h3>No approved summaries yet</h3><p>No summaries have been approved for publication yet. We will not add sample requests to make the page look busy.</p></div>
-      : visibleSummaries.length === 0 ? <div className="empty-state explore-empty"><div className="empty-illustration"><Search size={25} /></div><h3>No matching approved summaries</h3><p>Try a different term. Search applies only to the privacy-gated summaries already returned from the database.</p><button type="button" className="outline-button" onClick={() => setSearch('')}>Clear search <X size={14} /></button></div>
+    <div className="explore-intro"><div><div className="eyebrow">DISCOVER OPPORTUNITIES</div><h2>Find something useful</h2><p>Browse reviewed requests and offers shared for your area.</p></div><div className="explore-symbol"><Compass size={28} /></div></div>
+    <div className="explore-toolbar"><label className="search-box"><Search size={16} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search opportunities" aria-label="Search opportunities" /></label><button type="button" className="filter-button" onClick={() => setSearch('')}><X size={14} /> Clear</button></div>
+    {loading ? <div className="empty-state explore-empty" role="status"><div className="empty-illustration"><Activity size={26} /></div><h3>Loading opportunities…</h3><p>Checking for new opportunities.</p></div>
+      : loadFailed ? <div className="empty-state explore-empty" role="alert"><div className="empty-illustration"><Info size={26} /></div><h3>We couldn’t load opportunities</h3><p>Check your connection and try again.</p><button type="button" className="outline-button" onClick={() => setReload(value => value + 1)}>Try again</button></div>
+      : !backendConfigured ? <div className="empty-state explore-empty"><div className="empty-illustration"><Search size={25} /></div><h3>Opportunities are unavailable</h3><p>Published opportunities are not available right now.</p><button type="button" className="outline-button" onClick={() => setSearch('')}>Clear search <X size={14} /></button>{!backendConfigured && <button type="button" className="text-button" onClick={() => onProposal()}>View the example offer <ArrowRight size={14} /></button>}</div>
+      : summaries.length === 0 ? <div className="empty-state explore-empty"><div className="empty-illustration"><Compass size={28} /></div><span className="tiny-overline">NO PUBLISHED DATA</span><h3>No opportunities yet</h3><p>New opportunities will appear here when available.</p></div>
+      : visibleSummaries.length === 0 ? <div className="empty-state explore-empty"><div className="empty-illustration"><Search size={25} /></div><h3>No matching opportunities</h3><p>Try a different search term.</p><button type="button" className="outline-button" onClick={() => setSearch('')}>Clear search <X size={14} /></button></div>
       : <div className="public-summary-list" aria-live="polite">{visibleSummaries.map((item) => <article className="public-summary-card" key={item.id}><div className="public-summary-meta"><span className="neutral-badge">{item.category_key}</span><span className="summary-count"><Users size={14} /> {item.people_count} people represented</span></div><h3>{item.summary_text}</h3><p className="public-summary-area"><MapPin size={14} /> {item.broad_area_label}</p><small>Published {new Date(item.published_at).toLocaleDateString()}</small>
         {backendConfigured && <div className="summary-report-area">{reportingId === item.id ? <form className="summary-report-form" onSubmit={(event) => void handleReport(event, item)}>
           <div className="input-group"><label htmlFor={`report-reason-${item.id}`}>Why are you reporting this summary?</label><select id={`report-reason-${item.id}`} value={reportReason} onChange={(event) => { setReportReason(event.target.value as ReportReasonCode); reportRequestRef.current = null; }} disabled={reportBusy} required><option value="privacy">Privacy or identifying information</option><option value="misleading_terms">Misleading information</option><option value="harassment">Harassment or abusive content</option><option value="safety">Safety concern</option><option value="spam">Spam</option><option value="other">Other concern</option></select></div>
@@ -585,11 +582,11 @@ function ExploreScreen({ search, setSearch, onProposal, backendConfigured, signe
           <div className="report-actions"><button className="outline-button" type="button" onClick={() => { setReportingId(null); reportRequestRef.current = null; }} disabled={reportBusy}>Cancel</button><button className="primary-button" type="submit" disabled={reportBusy}>{reportBusy ? 'Sending securely…' : 'Submit report'} <Flag size={14} /></button></div>
         </form> : <button type="button" className="text-button summary-report-trigger" onClick={() => { if (!signedIn) { onRequireSignIn(); return; } setReportingId(item.id); setReportMessages((previous) => { const next = { ...previous }; delete next[item.id]; return next; }); setReportReason('privacy'); setReportDetails(''); reportRequestRef.current = null; }}><Flag size={14} /> Report a concern</button>}{reportMessages[item.id] && <p className={`report-message ${reportMessages[item.id].tone}`} role={reportMessages[item.id].tone === 'error' ? 'alert' : 'status'}>{reportMessages[item.id].text}</p>}</div>}
       </article>)}</div>}
-    {backendConfigured && <section className="content-section"><div className="section-header"><h2>Provider proposals</h2><p>Published offers appear only while the provider and linked request summary remain eligible.</p></div>
-      {proposalsLoading ? <div className="empty-state explore-empty" role="status"><h3>Loading published proposals</h3><p>Loading published offers. Examples will never be presented as real offers.</p></div>
-        : proposalsFailed ? <div className="empty-state explore-empty" role="alert"><h3>Proposals could not be loaded</h3><p>Check your connection and try again.</p><button type="button" className="outline-button" onClick={() => setReload(value => value + 1)}>Retry proposals</button></div>
+    {backendConfigured && <section className="content-section"><div className="section-header"><h2>Published offers</h2><p>Offers appear here after review and remain available while their terms are current.</p></div>
+      {proposalsLoading ? <div className="empty-state explore-empty" role="status"><h3>Loading offers…</h3><p>Checking for available offers.</p></div>
+        : proposalsFailed ? <div className="empty-state explore-empty" role="alert"><h3>Offers could not be loaded</h3><p>Check your connection and try again.</p><button type="button" className="outline-button" onClick={() => setReload(value => value + 1)}>Try again</button></div>
         : proposals.filter((proposal) => !query || `${proposal.provider_label} ${proposal.title} ${proposal.inclusions} ${proposal.exclusions}`.toLocaleLowerCase().includes(query)).length === 0
-          ? <div className="empty-state compact-empty"><h3>No published proposals right now</h3><p>An offer appears here after its terms are reviewed and its linked request summary remains eligible.</p></div>
+          ? <div className="empty-state compact-empty"><h3>No published offers right now</h3><p>New offers will appear here when providers publish them.</p></div>
           : <div className="public-summary-list">{proposals.filter((proposal) => !query || `${proposal.provider_label} ${proposal.title} ${proposal.inclusions} ${proposal.exclusions}`.toLocaleLowerCase().includes(query)).map((proposal) => <article className="public-summary-card" key={proposal.id}><div className="public-summary-meta"><span className="neutral-badge">PUBLISHED OFFER</span><span className="summary-count">Expires {new Date(proposal.expires_at).toLocaleDateString()}</span></div><h3>{proposal.title}</h3><p className="public-summary-area">{proposal.provider_label}</p><div className="live-proposal-price">{formatNairaFromKobo(proposal.price_amount_kobo, proposal.price_currency)}</div><p className="live-proposal-inclusion">{proposal.inclusions}</p><button type="button" className="outline-button" onClick={() => onProposal(proposal)}>Read full terms <ArrowRight size={14} /></button></article>)}</div>}
     </section>}
     <div className="principle-strip"><div className="principle-icon"><LockKeyhole size={17} /></div><div><b>Minimum group size</b><p>Published summaries represent groups and are checked for privacy.</p></div></div>
@@ -621,7 +618,7 @@ function ProposalScreen({ interest, setInterest, onContinue, onBack, proposal, b
       if (result.interest_level === 'terms_review') { onContinue(); return; }
       setInterestMessage(`Interest saved as “${result.interest_level.replaceAll('_', ' ')}”. This is not an order or purchase. You can change this interest later.`);
     } catch (error) {
-      setInterestMessage(error instanceof Error ? error.message : 'Interest could not be saved. Please retry.');
+      setInterestMessage(error instanceof Error ? error.message : 'Your interest could not be saved. Please try again.');
     } finally { setSavingInterest(false); }
   };
 
@@ -642,7 +639,7 @@ function ProposalScreen({ interest, setInterest, onContinue, onBack, proposal, b
       setShowProposalReport(false);
       setProposalReportDetails('');
     } catch (error) {
-      setProposalReportMessage(error instanceof Error ? error.message : 'The report could not be sent. Please retry.');
+      setProposalReportMessage(error instanceof Error ? error.message : 'The report could not be sent. Please try again.');
     } finally { setProposalReportBusy(false); }
   };
 
@@ -728,7 +725,7 @@ function LiveContactConsentScreen({ proposal, signedIn, onBack, onRequireSignIn 
       const statusVerified = await refreshConsentStatus();
       setMessage(statusVerified
         ? 'Contact details saved to your private settings. Saving them does not share them with a provider. If the details changed, earlier contact consents were revoked.'
-        : 'Contact details were saved, but current consent status could not be verified. New consent is disabled until you retry the status check.');
+        : 'Your contact details were saved, but permission could not be confirmed. Please try again before sharing.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Private contact details could not be saved.');
     } finally { setDetailsBusy(false); }
@@ -741,7 +738,7 @@ function LiveContactConsentScreen({ proposal, signedIn, onBack, onRequireSignIn 
     if (detailsDirty) { setMessage('Save your private contact details first.'); return; }
     if (!details.email_for_contact.trim()) { setMessage('Save the email address you explicitly want to share first.'); return; }
     if (scope === 'email_and_phone' && !details.phone_for_contact.trim()) { setMessage('Save a contact phone number before selecting email and phone.'); return; }
-    if (statusFailed) { setMessage('The current consent status could not be verified. Retry the status check before granting new consent.'); return; }
+    if (statusFailed) { setMessage('We could not confirm your current permission. Please try again before allowing access.'); return; }
     if (consentStatus.active) { setMessage('An active consent already exists for this proposal. Revoke it before changing the scope.'); return; }
     setConsentBusy(true);
     setMessage('');
@@ -753,10 +750,10 @@ function LiveContactConsentScreen({ proposal, signedIn, onBack, onRequireSignIn 
       setMessage(statusVerified
         ? result.active
           ? `Consent recorded for ${scope === 'email' ? 'email only' : 'email and phone'} until ${result.expires_at ? new Date(result.expires_at).toLocaleString() : 'the recorded expiry'}. You can revoke it below. Every access is rechecked and audited.`
-          : 'The server did not find an active consent after the grant. Please refresh status.'
+          : 'We could not confirm the permission. Please try again before continuing.'
         : result.active
-          ? 'The server reported that consent was recorded, but the follow-up status check failed. Its current state is unverified; retry status before relying on this screen.'
-          : 'The server did not confirm an active consent. Retry the status check before proceeding.');
+          ? 'The permission was saved, but we could not confirm its current status. Please try again before continuing.'
+          : 'We could not confirm an active permission. Please try again before proceeding.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Contact consent could not be recorded. Please retry.');
     } finally { setConsentBusy(false); }
@@ -773,7 +770,7 @@ function LiveContactConsentScreen({ proposal, signedIn, onBack, onRequireSignIn 
       const statusVerified = await refreshConsentStatus();
       setMessage(statusVerified
         ? result.revoked ? 'Consent revoked. Future provider access is blocked; the audit record is retained.' : 'No active consent remained to revoke.'
-        : 'The server accepted the revoke request, but the follow-up status check failed. The UI cannot confirm current state; retry the status check.');
+        : 'The request was received, but we could not confirm that access was removed. Please check again.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Consent could not be revoked. Please retry.');
     } finally { setConsentBusy(false); }
@@ -784,8 +781,8 @@ function LiveContactConsentScreen({ proposal, signedIn, onBack, onRequireSignIn 
     {!signedIn && <div className="launch-blocker-note"><Info size={16}/><p>Sign in to manage contact details or consent. The account login email is never used as the contact email automatically. <button type="button" className="text-button" onClick={onRequireSignIn}>Sign in</button></p></div>}
     {loading ? <p role="status" className="report-helper">Loading private contact settings and consent status…</p> : <>
       <form className="private-contact-form" onSubmit={(event) => void handleSaveDetails(event)}><h3>Private contact settings</h3><p>Updating these details revokes earlier contact-sharing consent.</p><div className="input-group"><label htmlFor="private-contact-email">Email address to share</label><input id="private-contact-email" type="email" autoComplete="off" maxLength={254} required value={details.email_for_contact} onChange={(event) => setDetails((previous) => ({ ...previous, email_for_contact: event.target.value }))} disabled={!signedIn || detailsBusy || consentBusy} placeholder="contact@example.com" /></div><div className="input-group"><label htmlFor="private-contact-phone">Phone / WhatsApp number (optional)</label><input id="private-contact-phone" type="tel" autoComplete="off" maxLength={32} value={details.phone_for_contact} onChange={(event) => setDetails((previous) => ({ ...previous, phone_for_contact: event.target.value }))} disabled={!signedIn || detailsBusy || consentBusy} placeholder="+234…" /><small>Use this for direct calls or WhatsApp. No SMS or WhatsApp verification code will be sent.</small></div><button className="outline-button" type="submit" disabled={!signedIn || detailsBusy || consentBusy || !detailsDirty}>{detailsBusy ? 'Saving privately…' : 'Save private contact details'} <LockKeyhole size={14}/></button></form>
-      {consentStatus.active ? <div className="active-consent-card"><div><span className="status-chip pending"><span/> ACTIVE CONSENT</span><h3>Contact sharing is authorised for this proposal.</h3><p>Scope: {consentStatus.scope === 'email_and_phone' ? 'email and phone' : 'email only'} · Purpose: proposal discussion · Expires {consentStatus.expires_at ? new Date(consentStatus.expires_at).toLocaleString() : 'at the recorded expiry'}. The provider must pass fresh eligibility and consent checks on every access.</p></div><button type="button" className="outline-button" onClick={() => void handleRevoke()} disabled={consentBusy}>{consentBusy ? 'Revoking…' : 'Revoke consent'} <X size={14}/></button></div> : <form className="private-contact-form consent-grant-form" onSubmit={(event) => void handleGrantConsent(event)}><h3>Choose what this provider may receive</h3><p>Sharing is limited to this provider and proposal. It does not create an order.</p><div className="input-group"><label htmlFor="consent-scope">Contact details to share</label><select id="consent-scope" value={scope} onChange={(event) => setScope(event.target.value as ContactScope)} disabled={!signedIn || consentBusy}><option value="email">Email only</option><option value="email_and_phone">Email and phone</option></select></div><div className="input-group"><label htmlFor="consent-expiry">Consent expiry</label><select id="consent-expiry" value={expiryHours} onChange={(event) => setExpiryHours(Number(event.target.value))} disabled={!signedIn || consentBusy}><option value={24}>24 hours</option><option value={72}>3 days</option><option value={168}>7 days</option><option value={720}>30 days</option></select></div><label className="consent-checkbox"><input type="checkbox" checked={explicitConsent} onChange={(event) => setExplicitConsent(event.target.checked)} disabled={!signedIn || consentBusy}/><span><b>I explicitly authorise {proposal.provider_label} to receive {scope === 'email' ? 'the contact email shown above' : 'the contact email and phone shown above'} for this proposal discussion, until the selected expiry.</b><small>This is a separate, proposal-specific choice. You may revoke it at any time. No in-app payment or purchase is created.</small></span></label><button className="primary-button" type="submit" disabled={!signedIn || consentBusy || detailsDirty || statusFailed || consentStatus.active || !savedDetails.email_for_contact.trim() || (scope === 'email_and_phone' && !savedDetails.phone_for_contact.trim()) || !explicitConsent}>{consentBusy ? 'Updating consent…' : 'Grant time-limited consent'} <ArrowRight size={15}/></button></form>}
-      {statusFailed && <button type="button" className="outline-button" onClick={() => void refreshConsentStatus()} disabled={consentBusy}>Retry consent status <Activity size={14}/></button>}
+      {consentStatus.active ? <div className="active-consent-card"><div><span className="status-chip pending"><span/> ACTIVE CONSENT</span><h3>Contact sharing is authorised for this proposal.</h3><p>Scope: {consentStatus.scope === 'email_and_phone' ? 'email and phone' : 'email only'} · Purpose: proposal discussion · Expires {consentStatus.expires_at ? new Date(consentStatus.expires_at).toLocaleString() : 'at the recorded expiry'}. The provider must have current permission each time they view these details.</p></div><button type="button" className="outline-button" onClick={() => void handleRevoke()} disabled={consentBusy}>{consentBusy ? 'Revoking…' : 'Revoke consent'} <X size={14}/></button></div> : <form className="private-contact-form consent-grant-form" onSubmit={(event) => void handleGrantConsent(event)}><h3>Choose what this provider may receive</h3><p>Sharing is limited to this provider and proposal. It does not create an order.</p><div className="input-group"><label htmlFor="consent-scope">Contact details to share</label><select id="consent-scope" value={scope} onChange={(event) => setScope(event.target.value as ContactScope)} disabled={!signedIn || consentBusy}><option value="email">Email only</option><option value="email_and_phone">Email and phone</option></select></div><div className="input-group"><label htmlFor="consent-expiry">Consent expiry</label><select id="consent-expiry" value={expiryHours} onChange={(event) => setExpiryHours(Number(event.target.value))} disabled={!signedIn || consentBusy}><option value={24}>24 hours</option><option value={72}>3 days</option><option value={168}>7 days</option><option value={720}>30 days</option></select></div><label className="consent-checkbox"><input type="checkbox" checked={explicitConsent} onChange={(event) => setExplicitConsent(event.target.checked)} disabled={!signedIn || consentBusy}/><span><b>I explicitly authorise {proposal.provider_label} to receive {scope === 'email' ? 'the contact email shown above' : 'the contact email and phone shown above'} for this proposal discussion, until the selected expiry.</b><small>This is a separate, proposal-specific choice. You may revoke it at any time. No in-app payment or purchase is created.</small></span></label><button className="primary-button" type="submit" disabled={!signedIn || consentBusy || detailsDirty || statusFailed || consentStatus.active || !savedDetails.email_for_contact.trim() || (scope === 'email_and_phone' && !savedDetails.phone_for_contact.trim()) || !explicitConsent}>{consentBusy ? 'Updating consent…' : 'Grant time-limited consent'} <ArrowRight size={15}/></button></form>}
+      {statusFailed && <button type="button" className="outline-button" onClick={() => void refreshConsentStatus()} disabled={consentBusy}>Try again <Activity size={14}/></button>}
     </>}
     {message && <p className="auth-message" role={message.toLowerCase().includes('could not') || message.toLowerCase().includes('revoke it') ? 'alert' : 'status'}>{message}</p>}
     <div className="review-actions"><button type="button" className="outline-button" onClick={onBack}><ArrowLeft size={14}/> Back to proposal</button></div>
@@ -823,7 +820,7 @@ function ProviderScreen({ onViewRules, backendConfigured, signedIn, onRequireSig
     if (!revealedContact) return;
     const timer = window.setTimeout(() => {
       setRevealedContact(null);
-      setContactMessage('The contact view was cleared after one minute. You may request a fresh, audited access if consent is still active.');
+      setContactMessage('Contact details are hidden again. You can request access again if permission is still active.');
     }, 60_000);
     return () => window.clearTimeout(timer);
   }, [revealedContact]);
@@ -843,13 +840,13 @@ function ProviderScreen({ onViewRules, backendConfigured, signedIn, onRequireSig
   };
 
   return <><div className="workspace-banner"><div><div className="eyebrow">MY SERVICES</div><h2>Respond to real needs, transparently.</h2><p>Manage your offers and respond to requests. Contact details are shared only with permission.</p></div><div className="workspace-icon"><BriefcaseBusiness size={27} /></div></div>
-    <div className="provider-stat-row"><div className="provider-stat"><span>Your eligible proposals</span><b>{backendConfigured && signedIn && !loading ? proposals.length : '—'}</b><small>{!backendConfigured ? 'Service unavailable' : !signedIn ? 'Sign in required' : loading ? 'Loading' : 'Available offers'}</small></div><div className="provider-stat"><span>Contact access</span><b>{revealedContact ? '1' : '0'}</b><small>{revealedContact ? 'Temporarily visible' : 'No details displayed'}</small></div><div className="provider-stat"><span>Access expiry</span><b>60s</b><small>Details clear automatically</small></div></div>
-    {!backendConfigured ? <div className="empty-state provider-empty"><div className="empty-illustration"><Users size={26} /></div><h3>Provider access is not connected</h3><p>Provider services are currently unavailable. Please try again later.</p><button type="button" className="outline-button" onClick={onViewRules}>Review privacy settings <ArrowRight size={14} /></button></div>
-      : !signedIn ? <div className="empty-state provider-empty"><div className="empty-illustration"><LockKeyhole size={26} /></div><h3>Sign in to continue</h3><p>View your eligible offers and authorised contact requests.</p><button type="button" className="primary-button" onClick={onRequireSignIn}>Sign in <ArrowRight size={14} /></button></div>
+    <div className="provider-stat-row"><div className="provider-stat"><span>Your active offers</span><b>{backendConfigured && signedIn && !loading ? proposals.length : '—'}</b><small>{!backendConfigured ? 'Unavailable' : !signedIn ? 'Sign in' : loading ? 'Checking…' : 'Ready'}</small></div><div className="provider-stat"><span>Contact access</span><b>{revealedContact ? '1' : '0'}</b><small>{revealedContact ? 'Temporarily visible' : 'No details displayed'}</small></div><div className="provider-stat"><span>Access ends</span><b>1 min</b><small>Details clear automatically</small></div></div>
+    {!backendConfigured ? <div className="empty-state provider-empty"><div className="empty-illustration"><Users size={26} /></div><h3>Provider tools are unavailable</h3><p>Please try again later.</p><button type="button" className="outline-button" onClick={onViewRules}>Review privacy settings <ArrowRight size={14} /></button></div>
+      : !signedIn ? <div className="empty-state provider-empty"><div className="empty-illustration"><LockKeyhole size={26} /></div><h3>Sign in to continue</h3><p>View your published offers and contact requests.</p><button type="button" className="primary-button" onClick={onRequireSignIn}>Sign in <ArrowRight size={14} /></button></div>
       : loading ? <div className="empty-state provider-empty"><h3>Loading your published proposals…</h3><p>The secure server-side filter is checking approved provider ownership and live publication/privacy conditions.</p></div>
-      : loadMessage ? <div className="empty-state provider-empty"><h3>Could not load provider proposals</h3><p>{loadMessage}</p><button type="button" className="outline-button" onClick={() => { setLoadMessage(''); setLoading(true); void fetchOwnedProviderProposals().then(setProposals).catch((error) => setLoadMessage(error instanceof Error ? error.message : 'Provider proposals could not be loaded.')).finally(() => setLoading(false)); }}>Retry <Activity size={14}/></button></div>
-      : proposals.length === 0 ? <div className="empty-state provider-empty"><div className="empty-illustration"><Users size={26} /></div><h3>No currently eligible proposals found</h3><p>No eligible published offers are available for this account.</p><button type="button" className="outline-button" onClick={onViewRules}>Review privacy and proposal rules <ArrowRight size={14} /></button></div>
-      : <section className="content-section provider-owned-proposals"><div className="section-title-line"><div><div className="eyebrow">YOUR PUBLISHED PROPOSALS</div><h2>Consented contact access</h2><p className="section-intro">Request contact details for an eligible proposal.</p></div></div><div className="provider-proposal-list">{proposals.map((proposal) => <article className="provider-owned-proposal" key={proposal.proposal_id}><div><span className="neutral-badge">PUBLISHED PROPOSAL</span><h3>{proposal.title}</h3><p>{proposal.provider_label} · expires {new Date(proposal.expires_at).toLocaleString()}</p></div><button type="button" className="outline-button" onClick={() => void handleRevealContact(proposal)} disabled={busyProposalId !== null}>{busyProposalId === proposal.proposal_id ? 'Checking consent…' : 'Request audited contact access'} <LockKeyhole size={14}/></button>{revealedContact?.proposalId === proposal.proposal_id && <div className="revealed-contact-card"><div className="eyebrow">CONSENTED CONTACT · TEMPORARY VIEW</div><div><span>Email</span><b>{revealedContact.value.email}</b></div>{revealedContact.value.scope === 'email_and_phone' && revealedContact.value.phone && <div><span>Phone</span><b>{revealedContact.value.phone}</b></div>}<div><span>Authorisation expires</span><b>{new Date(revealedContact.value.consent_expires_at).toLocaleString()}</b></div><button type="button" className="text-button" onClick={() => { setRevealedContact(null); setContactMessage('Contact details cleared from this screen. The access audit entry remains.'); }}>Hide contact details <X size={14}/></button></div>}</article>)}</div></section>}
+      : loadMessage ? <div className="empty-state provider-empty"><h3>Could not load provider proposals</h3><p>{loadMessage}</p><button type="button" className="outline-button" onClick={() => { setLoadMessage(''); setLoading(true); void fetchOwnedProviderProposals().then(setProposals).catch((error) => setLoadMessage(error instanceof Error ? error.message : 'Provider proposals could not be loaded.')).finally(() => setLoading(false)); }}>Try again <Activity size={14}/></button></div>
+      : proposals.length === 0 ? <div className="empty-state provider-empty"><div className="empty-illustration"><Users size={26} /></div><h3>No published offers found</h3><p>No published offers are available to you right now.</p><button type="button" className="outline-button" onClick={onViewRules}>Review privacy and proposal rules <ArrowRight size={14} /></button></div>
+      : <section className="content-section provider-owned-proposals"><div className="section-title-line"><div><div className="eyebrow">YOUR PUBLISHED PROPOSALS</div><h2>Consented contact access</h2><p className="section-intro">Ask to view contact details after the customer has shared permission.</p></div></div><div className="provider-proposal-list">{proposals.map((proposal) => <article className="provider-owned-proposal" key={proposal.proposal_id}><div><span className="neutral-badge">PUBLISHED PROPOSAL</span><h3>{proposal.title}</h3><p>{proposal.provider_label} · expires {new Date(proposal.expires_at).toLocaleString()}</p></div><button type="button" className="outline-button" onClick={() => void handleRevealContact(proposal)} disabled={busyProposalId !== null}>{busyProposalId === proposal.proposal_id ? 'Checking consent…' : 'Request audited contact access'} <LockKeyhole size={14}/></button>{revealedContact?.proposalId === proposal.proposal_id && <div className="revealed-contact-card"><div className="eyebrow">CONSENTED CONTACT · TEMPORARY VIEW</div><div><span>Email</span><b>{revealedContact.value.email}</b></div>{revealedContact.value.scope === 'email_and_phone' && revealedContact.value.phone && <div><span>Phone</span><b>{revealedContact.value.phone}</b></div>}<div><span>Authorisation expires</span><b>{new Date(revealedContact.value.consent_expires_at).toLocaleString()}</b></div><button type="button" className="text-button" onClick={() => { setRevealedContact(null); setContactMessage('Contact details cleared from this screen. The access audit entry remains.'); }}>Hide contact details <X size={14}/></button></div>}</article>)}</div></section>}
     {contactMessage && <p className="auth-message provider-contact-message" role="status">{contactMessage}</p>}
     <section className="content-section"><div className="section-title-line"><div><div className="eyebrow">PROPOSAL QUALITY</div><h2>What every offer must explain</h2></div></div><div className="disclosure-grid"><Disclosure title="Full price and scope" detail="Include exactly what is included and excluded, plus any extra costs." icon={<FileText size={17} />} /><Disclosure title="Capacity and availability" detail="State when and how much the provider can actually deliver." icon={<Clock3 size={17} />} /><Disclosure title="Cancellation and refunds" detail="Explain material terms before users decide to share contact details." icon={<ClipboardCheck size={17} />} /><Disclosure title="Check disclosure" detail="If checks exist, name their scope, date and limits—never promise universal safety." icon={<BadgeCheck size={17} />} /></div></section>
     <div className="principle-strip"><div className="principle-icon"><LockKeyhole size={17}/></div><div><b>Contact access is purpose-limited.</b><p>Use shared details only to discuss the named proposal.</p></div></div></>;
@@ -858,7 +855,7 @@ function ProviderScreen({ onViewRules, backendConfigured, signedIn, onRequireSig
 function Disclosure({ title, detail, icon }: { title: string; detail: string; icon: ReactNode }) { return <article className="disclosure-card"><span>{icon}</span><div><b>{title}</b><p>{detail}</p></div></article>; }
 
 function TrustScreen({ onShowTips, showTips }: { onShowTips: () => void; showTips: boolean }) {
-  return <><section className="trust-banner"><div><div className="eyebrow">TRUST & SAFETY</div><h2>Report concerns. Control contact.</h2><p>Use the Report action on a listing, community, post, story or campaign to send a concern to the review team.</p></div><div className="trust-badge-large"><ShieldCheck size={28}/></div></section><section className="panel moderation-panel"><h2>Community standards</h2><p>Harassment, impersonation, misleading offers and requests for passwords or payment codes are prohibited.</p><button type="button" className="text-button" onClick={onShowTips}>{showTips ? 'Hide safety guidance' : 'View safety guidance'} <ChevronDown size={14}/></button>{showTips && <div className="reviewer-checklist"><p>Check service terms and provider details before making arrangements.</p><p>Keep initial communication in the app. Block members who send unwanted messages.</p><p>Never share passwords, recovery phrases or one-time payment codes.</p><p>Report content from its original listing so reviewers can identify it.</p></div>}</section><div className="principle-strip"><ShieldCheck size={20}/><div><b>Reviews and appeals</b><p>Moderation decisions are recorded with reasons. Eligible campaign decisions can be appealed from your application history.</p></div></div></>;
+  return <><section className="trust-banner"><div><div className="eyebrow">TRUST & SAFETY</div><h2>Report concerns. Control contact.</h2><p>Use the Report action on a listing, community, post, story or campaign to send a concern to the review team.</p></div><div className="trust-badge-large"><ShieldCheck size={28}/></div></section><section className="panel moderation-panel"><h2>Community standards</h2><p>Harassment, impersonation, misleading offers and requests for passwords or payment codes are prohibited.</p><button type="button" className="text-button" onClick={onShowTips}>{showTips ? 'Hide safety guidance' : 'View safety guidance'} <ChevronDown size={14}/></button>{showTips && <div className="reviewer-checklist"><p>Check service terms and provider details before making arrangements.</p><p>Keep initial communication in the app. Block members who send unwanted messages.</p><p>Never share passwords, recovery phrases or one-time payment codes.</p><p>Report content from its original listing so reviewers can identify it.</p></div>}</section><div className="principle-strip"><ShieldCheck size={20}/><div><b>Reviews and appeals</b><p>Moderation decisions are recorded with reasons. Some campaign decisions can be appealed from your application history.</p></div></div></>;
 }
 
 function PrivacyScreen({ onBack, backendConfigured, hasAccount, onRequireSignIn }: { onBack: () => void; backendConfigured: boolean; hasAccount: boolean; onRequireSignIn: () => void }) {
@@ -903,26 +900,22 @@ function PrivacyScreen({ onBack, backendConfigured, hasAccount, onRequireSignIn 
       setRequestDetails('');
       setRequestMessage(`Your ${result.request_type} request was recorded as received on ${new Date(result.created_at).toLocaleString()}. This creates a tracked request; it does not automatically export data, correct records or delete an account.`);
       try { setRequests(await fetchMyPrivacyRequests()); }
-      catch { setRequestMessage((current) => `${current} The status list could not refresh, but the server confirmed the submission.`); }
+      catch { setRequestMessage((current) => `${current} Your request was received, but its latest status could not be loaded.`); }
     } catch (error) {
-      setRequestMessage(error instanceof Error ? error.message : 'The privacy request could not be completed. Retry without changing the form to reuse its safe request key.');
+      setRequestMessage(error instanceof Error ? error.message : 'Your request could not be submitted. Please try again without changing it.');
     } finally { setRequestBusy(false); }
   };
 
   const statusLabel = (status: PrivacyRequest['status']) => ({ received: 'Received', reviewing: 'Under review', completed: 'Completed', declined_with_reason: 'Declined with reason' } satisfies Record<PrivacyRequest['status'], string>)[status];
-  return <><div className="privacy-hero"><div className="privacy-hero-icon"><LockKeyhole size={25} /></div><div><div className="eyebrow">PRIVACY & ACCOUNT CONTROLS</div><h2>Privacy and account settings</h2><p>{backendConfigured ? 'Manage your contact-sharing permissions and submit privacy requests.' : 'Online privacy services are unavailable. No request will be sent.'}</p></div></div>
+  return <><div className="privacy-hero"><div className="privacy-hero-icon"><LockKeyhole size={25} /></div><div><h2>Your information and choices</h2><p>{backendConfigured ? 'Manage contact sharing and privacy requests.' : 'Privacy services are unavailable right now.'}</p></div></div>
     <section className="panel privacy-request-panel"><div className="section-title-line"><div><div className="eyebrow">YOUR PRIVACY RIGHTS</div><h2>Submit a privacy request</h2><p className="section-intro">Request access, correction or deletion of your information.</p></div></div>
       {!backendConfigured ? <div className="launch-blocker-note"><Info size={16}/><p>Privacy requests are currently unavailable. Please try again later.</p></div>
         : !hasAccount ? <div className="launch-blocker-note"><Info size={16}/><p>Sign in to create or view your own privacy requests. <button type="button" className="text-button" onClick={onRequireSignIn}>Sign in</button></p></div>
         : <form className="privacy-request-form" onSubmit={(event) => void handlePrivacyRequest(event)}><div className="input-group"><label htmlFor="privacy-request-type">Request type</label><select id="privacy-request-type" value={requestType} onChange={(event) => { setRequestType(event.target.value as PrivacyRequestType); requestRef.current = null; }} disabled={requestBusy}><option value="access">Access my information</option><option value="correction">Correct my information</option><option value="deletion">Request deletion</option></select></div><div className="input-group"><label htmlFor="privacy-request-details">Additional details {requestType === 'correction' ? '(required)' : '(optional)'}</label><textarea id="privacy-request-details" rows={3} maxLength={2000} required={requestType === 'correction'} value={requestDetails} onChange={(event) => { setRequestDetails(event.target.value); requestRef.current = null; }} disabled={requestBusy} placeholder={requestType === 'correction' ? 'Describe what needs correction, without adding unrelated sensitive information.' : requestType === 'deletion' ? 'Optional context for the operator reviewing the deletion request.' : 'Optional scope or date range to help locate your information.'} /><small>Do not include passwords, full payment credentials, identity documents or unrelated sensitive data. Maximum 2,000 characters.</small></div>{requestType === 'deletion' && <div className="launch-blocker-note"><Info size={16}/><p>This submits a deletion request; it does not automatically delete your account or override lawful retention exceptions. A responsible operator must review and act on the request.</p></div>}<button className="primary-button" type="submit" disabled={requestBusy || (requestType === 'correction' && requestDetails.trim().length < 5)}>{requestBusy ? 'Submitting securely…' : 'Submit privacy request'} <ArrowRight size={15}/></button></form>}
       {requestMessage && <p className="auth-message" role="status">{requestMessage}</p>}
-      {backendConfigured && hasAccount && <div className="privacy-request-history"><div className="section-title-line"><div><h3>Your recent requests</h3><p className="section-intro">Visible only to your signed-in account. Submission does not mean the request has been fulfilled.</p></div><button type="button" className="outline-button" onClick={() => { setRequestsLoading(true); void fetchMyPrivacyRequests().then(setRequests).catch((error) => setRequestMessage(error instanceof Error ? error.message : 'Your requests could not be refreshed.')).finally(() => setRequestsLoading(false)); }} disabled={requestsLoading}>{requestsLoading ? 'Refreshing…' : 'Refresh'} <Activity size={14}/></button></div>{requestsLoading ? <p className="report-helper" role="status">Loading your request history…</p> : requests.length === 0 ? <div className="empty-state compact-empty"><h3>No privacy requests yet</h3><p>Submitted requests will appear here after the backend confirms them.</p></div> : <div className="privacy-request-list">{requests.map((request) => <article className="privacy-request-item" key={request.id}><div><b>{request.request_type === 'access' ? 'Access request' : request.request_type === 'correction' ? 'Correction request' : 'Deletion request'}</b><small>Submitted {new Date(request.created_at).toLocaleString()}</small></div><span className={`privacy-request-status status-${request.status}`}>{statusLabel(request.status)}</span>{request.details && <p>{request.details}</p>}</article>)}</div>}</div>}
+      {backendConfigured && hasAccount && <div className="privacy-request-history"><div className="section-title-line"><div><h3>Your recent requests</h3><p className="section-intro">Visible only to your signed-in account. Submission does not mean the request has been fulfilled.</p></div><button type="button" className="outline-button" onClick={() => { setRequestsLoading(true); void fetchMyPrivacyRequests().then(setRequests).catch((error) => setRequestMessage(error instanceof Error ? error.message : 'Your requests could not be loaded.')).finally(() => setRequestsLoading(false)); }} disabled={requestsLoading}>{requestsLoading ? 'Loading…' : 'Reload requests'} <Activity size={14}/></button></div>{requestsLoading ? <p className="report-helper" role="status">Loading your request history…</p> : requests.length === 0 ? <div className="empty-state compact-empty"><h3>No privacy requests yet</h3><p>Submitted requests will appear here after the backend confirms them.</p></div> : <div className="privacy-request-list">{requests.map((request) => <article className="privacy-request-item" key={request.id}><div><b>{request.request_type === 'access' ? 'Access request' : request.request_type === 'correction' ? 'Correction request' : 'Deletion request'}</b><small>Submitted {new Date(request.created_at).toLocaleString()}</small></div><span className={`privacy-request-status status-${request.status}`}>{statusLabel(request.status)}</span>{request.details && <p>{request.details}</p>}</article>)}</div>}</div>}
     </section>
     <section className="panel privacy-actions-panel"><div className="privacy-action-copy"><h3>Account and support</h3><p>Access, correction and deletion requests require review. Sending a request does not complete the requested action.</p></div><div className="privacy-action-buttons"><button type="button" className="outline-button" onClick={() => window.print()}>Print this overview <FileText size={14} /></button><button type="button" className="primary-button" onClick={onBack}>Back to home <ArrowRight size={14} /></button></div></section></>;
-}
-
-function AccountScreen({ user, busy, message, onSignOut, onExplore }: { user: User; busy: boolean; message: string; onSignOut: () => void; onExplore: () => void }) {
-  return <section className="panel account-panel"><h2>Account overview</h2><div className="signed-in-card"><span className="account-avatar">{user.email?.slice(0,1).toUpperCase()??'U'}</span><div><b>{user.email??'Your account'}</b><details><summary>Account ID</summary><small>{user.id}</small></details></div></div><div className="review-actions"><button type="button" className="outline-button" onClick={onSignOut} disabled={busy}>{busy?'Signing out…':'Sign out'}</button><button type="button" className="primary-button" onClick={onExplore}>Go to home <ArrowRight size={15}/></button></div>{message&&<p role="status">{message}</p>}</section>;
 }
 
 

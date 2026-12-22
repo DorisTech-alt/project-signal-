@@ -4,9 +4,12 @@ import { supabase } from '../lib/supabase';
 
 export type SocialPost = { id:string; author_id:string; author_name:string; body:string; media_id:string|null; created_at:string; like_count:number; comment_count:number; liked_by_me:boolean };
 export type SocialBusinessListing = { id:string; business_name:string; category_key:string; description:string; broad_area:string; price_note:string|null };
-export type SocialProfile = { id:string; display_name:string|null; created_at:string; followers_count:number; following_count:number; posts_count:number; is_following:boolean; businesses:SocialBusinessListing[] };
+export type SocialProfile = { id:string; display_name:string|null; username:string; created_at:string; followers_count:number; following_count:number; posts_count:number; is_following:boolean; businesses:SocialBusinessListing[] };
 export const fetchSocialPosts = (followingOnly=false) => list<SocialPost>(followingOnly?'social_following_post_feed':'social_post_feed','id,author_id,author_name,body,media_id,created_at,like_count,comment_count,liked_by_me',50,true);
 export async function fetchSocialProfile(userId:string):Promise<SocialProfile>{const result=await productAction<{data:SocialProfile}>({action:'get_social_profile',userId});return result.data;}
+export type MySocialPost = {id:string;body:string;media_id:string|null;created_at:string};
+export async function fetchMySocialPosts():Promise<MySocialPost[]>{const result=await productAction<{data:MySocialPost[]}>({action:'get_my_social_posts'});return Array.isArray(result.data)?result.data:[];}
+export async function updateMyProfileUsername(value:string):Promise<string>{const username=value.trim().toLowerCase();if(!/^[a-z0-9][a-z0-9_]{2,23}$/.test(username))throw new Error('Use 3–24 lowercase letters, numbers or underscores. Start with a letter or number.');const client=await requireClient();const {data:{session}}=await client.auth.getSession();if(!session)throw new Error('Sign in to edit your username.');const {error}=await client.from('profiles').update({username}).eq('id',session.user.id);if(error?.code==='23505')throw new Error('That username is already in use. Choose another one.');if(error)throw new Error('Your username could not be saved. Please try again.');return username;}
 export async function fetchSocialComments(postId:string){const result=await productAction<{data:{id:string;author_id:string;body:string;created_at:string;profiles:{display_name:string|null}|null}[]}>({action:'get_social_comments',postId});return result.data??[];}
 export async function fetchSocialConnections(userId:string,kind:'followers'|'following'){const result=await productAction<{data:{id:string;display_name:string}[]}>({action:'get_social_connections',userId,kind});return result.data??[];}
 
@@ -15,7 +18,7 @@ export type ServiceListing = { id: string; business_name: string; category_key: 
 export type HistoryCursor = { id: string; created_at: string };
 export type ServiceReview = { id: string; listing_id: string; rating: number; review_text: string; created_at: string };
 export type ServiceInquiry = { id: string; listing_id: string; requester_id: string; provider_id: string; subject: string; status: string; has_review: boolean; created_at: string; updated_at: string; listing_name: string; messages: { id: string; sender_id: string; body: string; created_at: string }[] };
-export type Community = { id: string; slug: string; name: string; description: string; rules: string; category_key: string; access_type: 'open' | 'occupation_verified'; created_at: string };
+export type Community = { id: string; slug: string; name: string; description: string; rules: string; category_key: string; access_type: 'open' | 'occupation_verified'; required_occupations: string[]; created_at: string };
 export type CommunityOccupationRequest = { id: string; community_id: string; community_name: string; category_key: string; verified_occupation: string; verified_category: 'artisan' | 'trader'; status: 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'revoked'; review_reason: string | null; applicant_note: string | null; created_at: string };
 export type CommunityOccupationAccess = { eligible: boolean; occupation: string | null; category: 'artisan' | 'trader' | null; requests: CommunityOccupationRequest[] };
 export type CommunityMembership = { community_id: string; status: 'active' | 'muted' | 'left' | 'removed' | 'banned' };
@@ -55,7 +58,7 @@ export async function fetchMyServiceListings(cursor?: HistoryCursor): Promise<Se
 }
 export const fetchServiceReviews = () => list<ServiceReview>('service_review_feed', 'id,listing_id,rating,review_text,created_at', 200);
 export async function fetchMyServiceInquiries(): Promise<ServiceInquiry[]> { const result = await productAction<{data: ServiceInquiry[]}>({action:'get_my_service_inquiries'}); return result.data ?? []; }
-export const fetchCommunities = () => list<Community>('community_directory', 'id,slug,name,description,rules,category_key,access_type,created_at');
+export const fetchCommunities = () => list<Community>('community_directory', 'id,slug,name,description,rules,category_key,access_type,required_occupations,created_at');
 export async function fetchMyCommunityOccupationAccess(): Promise<CommunityOccupationAccess> {
   const result = await productAction<{data: CommunityOccupationAccess}>({action:'get_my_community_occupation_access'});
   return result.data;

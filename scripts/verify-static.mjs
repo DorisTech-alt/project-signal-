@@ -66,11 +66,11 @@ for (const route of ["'home'", "'create'", "'review'", "'submitted'", "'explore'
   assert.ok(app.includes(route), `Missing screen route ${route}`);
 }
 for (const guardrail of [
-  'SERVICE UNAVAILABLE',
+  'Some features are unavailable',
   'I confirm I am aged 18 or older.',
   'Submissions unavailable',
   'not a purchase, order or binding commitment',
-  'No live summaries to search',
+  'Opportunities are unavailable',
   'Recipient',
   'Proposal unavailable',
   'Submit for moderation',
@@ -109,7 +109,7 @@ assert.ok(websiteJs.includes('validHash') && websiteJs.includes('validSize') && 
 const lowerWebsiteHtml = websiteHtml.toLowerCase();
 assert.ok(lowerWebsiteHtml.includes('services') && lowerWebsiteHtml.includes('communities') && lowerWebsiteHtml.includes('news') && lowerWebsiteHtml.includes('crypto earn'), 'Public website must describe the agreed product areas.');
 assert.ok(svgFiles.length >= 13, 'Expected thirteen prepared Figma-import SVG screens.');
-assert.ok(app.includes('Find a service that fits.') && app.includes('A place to learn from others.') && app.includes('Know what has been checked.') && app.includes('Take part in paid research.') && app.includes('Find campaigns reviewed by the team.'), 'Each new product area must use plain-language screen copy.');
+assert.ok(app.includes('Find a service that fits.') && app.includes('Find people in your trade.') && app.includes('Know what has been checked.') && app.includes('Take part in paid research.') && app.includes('Find campaigns reviewed by the team.'), 'Each product area must expose its current plain-language screen title.');
 assert.ok(app.includes('Project Signal does not provide a wallet') && app.includes('Rewards are not guaranteed income') && app.includes('Your listing was sent for review') === false, 'Product copy must keep crypto custody out of scope and avoid promising earnings.');
 assert.ok(productService.includes("functions.invoke('product-api'") && productFunction.includes('authenticateRequest(req)'), 'Product mutations must use the authenticated product Edge Function.');
 assert.ok(productFunction.includes('APP_ALLOWED_ORIGINS') && productFunction.includes('This origin is not allowed.') && !productFunction.includes("'Access-Control-Allow-Origin': '*'"), 'The new product API must use an origin allowlist rather than wildcard CORS.');
@@ -123,7 +123,7 @@ const ownerMigration = await readFile(new URL('supabase/migrations/2026110405201
 const auditMigration = await readFile(new URL('supabase/migrations/20261104064037_admin_only_audit_log.sql', root), 'utf8');
 assert.ok(ownerMigration.includes('manage_owned_service_listing') && ownerMigration.includes('resubmit_news_submission') && auditMigration.includes("service_user_has_role(p_actor_user_id, 'admin')"), 'Owner workflows and administrator-only audit migration must be packaged.');
 assert.ok(productFunction.includes("manage_owned_service_listing") && productFunction.includes("resubmit_news_submission"), 'Product API must expose the owner workflow actions.');
-assert.ok(app.includes('request_community_occupation_access') && app.includes('communityOccupationRequests') && app.includes('Work verification required') && app.includes('Group rules'), 'Community UI must support occupation requests, plain-language rules and moderator decisions.');
+assert.ok(app.includes('request_community_occupation_access') && app.includes('communityOccupationRequests') && app.includes('Verify your trade') && app.includes('Group rules') && app.includes('Approve access') && app.includes('Decline'), 'Community UI must support trade verification, plain-language rules and moderator decisions.');
 assert.ok(databaseScript.includes('trade group cannot be joined without moderator approval') && databaseScript.includes('pending request is not enough to join a trade group') && databaseScript.includes('approval adds the member to the trade group'), 'Database tests must cover trade-group access controls.');
 
 for (const marker of [
@@ -189,9 +189,9 @@ for (const dirent of edgeFunctions.filter((entry) => entry.isDirectory() && entr
 
 const communityWorkspace = await readFile(new URL('src/components/ProductWorkspace.tsx', root), 'utf8');
 assert.ok(communityWorkspace.includes('communitySearch') && communityWorkspace.includes('communityCategory') && communityWorkspace.includes('filteredCommunities'), 'Community discovery must support live text search and category filtering.');
-assert.ok(communityWorkspace.includes('Search groups') && communityWorkspace.includes('Filter groups by category') && communityWorkspace.includes('No groups match your search') && communityWorkspace.includes('Clear filters'), 'Community discovery filters must be accessible, show result counts and provide an empty-state reset.');
+assert.ok(communityWorkspace.includes('Search communities') && communityWorkspace.includes('Filter groups by category') && communityWorkspace.includes('No matching groups') && communityWorkspace.includes('Clear filters') && communityWorkspace.includes('community-directory-count') && communityWorkspace.includes('role="status"'), 'Community discovery filters must be accessible, show result counts and provide an empty-state reset.');
 assert.ok(communityWorkspace.includes('communityFeedSort') && communityWorkspace.includes('Sort group discussions') && communityWorkspace.includes('Newest first') && communityWorkspace.includes('Oldest first'), 'Community discussions must support accessible newest/oldest sorting.');
-assert.ok(communityWorkspace.includes('refreshCommunityFeed') && communityWorkspace.includes('Refresh feed') && communityWorkspace.includes('Group discussions are up to date.'), 'Community discussions must provide a working refresh action with feedback.');
+assert.ok(communityWorkspace.includes('refreshCommunityFeed') && communityWorkspace.includes('Reload discussions') && communityWorkspace.includes('Group discussions are up to date.'), 'Community discussions must provide a working reload action with feedback.');
 assert.ok(communityWorkspace.includes('communityPostSearch') && communityWorkspace.includes('Search discussions') && communityWorkspace.includes('No discussions match your search') && communityWorkspace.includes('Clear search'), 'Group discussions must support accessible post and author search with an empty-state reset.');
 assert.ok(communityWorkspace.includes('communityPostDraft') && communityWorkspace.includes('2,400 characters') && communityWorkspace.includes('aria-live="polite"') && communityWorkspace.includes('!communityPostDraft.trim()'), 'Group discussion composer must show an accessible character count and prevent blank submissions.');
 

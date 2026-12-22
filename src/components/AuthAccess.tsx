@@ -10,6 +10,11 @@ type Mode = 'login' | 'signup' | 'recover';
 type Step = 'details' | 'code' | 'password';
 const cooldownKey = 'signal:email-code-next-at';
 function readCooldown() { try { return Math.min(Number(sessionStorage.getItem(cooldownKey)) || 0, Date.now() + 60000); } catch { return 0; } }
+function formatWait(seconds: number) {
+ const value = seconds >= 60 ? Math.ceil(seconds / 60) : seconds;
+ const unit = seconds >= 60 ? 'minute' : 'second';
+ return `${value} ${unit}${value === 1 ? '' : 's'}`;
+}
 function institutionOption(institution: Institution) {
  const type=institution.institution_type==='university'?'University':'Polytechnic';
  return `${institution.name} — ${institution.ownership} ${type}`;
@@ -103,7 +108,7 @@ export default function AuthAccess({ onHelp, onBrowse, initialMode = 'login' }: 
  };
  const title=step==='password'?'Set a new password':step==='code'?'Check your email':mode==='signup'?'Create your account':mode==='recover'?'Reset password':'Welcome back';
  return <section className="auth-card" aria-busy={busy}>
-  <div className="auth-mark"><img src="/signal.svg" width="42" height="42" alt=""/></div><span className="auth-release">Preview</span>
+  <div className="auth-mark"><img src="/signal.svg" width="42" height="42" alt=""/></div>
   {step==='details'&&mode!=='recover'&&<div className="auth-tabs" aria-label="Account access"><button type="button" aria-pressed={mode==='login'} disabled={busy} onClick={()=>reset('login')}>Log in</button><button type="button" aria-pressed={mode==='signup'} disabled={busy} onClick={()=>reset('signup')}>Sign up</button></div>}
   <div className="auth-step" key={`${mode}:${step}`}><h2>{title}</h2>
    <p className="auth-caption">{step==='code'?<>Code sent to <b>{email.trim()}</b></>:step==='password'?'Use at least 8 characters.':mode==='signup'?'Create an account, then verify your email. Student and regular accounts start with the same access; verification is separate.':mode==='recover'?'We’ll send a code to your email.':'Sign in to your account.'}</p>
@@ -112,8 +117,8 @@ export default function AuthAccess({ onHelp, onBrowse, initialMode = 'login' }: 
     {step==='code'&&<label htmlFor="auth-code">Email code<input ref={input} id="auth-code" className="auth-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,10}" required maxLength={10} value={code} disabled={busy} onChange={e=>setCode(e.target.value.replace(/\D/g,'').slice(0,10))}/></label>}
     {(step==='password'||step==='details'&&mode!=='recover')&&<><label htmlFor="auth-password">{step==='password'?'New password':'Password'}<span className="auth-password"><input id="auth-password" type={visible?'text':'password'} autoComplete={mode==='signup'||step==='password'?'new-password':'current-password'} required minLength={mode==='signup'||step==='password'?8:1} maxLength={128} value={password} disabled={busy} onChange={e=>setPassword(e.target.value)}/><button type="button" className="icon-button" aria-label={visible?'Hide password':'Show password'} disabled={busy} onClick={()=>setVisible(!visible)}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button></span></label>{step==='password'&&<label htmlFor="auth-confirm">Confirm password<input id="auth-confirm" type={visible?'text':'password'} autoComplete="new-password" required minLength={8} maxLength={128} value={confirm} disabled={busy} onChange={e=>setConfirm(e.target.value)}/></label>}</>}
     <button type="submit" className="primary-button auth-submit" disabled={busy||!supabase||step==='details'&&mode!=='login'&&remaining>0}>{busy?'Please wait…':step==='code'?'Verify code':step==='password'?'Save password':mode==='signup'?'Create account':mode==='recover'?'Send reset code':'Sign in'}<ArrowRight size={17}/></button>
-    {step==='code'&&<div className="auth-code-actions"><button type="button" className="text-button" disabled={busy||remaining>0} onClick={()=>void resend()}>{remaining>0?`Resend in ${remaining}s`:'Resend code'}</button><button type="button" className="text-button" disabled={busy} onClick={()=>reset(mode)}>{mode==='login'?'Back to log in':'Change email'}</button></div>}
-    {step==='details'&&mode!=='login'&&remaining>0&&<p className="auth-inline-note" role="status">Request another code in {remaining}s.</p>}
+    {step==='code'&&<div className="auth-code-actions"><button type="button" className="text-button" disabled={busy||remaining>0} onClick={()=>void resend()}>{remaining>0?`Resend in ${formatWait(remaining)}`:'Resend code'}</button><button type="button" className="text-button" disabled={busy} onClick={()=>reset(mode)}>{mode==='login'?'Back to log in':'Change email'}</button></div>}
+    {step==='details'&&mode!=='login'&&remaining>0&&<p className="auth-inline-note" role="status">Request another code in {formatWait(remaining)}.</p>}
    </form>
    {!supabase&&<p className="auth-feedback error" role="alert">Sign-in is unavailable. Please try again later.</p>}{error&&<p className="auth-feedback error" role="alert">{error}</p>}{message&&<p className="auth-feedback" role="status">{message}</p>}
    {step==='details'&&mode==='login'&&<div className="auth-alternatives"><button type="button" className="text-button" disabled={busy} onClick={()=>reset('recover')}>Forgot password?</button></div>}

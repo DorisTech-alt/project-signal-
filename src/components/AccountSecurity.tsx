@@ -54,7 +54,7 @@ export default function AccountSecurity() {
         : `data:image/svg+xml;utf8,${encodeURIComponent(data.totp.qr_code)}`);
       setSecret(data.totp.secret);
     } catch {
-      setMessage('Authenticator setup failed. Refresh your account and remove any unfinished setup before trying again.');
+      setMessage('Authenticator setup failed. Reload the page and try again before starting a new setup.');
     } finally {
       setBusy(false);
     }
@@ -124,7 +124,7 @@ export default function AccountSecurity() {
           </form>}
         </>}
       {message && <p role="status">{message}</p>}
-      {!loading && message.includes('could not be loaded') && <button type="button" className="outline-button" disabled={busy} onClick={() => void refresh()}>Retry security settings</button>}
+      {!loading && message.includes('could not be loaded') && <button type="button" className="outline-button" disabled={busy} onClick={() => void refresh()}>Try again</button>}
     </section>
   );
 }
