@@ -13,7 +13,6 @@ import { installFeedback } from './lib/feedback';
 import ProductAreaScreen from './components/ProductWorkspace';
 import SocialFeedScreen from './components/SocialFeedScreen';
 import AccountProfileOverview from './components/AccountProfileOverview';
-import { flushSync } from 'react-dom';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
@@ -917,10 +916,6 @@ function PrivacyScreen({ onBack, backendConfigured, hasAccount, onRequireSignIn 
       {backendConfigured && hasAccount && <div className="privacy-request-history"><div className="section-title-line"><div><h3>Your recent requests</h3><p className="section-intro">Visible only to your signed-in account. Submission does not mean the request has been fulfilled.</p></div><button type="button" className="outline-button" onClick={() => { setRequestsLoading(true); void fetchMyPrivacyRequests().then(setRequests).catch((error) => setRequestMessage(error instanceof Error ? error.message : 'Your requests could not be loaded.')).finally(() => setRequestsLoading(false)); }} disabled={requestsLoading}>{requestsLoading ? 'Loading…' : 'Reload requests'} <Activity size={14}/></button></div>{requestsLoading ? <p className="report-helper" role="status">Loading your request history…</p> : requests.length === 0 ? <div className="empty-state compact-empty"><h3>No privacy requests yet</h3><p>Submitted requests will appear here after the backend confirms them.</p></div> : <div className="privacy-request-list">{requests.map((request) => <article className="privacy-request-item" key={request.id}><div><b>{request.request_type === 'access' ? 'Access request' : request.request_type === 'correction' ? 'Correction request' : 'Deletion request'}</b><small>Submitted {new Date(request.created_at).toLocaleString()}</small></div><span className={`privacy-request-status status-${request.status}`}>{statusLabel(request.status)}</span>{request.details && <p>{request.details}</p>}</article>)}</div>}</div>}
     </section>
     <section className="panel privacy-actions-panel"><div className="privacy-action-copy"><h3>Account and support</h3><p>Access, correction and deletion requests require review. Sending a request does not complete the requested action.</p></div><div className="privacy-action-buttons"><button type="button" className="outline-button" onClick={() => window.print()}>Print this overview <FileText size={14} /></button><button type="button" className="primary-button" onClick={onBack}>Back to home <ArrowRight size={14} /></button></div></section></>;
-}
-
-function AccountScreen({ user, busy, message, onSignOut }: { user: User; busy: boolean; message: string; onSignOut: () => void }) {
-  return <section className="panel account-panel"><h2>Account access</h2><div className="signed-in-card"><span className="account-avatar">{user.email?.slice(0,1).toUpperCase()??'U'}</span><div><b>{user.email??'Your account'}</b><small>Signed in</small></div></div><div className="review-actions"><button type="button" className="outline-button" onClick={onSignOut} disabled={busy}>{busy?'Signing out…':'Sign out'}</button></div>{message&&<p role="status">{message}</p>}</section>;
 }
 
 
