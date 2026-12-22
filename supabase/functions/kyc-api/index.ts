@@ -14,15 +14,15 @@ async function purge(admin:any){
  const now=new Date().toISOString();
  const {data:docs,error}=await admin.rpc('kyc_cleanup_candidates');if(error)throw new Error('Retention lookup failed');
  let removed=0,failures=0;
- for(const doc of docs??[]){const result=await admin.storage.from(bucket).remove([doc.object_path]);if(result.error){failures++;continue;}const update=await admin.from('kyc_documents').update({purged_at:now}).eq('id',doc.id);if(!update.error)removed++;else failures++;}
+ for(const doc of docs??[]){const result=await admin.storage.from(doc.bucket_id??bucket).remove([doc.object_path]);if(result.error){failures++;continue;}const update=await admin.from('kyc_documents').update({purged_at:now}).eq('id',doc.id);if(!update.error)removed++;else failures++;}
  const {data:studentDocs,error:studentError}=await admin.rpc('student_verification_cleanup_candidates');if(studentError)throw new Error('Student retention lookup failed');
  for(const doc of studentDocs??[]){
   const result=await admin.storage.from(bucket).remove([doc.object_path]);if(result.error){failures++;continue;}
   const update=await admin.from('student_verification_documents').update({purged_at:now}).eq('id',doc.id);
   if(!update.error)removed++;else failures++;
  }
- const {data:queued,error:queueError}=await admin.from('kyc_object_cleanup').select('object_path').lte('not_before',now).limit(100);if(queueError)throw new Error('Cleanup queue unavailable');
- for(const row of queued??[]){const result=await admin.storage.from(bucket).remove([row.object_path]);if(!result.error){await admin.from('kyc_object_cleanup').delete().eq('object_path',row.object_path);removed++;}else failures++;}
+ const {data:queued,error:queueError}=await admin.from('kyc_object_cleanup').select('object_path,bucket_id').lte('not_before',now).limit(100);if(queueError)throw new Error('Cleanup queue unavailable');
+ for(const row of queued??[]){const result=await admin.storage.from(row.bucket_id??bucket).remove([row.object_path]);if(!result.error){await admin.from('kyc_object_cleanup').delete().eq('object_path',row.object_path).eq('bucket_id',row.bucket_id);removed++;}else failures++;}
  // Keep minimal review records. Expired unfinished requests cannot be approved.
  const clear=await admin.from('kyc_applications').update({date_of_birth:null}).lte('retain_until',now);if(clear.error)throw new Error('Retention metadata update failed');
  const expire=await admin.from('kyc_applications').update({status:'expired'}).lte('retain_until',now).in('status',['draft','submitted','under_review']);if(expire.error)throw new Error('Expiry update failed');
@@ -69,10 +69,10 @@ Deno.serve(async req=>{
    const result=[];for(const a of data??[]){const {data:documents,error:e}=await admin.from('kyc_documents').select('id,kind,received_at,purged_at').eq('application_id',a.id).eq('active',true);if(e)throw new Error('Documents unavailable');result.push({...a,documents:documents??[]});}return jsonResponse({data:result},200,req);
   }
   if(action==='read_document'){
-   const id=uuid(body.documentId),reason=text(body.reason,10,240);const {data:doc,error}=await admin.from('kyc_documents').select('object_path,application_id,active,received_at,purged_at').eq('id',id).single();if(error||!doc?.active||!doc.received_at||doc.purged_at)throw new HttpError(404,'Document unavailable.');
+   const id=uuid(body.documentId),reason=text(body.reason,10,240);const {data:doc,error}=await admin.from('kyc_documents').select('object_path,storage_bucket,application_id,active,received_at,purged_at').eq('id',id).single();if(error||!doc?.active||!doc.received_at||doc.purged_at)throw new HttpError(404,'Document unavailable.');
    const {data:a,error:e}=await admin.from('kyc_applications').select('user_id,status,retain_until').eq('id',doc.application_id).single();if(e||!a||a.user_id===user.id||!['submitted','under_review','approved'].includes(a.status)||Date.parse(a.retain_until)<=Date.now())throw new HttpError(403,'Independent review access is unavailable or the document has expired.');
    const audit=await admin.from('audit_events').insert({actor_user_id:user.id,action:'kyc_document_accessed',target_type:'kyc_document',target_id:id,metadata:{reason}});if(audit.error)throw new Error('Access audit failed');
-   const signed=await admin.storage.from(bucket).createSignedUrl(doc.object_path,60);if(signed.error)throw new Error('Private preview unavailable');return jsonResponse({data:{url:signed.data.signedUrl,expiresIn:60}},200,req);
+   const signed=await admin.storage.from(doc.storage_bucket??bucket).createSignedUrl(doc.object_path,60);if(signed.error)throw new Error('Private preview unavailable');return jsonResponse({data:{url:signed.data.signedUrl,expiresIn:60}},200,req);
   }
   if(action==='review'){
    if(body.decision==='approved'&&body.independentlyChecked!==true)throw new HttpError(400,'Confirm independent identity, state and business checks before approval.');
