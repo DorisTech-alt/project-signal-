@@ -25,7 +25,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $username_trigger$
 declare
   v_account_type text;
   v_institution_id uuid;
@@ -73,7 +73,7 @@ begin
   end if;
   return new;
 end;
-$;
+$username_trigger$;
 revoke all on function public.handle_new_auth_user() from public, anon, authenticated;
 
 commit;
