@@ -91,6 +91,7 @@ const navItems: { key: Screen; label: string; icon: typeof Home }[] = [
 function App() {
   const [screen, setScreen] = useState<Screen>(readInitialScreen);
   const [accountTab, setAccountTab] = useState<'profile' | 'security' | 'verification' | 'staff'>('profile');
+  const [privacyRequestType, setPrivacyRequestType] = useState<PrivacyRequestType>('access');
   const [introductionOpen, setIntroductionOpen] = useState(() => !hasSeenIntroduction());
   const [replayingIntroduction, setReplayingIntroduction] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
@@ -293,7 +294,14 @@ function App() {
   };
 
 
-  const navTo = (next: Screen) => setRoute(next);
+  const openPrivacyRequests = (requestType: PrivacyRequestType = 'access') => {
+    setPrivacyRequestType(requestType);
+    setRoute('privacy');
+  };
+  const navTo = (next: Screen) => {
+    if (next === 'privacy') setPrivacyRequestType('access');
+    setRoute(next);
+  };
   const openNotificationDestination = (item: AppNotice) => {
     const content = `${item.title} ${item.body}`.toLocaleLowerCase();
     const kind = item.kind.toLocaleLowerCase();
@@ -374,8 +382,8 @@ function App() {
             {screen === 'contact' && <ContactScreen onBack={() => navTo('proposal')} proposal={selectedProposal} backendConfigured={isSupabaseConfigured} signedIn={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to manage proposal contact consent.'), 0); }} />}
             {screen === 'provider' && <ProviderScreen onViewRules={() => navTo('privacy')} backendConfigured={isSupabaseConfigured} signedIn={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to access an approved provider account.'), 0); }} />}
             {screen === 'trust' && <TrustScreen onShowTips={() => setShowTips((value) => !value)} showTips={showTips} />}
-            {screen === 'privacy' && <PrivacyScreen onBack={() => navTo('home')} backendConfigured={isSupabaseConfigured} hasAccount={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to submit or review your privacy requests.'), 0); }} />}
-            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<AccountSections email={currentUser.email ?? ''} userId={currentUser.id} fallbackName={String(currentUser.user_metadata?.display_name ?? '')} initialTab={accountTab} onSensitiveRoute={setProtectedForRoute} onSignOut={handleSignOut} onOpenPrivacyRequests={()=>navTo('privacy')} changePassword={<ChangePassword/>} security={<AccountSecurity/>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycEntryScreen/></>} screenshots={<ScreenshotSettings/>} contacts={<ContactSettings/>} interactions={<InteractionSettings/>} staff={<><AdminConsole/><StudentVerificationReview/><KycReview/></>}/>:<AuthAccess initialMode={authMode} onSensitiveRoute={setProtectedForRoute} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
+            {screen === 'privacy' && <PrivacyScreen key={`privacy-${privacyRequestType}`} initialRequestType={privacyRequestType} onBack={() => navTo('home')} backendConfigured={isSupabaseConfigured} hasAccount={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to submit or review your privacy requests.'), 0); }} />}
+            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<AccountSections email={currentUser.email ?? ''} userId={currentUser.id} fallbackName={String(currentUser.user_metadata?.display_name ?? '')} initialTab={accountTab} onSensitiveRoute={setProtectedForRoute} onSignOut={handleSignOut} onOpenPrivacyRequests={()=>openPrivacyRequests('deletion')} changePassword={<ChangePassword/>} security={<AccountSecurity/>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycEntryScreen/></>} screenshots={<ScreenshotSettings/>} contacts={<ContactSettings/>} interactions={<InteractionSettings/>} staff={<><AdminConsole/><StudentVerificationReview/><KycReview/></>}/>:<AuthAccess initialMode={authMode} onSensitiveRoute={setProtectedForRoute} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
             {(['services', 'communities', 'news', 'earn', 'crypto'] as const).includes(screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto') && <ProductAreaScreen key={`${screen}:${currentUser?.id ?? 'guest'}`} area={screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto'} user={currentUser} onBack={() => navTo('home')} onExplore={() => navTo('explore')} onCreate={() => navTo('create')} onAccount={() => navTo('account')} />}
 
 
@@ -871,8 +879,8 @@ function TrustScreen({ onShowTips, showTips }: { onShowTips: () => void; showTip
   return <><section className="trust-banner"><div><div className="eyebrow">TRUST & SAFETY</div><h2>Report concerns. Control contact.</h2><p>Use the Report action on a listing, community, post, story or campaign to send a concern to the review team.</p></div><div className="trust-badge-large"><ShieldCheck size={28}/></div></section><section className="panel moderation-panel"><h2>Community standards</h2><p>Harassment, impersonation, misleading offers and requests for passwords or payment codes are prohibited.</p><button type="button" className="text-button" onClick={onShowTips}>{showTips ? 'Hide safety guidance' : 'View safety guidance'} <ChevronDown size={14}/></button>{showTips && <div className="reviewer-checklist"><p>Check service terms and provider details before making arrangements.</p><p>Keep initial communication in the app. Block members who send unwanted messages.</p><p>Never share passwords, recovery phrases or one-time payment codes.</p><p>Report content from its original listing so reviewers can identify it.</p></div>}</section><div className="principle-strip"><ShieldCheck size={20}/><div><b>Reviews and appeals</b><p>Moderation decisions are recorded with reasons. Eligible campaign decisions can be appealed from your application history.</p></div></div></>;
 }
 
-function PrivacyScreen({ onBack, backendConfigured, hasAccount, onRequireSignIn }: { onBack: () => void; backendConfigured: boolean; hasAccount: boolean; onRequireSignIn: () => void }) {
-  const [requestType, setRequestType] = useState<PrivacyRequestType>('access');
+function PrivacyScreen({ onBack, backendConfigured, hasAccount, onRequireSignIn, initialRequestType = 'access' }: { onBack: () => void; backendConfigured: boolean; hasAccount: boolean; onRequireSignIn: () => void; initialRequestType?: PrivacyRequestType }) {
+  const [requestType, setRequestType] = useState<PrivacyRequestType>(initialRequestType);
   const [requestDetails, setRequestDetails] = useState('');
   const [requests, setRequests] = useState<PrivacyRequest[]>([]);
   const [requestBusy, setRequestBusy] = useState(false);

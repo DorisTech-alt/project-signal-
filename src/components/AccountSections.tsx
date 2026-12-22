@@ -6,6 +6,7 @@ import packageMetadata from '../../package.json';
 import { productAction } from '../services/productApi';
 import { supabase } from '../lib/supabase';
 import { enableDeviceNotifications } from '../lib/deviceNotifications';
+import AccountDeletionUnavailable from './AccountDeletionUnavailable';
 
 type InitialTab = 'profile' | 'security' | 'verification' | 'staff';
 type View = 'home' | 'profile' | 'password' | 'verification' | 'security' | 'staff';
@@ -311,14 +312,9 @@ export default function AccountSections({
     initialTab === 'verification' || initialTab === 'security' || initialTab === 'staff' ? initialTab : 'home');
   const [canStaff, setCanStaff] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [typedEmail, setTypedEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const signOutDialog = useRef<HTMLDialogElement>(null);
-  const deleteDialog = useRef<HTMLDialogElement>(null);
-  const emailMatches = Boolean(email) && typedEmail === email;
-  const deleteAccountAvailable = false;
 
   useEffect(() => {
     setView(initialTab === 'verification' || initialTab === 'security' || initialTab === 'staff' ? initialTab : 'home');
@@ -346,11 +342,6 @@ export default function AccountSections({
     if (signOutOpen && !signOutDialog.current?.open) signOutDialog.current?.showModal();
     if (!signOutOpen && signOutDialog.current?.open) signOutDialog.current.close();
   }, [signOutOpen]);
-
-  useEffect(() => {
-    if (deleteOpen && !deleteDialog.current?.open) deleteDialog.current?.showModal();
-    if (!deleteOpen && deleteDialog.current?.open) deleteDialog.current.close();
-  }, [deleteOpen]);
 
   const navigate = (next: View) => {
     setMessage('');
@@ -463,10 +454,7 @@ export default function AccountSections({
         <button type="button" className="settings-destructive-button" onClick={() => { setMessage(''); setSignOutOpen(true); }}>
           Sign out
         </button>
-        <button type="button" className="settings-destructive-button" onClick={() => { setTypedEmail(''); setDeleteOpen(true); }}>
-          Delete account
-        </button>
-        <p>Direct account deletion isn't available here yet. You can send a deletion request for review under Privacy &amp; account controls.</p>
+        <AccountDeletionUnavailable onRequest={onOpenPrivacyRequests} />
       </section>
 
       <dialog ref={signOutDialog} className="settings-dialog" aria-labelledby="settings-signout-title"
@@ -482,23 +470,6 @@ export default function AccountSections({
         </div>
       </dialog>
 
-      <dialog ref={deleteDialog} className="settings-dialog" aria-labelledby="settings-delete-title"
-        onCancel={event => { event.preventDefault(); setDeleteOpen(false); }}>
-        <h2 id="settings-delete-title">Delete account</h2>
-        <p>Type your email to confirm. This cannot be undone.</p>
-        <label className="settings-delete-email">
-          Account email
-          <input type="email" autoComplete="off" value={typedEmail} onChange={event => setTypedEmail(event.target.value)} />
-        </label>
-        <p className="settings-dialog-message">Direct account deletion isn't available yet. You can send a deletion request for review instead.</p>
-        <div className="settings-dialog-actions">
-          <button type="button" className="outline-button" onClick={() => setDeleteOpen(false)}>Cancel</button>
-          <button type="button" className="primary-button" disabled={!emailMatches || !deleteAccountAvailable}>Delete account</button>
-        </div>
-        <button type="button" className="text-button settings-privacy-request-link" onClick={() => { setDeleteOpen(false); onOpenPrivacyRequests(); }}>
-          Open privacy requests
-        </button>
-      </dialog>
     </section>
   );
 }
