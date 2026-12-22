@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, CheckCircle2, ShieldCheck } from 'lucide-react';
 import KycPanel from './KycPanel';
-import { openGuide } from './operationGuides';
+import KycCorrectionScreen from './KycCorrectionScreen';
 import { kycAction, type KycApplication } from '../services/kycApi';
 import { setProtectedForRoute } from '../lib/screenshotProtection';
 
@@ -12,7 +12,7 @@ const stateContent: Record<EntryState, StateContent> = {
   not_started: { label: 'Not started', title: 'Verify your identity', instruction: 'Have your identity evidence ready before you start.', action: 'Start' },
   in_review: { label: 'In review', title: "We're reviewing your documents.", instruction: "We'll show the decision here when it's ready." },
   approved: { label: 'Approved', title: 'Your identity has been verified.', instruction: 'Your identity checks are complete.' },
-  needs_correction: { label: 'Needs correction', title: 'We need a clearer photo.', instruction: 'Open Help for guidance on the requested update.', action: 'Update documents' },
+  needs_correction: { label: 'Needs correction', title: 'We need a clearer photo.', instruction: 'Replace only the documents marked for an update.', action: 'Update documents' },
   rejected: { label: 'Rejected', title: "We couldn't verify your documents.", instruction: "You can start a new application if you're still eligible.", action: 'Try again' },
   expired: { label: 'Expired', title: 'Your verification expired.', instruction: 'Start a new application to continue.', action: 'Verify again' },
   withdrawn: { label: 'Withdrawn', title: 'You withdrew this verification.', instruction: 'You can start again when you are ready.', action: 'Start again' },
@@ -45,6 +45,7 @@ export default function KycEntryScreen() {
   const [error, setError] = useState(false);
   const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   const [showWorkspace, setShowWorkspace] = useState(false);
+  const [showCorrection, setShowCorrection] = useState(false);
   const mounted = useRef(false);
 
   const load = useCallback(async () => {
@@ -107,12 +108,24 @@ export default function KycEntryScreen() {
   const handleAction = () => {
     if (offline || error || !content?.action || !state) return;
     if (state === 'needs_correction') {
-      // Current upload reservations accept drafts only. Avoid creating a duplicate application.
-      openGuide('verification');
+      setShowCorrection(true);
       return;
     }
     setShowWorkspace(true);
   };
+
+  if (showCorrection) {
+    return (
+      <KycCorrectionScreen
+        onBack={() => setShowCorrection(false)}
+        onSubmitted={() => {
+          setShowCorrection(false);
+          window.dispatchEvent(new Event('signal:verification-updated'));
+          void load();
+        }}
+      />
+    );
+  }
 
   if (showWorkspace) {
     return (

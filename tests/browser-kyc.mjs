@@ -10,8 +10,9 @@ const context=await browser.newContext({viewport:{width:390,height:844},isMobile
 const user={id:'10000000-0000-4000-8000-000000000001',email:'test@example.invalid',aud:'authenticated',role:'authenticated',email_confirmed_at:new Date().toISOString(),factors:[]};
 const token=[Buffer.from('{"alg":"HS256"}').toString('base64url'),Buffer.from(JSON.stringify({sub:user.id,role:'authenticated',aal:'aal1',exp:Math.floor(Date.now()/1000)+3600,session_id:'20000000-0000-4000-8000-000000000001'})).toString('base64url'),'fixture'].join('.');
 const session={access_token:token,refresh_token:'fixture-refresh',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,token_type:'bearer',user};
-let staff=false,app=null,uploads=0,reserved=0,docAccess=0,failMine=false;let failQueue=false;let holdDocument=false,releaseDocument,documentStarted;const docs=[];
+let staff=false,app=null,uploads=0,reserved=0,docAccess=0,failMine=false,correctionUploads=0,correctionCalls=0;let failQueue=false;let holdDocument=false,releaseDocument,documentStarted;const docs=[];
 const applicationId='60000000-0000-4000-8000-000000000001';
+const correctionDocuments=[{id:'73000000-0000-4000-8000-000000000001',document_type:'portrait',uploaded_at:new Date().toISOString(),status:'flagged',reviewer_note:'The portrait photo is too dark. Upload a clearer photo.'},{id:'73000000-0000-4000-8000-000000000002',document_type:'state_evidence',uploaded_at:new Date().toISOString(),status:'accepted',reviewer_note:null}];
 const reviewer={...user,id:'10000000-0000-4000-8000-000000000002',email:'reviewer@example.invalid'};
 const reviewerToken=token.split('.');const reviewerClaims=JSON.parse(Buffer.from(reviewerToken[1],'base64url').toString());reviewerClaims.sub=reviewer.id;reviewerClaims.aal='aal2';reviewerToken[1]=Buffer.from(JSON.stringify(reviewerClaims)).toString('base64url');const reviewerSession={...session,access_token:reviewerToken.join('.'),user:reviewer};
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5O0AAAAASUVORK5CYII=','base64');
@@ -22,8 +23,11 @@ await context.route(`${backendUrl}/**`,async route=>{
  if(url.pathname.endsWith('/device-access'))data={verified:true};
  else if(url.pathname.endsWith('/token'))data=staff?reviewerSession:session;
  else if(url.pathname.endsWith('/user'))data=staff?reviewer:user;
+ else if(url.pathname.includes('/storage/v1/object/kyc-documents/')){correctionUploads++;data={Key:url.pathname.split('/object/')[1]};}
  else if(url.pathname.includes('/storage/v1/object/upload/sign/')){uploads++;data={Key:'verification-private/fixture',Id:docs.at(-1).id};}
  else if(url.pathname.endsWith('/product-api'))data=body.action==='get_account_access'?{data:{roles:staff?['admin']:['requester'],aal:staff?'aal2':'aal1'}}:body.action==='get_my_age_status'?{data:{adultVerified:app?.status==='approved',accountType:'regular',ageStatus:app?.status==='approved'?'adult':'unverified'}}:body.action==='get_student_verification'?{data:null}:body.action==='get_operations_queue'?{data:{reports:[],privacyRequests:[],audit:[]}}:{data:{}};
+ else if(url.pathname.endsWith('/rpc/kyc_get_submission'))data={submission:{id:applicationId,status:'resubmission_requested',submission_version:1,reviewed_at:null,review_note:'The portrait photo is too dark. Upload a clearer photo.',resubmission_fields:['portrait']},documents:correctionDocuments};
+ else if(url.pathname.endsWith('/rpc/kyc_submit_correction')){assert.equal(body.submission_id,applicationId);assert.equal(body.document_type,'portrait');assert.ok(body.storage_path.startsWith(`${user.id}/${applicationId}/portrait/`));assert.equal(correctionDocuments[0].status,'flagged');correctionDocuments[0].status='pending';app.status='submitted';correctionCalls++;data={status:'pending',submission_version:2,remaining_fields:[]};}
  else if(url.pathname.endsWith('/kyc-api')){
   if(body.action==='mine'){if(failMine){status=503;data={error:'unavailable'};}else data={data:!staff&&app?[{...app,documents:[...docs]}]:[]};}
   else if(body.action==='start'){assert.equal(body.category,'artisan');assert.equal(body.stateClaim,'origin');assert.equal(body.consent,true);app={...body,id:applicationId,user_id:user.id,full_name:body.fullName,state_claim:body.stateClaim,state_name:body.state,decision_reason:null,retain_until:'2027-01-01T00:00:00Z',status:'draft'};data={data:{id:applicationId}};}
@@ -59,7 +63,22 @@ await page.getByLabel('Identity verification case reference',{exact:true}).fill(
 staff=false;await page.evaluate(({key,value})=>localStorage.setItem(key,JSON.stringify(value)),{key:`sb-${new URL(backendUrl).hostname.split('.')[0]}-auth-token`,value:session});await page.reload();await page.getByRole('button',{name:'Open account and sign-in'}).click();await page.getByRole('tab',{name:'Verification',exact:true}).click();await page.getByRole('heading',{name:'Verified',exact:true}).waitFor();await page.getByText(/Verified on /).waitFor();assert.equal(await page.getByRole('button',{name:'Start',exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Withdraw verification consent',exact:true}).count(),0);
 for (const [status,heading,action] of [['changes_requested','We need a clearer photo.','Update documents'],['rejected',"We couldn't verify your documents.",'Try again'],['expired','Your verification expired.','Verify again'],['withdrawn','You withdrew this verification.','Start again']]) {
  app.status=status;app.decision_reason=status==='changes_requested'?'The portrait photo is too dark. Upload a clearer photo.':null;await page.reload();await page.getByRole('button',{name:'Open account and sign-in'}).click();await page.getByRole('tab',{name:'Verification',exact:true}).click();await page.getByRole('heading',{name:heading,exact:true}).waitFor();await page.getByRole('button',{name:action,exact:true}).waitFor();
- if(status==='changes_requested'){await page.getByText('The portrait photo is too dark. Upload a clearer photo.',{exact:true}).waitFor();await page.getByRole('button',{name:action,exact:true}).click();await page.getByRole('dialog',{name:'Help',exact:true}).waitFor();}
+ if(status==='changes_requested'){
+  await page.getByText('The portrait photo is too dark. Upload a clearer photo.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:action,exact:true}).click();
+  await page.getByRole('heading',{name:'Update your documents',exact:true}).waitFor();
+  await page.getByText('State evidence',{exact:true}).waitFor();
+  await page.getByText('Verified',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Retake',exact:true}).click();
+  await page.getByLabel('Choose replacement for Portrait photo',{exact:true}).setInputFiles({name:'replacement.png',mimeType:'image/png',buffer:png});
+  await page.getByText('Replacement ready',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Submit correction',exact:true}).isEnabled(),true);
+  await page.getByRole('button',{name:'Submit correction',exact:true}).click();
+  await page.getByRole('heading',{name:'Your correction has been sent.',exact:true}).waitFor();
+  assert.equal(correctionUploads,1);assert.equal(correctionCalls,1);assert.equal(app.status,'submitted');
+  await page.getByRole('button',{name:'Back to verification',exact:true}).click();
+  await page.getByRole('heading',{name:"We're reviewing your documents.",exact:true}).waitFor();
+ }
 }
 
 assert.deepEqual(errors,[]);await browser.close();console.log('KYC browser fixtures passed: artisan intake, consent, all five image uploads, invalid MIME denial, completeness gate, submitted lock, independent staff preview, approval references, entry states, approval date and narrow/wide layouts. No real identity evidence or hosted accounts were used.');
