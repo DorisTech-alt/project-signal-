@@ -519,15 +519,13 @@ export default function AuthAccess({
       <div className="auth-step" key={mode + ':' + step}>
         <h2>{title}</h2>
         <p className="auth-caption">
-          {step === 'code'
-            ? <>Code sent to <b>{email.trim()}</b></>
-            : step === 'password'
-              ? 'Use at least 8 characters.'
-              : step === 'onboarding'
-                ? 'Choose a regular or student account. Institution details are optional.'
-                : mode === 'recover'
-                  ? 'We’ll send a code to your email.'
-                  : 'Sign in to your account.'}
+          {step === 'password'
+            ? 'Use at least 8 characters.'
+            : step === 'onboarding'
+              ? 'Choose a regular or student account. Institution details are optional.'
+              : mode === 'recover'
+                ? 'We’ll send a code to your email.'
+                : 'Sign in to your account.'}
         </p>
 
         <form className="auth-form" onSubmit={step === 'password' ? save : start}>
