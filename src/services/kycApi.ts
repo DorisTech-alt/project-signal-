@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
-export type KycDocument={id:string;kind:string;received_at:string|null;purged_at:string|null};
-export type KycApplication={id:string;user_id?:string;date_of_birth?:string|null;full_name:string;category:'individual'|'artisan'|'trader';occupation:string;state_claim:'origin'|'residence';state_name:string;lga:string;status:string;decision_reason:string|null;retain_until:string;reviewed_at?:string|null;submitted_at?:string|null;created_at?:string;documents:KycDocument[]};
+export type KycDocument={id:string;kind:string;document_type?:string|null;status?:'pending'|'accepted'|'flagged'|string;received_at:string|null;purged_at:string|null};
+export type KycApplication={id:string;submission_id?:string|null;user_id?:string;date_of_birth?:string|null;full_name:string;category:'individual'|'artisan'|'trader';occupation:string;state_claim:'origin'|'residence';state_name:string;lga:string;status:string;decision_reason:string|null;retain_until:string;reviewed_at?:string|null;submitted_at?:string|null;created_at?:string;documents:KycDocument[]};
 export async function kycAction<T>(body:Record<string,unknown>):Promise<T>{
  if(!supabase)throw new Error('Account services are unavailable.');
  const {data,error}=await supabase.functions.invoke('kyc-api',{body,timeout:20000});
@@ -16,4 +16,14 @@ export async function uploadKycImage(applicationId:string,kind:string,file:File)
  const {error}=await supabase.storage.from('verification-private').uploadToSignedUrl(prepared.path,prepared.token,file,{contentType:file.type,upsert:false});
  if(error)throw new Error('The private upload failed. Check your connection and try again.');
  await kycAction({action:'complete_upload',documentId:prepared.documentId});
+}
+
+export async function requestKycResubmission(submissionId:string,documentType:string,note:string):Promise<void>{
+ if(!supabase)throw new Error('Verification services are unavailable.');
+ const {error}=await supabase.rpc('kyc_request_resubmission',{
+  submission_id:submissionId,
+  document_type:documentType,
+  note,
+ });
+ if(error)throw new Error(error.code==='42501'?'Your staff access could not be verified.':'This correction request could not be saved. Try again.');
 }

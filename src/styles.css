@@ -85,3 +85,22 @@
 .kyc-correction-success .primary-button{min-height:48px}
 @media(prefers-reduced-motion:reduce){.kyc-correction-loading span{animation:none;opacity:.7}}
 @media(max-width:620px){.kyc-correction{gap:12px}.kyc-correction-document{grid-template-columns:1fr;align-items:stretch}.kyc-correction-replace{width:100%}.kyc-correction-submit{width:100%}.kyc-correction-error{flex-direction:column}.kyc-correction-error button{width:100%}}
+
+/* Per-document reviewer correction requests */
+.kyc-review-correction{display:grid;gap:10px;margin:14px 0;padding:15px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+.kyc-review-correction>h4{margin:0;color:var(--ink);font:650 14px/1.4 Manrope,sans-serif}
+.kyc-review-correction>p{margin:0;color:var(--muted);font:400 12px/1.55 Manrope,sans-serif}
+.kyc-review-correction form{display:grid;gap:11px}
+.kyc-review-correction-list{display:grid;gap:10px}
+.kyc-review-correction-item{display:grid;gap:8px;padding:11px;border:1px solid var(--border);border-radius:10px;min-width:0}
+.kyc-review-correction-choice{display:flex;align-items:flex-start;gap:10px;min-height:42px;color:var(--ink);cursor:pointer}
+.kyc-review-correction-choice input{width:18px;height:18px;flex:0 0 18px;margin:2px 0 0;accent-color:var(--teal)}
+.kyc-review-correction-choice span{display:grid;gap:3px}
+.kyc-review-correction-choice strong{font:650 12px/1.4 Manrope,sans-serif}
+.kyc-review-correction-choice small{font:400 11px/1.5 Manrope,sans-serif;color:var(--muted)}
+.kyc-review-correction-note{display:grid;gap:5px;font:600 11px/1.4 Manrope,sans-serif;color:var(--ink)}
+.kyc-review-correction-note textarea{width:100%;min-height:76px;padding:10px;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--ink);font:400 12px/1.55 Manrope,sans-serif;resize:vertical}
+.kyc-review-correction-type{font:500 10px/1.4 Manrope,sans-serif;color:var(--muted)}
+.kyc-review-correction-error{margin:0;color:var(--red);font:500 12px/1.5 Manrope,sans-serif}
+.kyc-review-correction button{min-height:48px;justify-self:start}
+@media(max-width:620px){.kyc-review-correction{padding:12px}.kyc-review-correction button{width:100%}}

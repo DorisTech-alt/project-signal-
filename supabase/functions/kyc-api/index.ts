@@ -65,8 +65,15 @@ Deno.serve(async req=>{
   }
   if(action==='submit'||action==='withdraw'){await rpc(admin,action==='submit'?'submit_kyc':'withdraw_kyc',{p_user_id:user.id,p_application_id:uuid(body.applicationId)});return jsonResponse({data:{saved:true}},200,req);}
   if(action==='queue'){
-   const {data,error}=await admin.from('kyc_applications').select('id,user_id,full_name,date_of_birth,category,occupation,state_claim,state_name,lga,status,submitted_at,decision_reason,retain_until').in('status',['submitted','under_review','approved']).order('submitted_at',{ascending:true}).limit(50);if(error)throw new Error('Review queue unavailable');
-   const result=[];for(const a of data??[]){const {data:documents,error:e}=await admin.from('kyc_documents').select('id,kind,received_at,purged_at').eq('application_id',a.id).eq('active',true);if(e)throw new Error('Documents unavailable');result.push({...a,documents:documents??[]});}return jsonResponse({data:result},200,req);
+   const {data,error}=await admin.from('kyc_applications').select('id,user_id,full_name,date_of_birth,category,occupation,state_claim,state_name,lga,status,submitted_at,decision_reason,retain_until').in('status',['submitted','under_review','approved','changes_requested']).order('submitted_at',{ascending:true}).limit(50);if(error)throw new Error('Review queue unavailable');
+   const result=[];for(const a of data??[]){
+    const [{data:documents,error:e},{data:submission,error:s}] = await Promise.all([
+     admin.from('kyc_documents').select('id,kind,document_type,status,received_at,purged_at').eq('application_id',a.id).eq('active',true),
+     admin.from('kyc_submissions').select('id').eq('application_id',a.id).maybeSingle()
+    ]);
+    if(e||s)throw new Error('Documents unavailable');
+    result.push({...a,submission_id:submission?.id??null,documents:documents??[]});
+   }return jsonResponse({data:result},200,req);
   }
   if(action==='read_document'){
    const id=uuid(body.documentId),reason=text(body.reason,10,240);const {data:doc,error}=await admin.from('kyc_documents').select('object_path,storage_bucket,application_id,active,received_at,purged_at').eq('id',id).single();if(error||!doc?.active||!doc.received_at||doc.purged_at)throw new HttpError(404,'Document unavailable.');

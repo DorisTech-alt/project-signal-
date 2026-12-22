@@ -123,6 +123,21 @@ export default function KycCorrectionScreen({ onBack, onSubmitted }: Props) {
     }
   };
 
+  if (!loading && !protectionError && submission?.submission.status === 'resubmission_requested' && flagged.length === 0) {
+    return (
+      <section className="kyc-correction" aria-labelledby="kyc-correction-title">
+        <header className="kyc-correction-heading">
+          <span className="kyc-correction-eyebrow">IDENTITY VERIFICATION</span>
+          <h2 id="kyc-correction-title">Update your documents</h2>
+        </header>
+        <div className="kyc-correction-empty">
+          <p>Nothing to update. Your request is with the reviewer.</p>
+          <button type="button" className="outline-button" onClick={onBack}>Back</button>
+        </div>
+      </section>
+    );
+  }
+
   if (complete) {
     return (
       <section className="kyc-correction" aria-labelledby="kyc-correction-title">
