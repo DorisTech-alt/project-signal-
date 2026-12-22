@@ -1,4 +1,6 @@
-# Latest: 0.6.18
+# Latest: 0.6.19
+
+The current source/package version is 0.6.19. The 0.6.18 implementation notes immediately below are retained as a historical snapshot; they do not identify the latest version. See the 0.6.19 update notes and current CI results for the latest validation.
 
 Current source includes a shared general community, eight broad service groups, plain-language group rules, moderator review for trade-group access, guarded database joins, and removal of trade access after verification is revoked. The five-minute inactivity lock and Android device unlock remain in place. Staff MFA is still required. See [UPDATE-0.6.18.md](UPDATE-0.6.18.md). Earlier snapshots follow.
 
