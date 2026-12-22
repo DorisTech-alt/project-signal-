@@ -444,3 +444,42 @@ select:focus-visible {
 .home-preview-item>svg{flex:0 0 auto;color:#88a496}
 @media(max-width:760px){.home-hero-art{min-height:0;margin-top:5px}.home-discovery-preview{width:min(100%,340px)}}
 @media(max-width:400px){.account-profile-overview{padding:16px}.account-profile-mark{display:none}}
+
+
+/* Compact home shortcuts: keep the first screen scannable without hiding destinations. */
+.home-shortcut {
+  min-height: 126px;
+  padding: 16px 15px;
+  gap: 8px;
+  border-radius: 15px;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.home-shortcut-icon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #e7f4ee;
+}
+.home-shortcut strong {
+  font-size: 14px;
+  line-height: 1.25;
+}
+.home-shortcut > span:not(.home-shortcut-icon) {
+  font-size: 12px;
+  line-height: 1.4;
+}
+@media (hover: hover) {
+  .home-shortcut:hover {
+    transform: translateY(-2px);
+    border-color: #b8dccc;
+    box-shadow: 0 12px 26px rgba(21, 44, 59, 0.08);
+  }
+}
+@media (max-width: 600px) {
+  .home-shortcut {
+    min-height: 112px;
+    padding: 13px 12px;
+  }
+}

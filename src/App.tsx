@@ -405,10 +405,10 @@ function HomeScreen({ onCreate, onExplore, onProvider, onTrust, onHelp, onArea }
   };
   useEffect(() => { void load(); return () => { ++requestId.current; }; }, []);
   const shortcuts = [
-    { area: 'services', label: 'Services', text: 'Find local providers', icon: Store, hint: 'Explore' },
-    { area: 'communities', label: 'Communities', text: 'Learn and connect', icon: UsersRound, hint: 'Join in' },
-    { area: 'news', label: 'News', text: 'Read reviewed stories', icon: Newspaper, hint: 'Read' },
-    { area: 'earn', label: 'Earn', text: 'Surveys and testing', icon: HandCoins, hint: 'Discover' },
+    { area: 'services', label: 'Services', text: 'Find local providers', icon: Store },
+    { area: 'communities', label: 'Communities', text: 'Learn and connect', icon: UsersRound },
+    { area: 'news', label: 'News', text: 'Read reviewed stories', icon: Newspaper },
+    { area: 'earn', label: 'Earn', text: 'Surveys and testing', icon: HandCoins },
   ] as const;
   return <div className="product-area-layout home-dashboard">
     <section className="home-hero">
@@ -432,7 +432,7 @@ function HomeScreen({ onCreate, onExplore, onProvider, onTrust, onHelp, onArea }
       </div>
     </section>
     <section className="home-shortcuts" aria-label="Quick access">
-      {shortcuts.map(item => { const Icon = item.icon; return <button type="button" className="panel home-shortcut" key={item.area} onClick={() => onArea(item.area)}><span className="home-shortcut-icon"><Icon size={21}/></span><strong>{item.label}</strong><span>{item.text}</span><small>{item.hint} <ArrowRight size={13}/></small></button>; })}
+      {shortcuts.map(item => { const Icon = item.icon; return <button type="button" className="panel home-shortcut" key={item.area} onClick={() => onArea(item.area)}><span className="home-shortcut-icon"><Icon size={21}/></span><strong>{item.label}</strong><span>{item.text}</span></button>; })}
     </section>
     {error && <div className="product-status-message error" role="alert">{error}<button type="button" className="outline-button" onClick={() => void load()} disabled={loading}>Try again</button></div>}
     {loading ? <div className="home-loading" role="status"><span/><span/></div> : <div className="home-feed-grid">
