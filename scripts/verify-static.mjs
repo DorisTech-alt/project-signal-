@@ -123,7 +123,7 @@ const ownerMigration = await readFile(new URL('supabase/migrations/2026110405201
 const auditMigration = await readFile(new URL('supabase/migrations/20261104064037_admin_only_audit_log.sql', root), 'utf8');
 assert.ok(ownerMigration.includes('manage_owned_service_listing') && ownerMigration.includes('resubmit_news_submission') && auditMigration.includes("service_user_has_role(p_actor_user_id, 'admin')"), 'Owner workflows and administrator-only audit migration must be packaged.');
 assert.ok(productFunction.includes("manage_owned_service_listing") && productFunction.includes("resubmit_news_submission"), 'Product API must expose the owner workflow actions.');
-assert.ok(app.includes('request_community_occupation_access') && app.includes('communityOccupationRequests') && app.includes('Work verification required') && app.includes('Group rules'), 'Community UI must support occupation requests, plain-language rules and moderator decisions.');
+assert.ok(app.includes('request_community_occupation_access') && app.includes('communityOccupationRequests') && app.includes('Verify your trade') && app.includes('Group rules') && app.includes('Approve access') && app.includes('Decline'), 'Community UI must support trade verification, plain-language rules and moderator decisions.');
 assert.ok(databaseScript.includes('trade group cannot be joined without moderator approval') && databaseScript.includes('pending request is not enough to join a trade group') && databaseScript.includes('approval adds the member to the trade group'), 'Database tests must cover trade-group access controls.');
 
 for (const marker of [
