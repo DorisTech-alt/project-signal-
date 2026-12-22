@@ -6,7 +6,7 @@ import packageMetadata from '../../package.json';
 import { productAction } from '../services/productApi';
 import { supabase } from '../lib/supabase';
 import { enableDeviceNotifications } from '../lib/deviceNotifications';
-import AccountDeletionUnavailable from './AccountDeletionUnavailable';
+import DeleteAccountAction from './DeleteAccountAction';
 
 type InitialTab = 'profile' | 'security' | 'verification' | 'staff';
 type View = 'home' | 'profile' | 'password' | 'verification' | 'security' | 'staff';
@@ -290,7 +290,7 @@ export default function AccountSections({
   initialTab = 'profile',
   onSensitiveRoute,
   onSignOut,
-  onOpenPrivacyRequests,
+  onAccountDeleted,
 }: {
   email: string;
   userId: string;
@@ -304,9 +304,9 @@ export default function AccountSections({
   contacts: ReactNode;
   interactions: ReactNode;
   initialTab?: InitialTab;
-  onSensitiveRoute: (routeName: string | null) => void;
+  onSensitiveRoute: (routeName: string | null) => void | Promise<void>;
   onSignOut: () => Promise<boolean>;
-  onOpenPrivacyRequests: () => void;
+  onAccountDeleted: () => void;
 }) {
   const [view, setView] = useState<View>(() =>
     initialTab === 'verification' || initialTab === 'security' || initialTab === 'staff' ? initialTab : 'home');
@@ -454,7 +454,7 @@ export default function AccountSections({
         <button type="button" className="settings-destructive-button" onClick={() => { setMessage(''); setSignOutOpen(true); }}>
           Sign out
         </button>
-        <AccountDeletionUnavailable onRequest={onOpenPrivacyRequests} />
+        <DeleteAccountAction email={email} onProtected={onSensitiveRoute} onDeleted={onAccountDeleted} />
       </section>
 
       <dialog ref={signOutDialog} className="settings-dialog" aria-labelledby="settings-signout-title"

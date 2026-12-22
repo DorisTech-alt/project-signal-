@@ -71,6 +71,12 @@ verify_jwt = true
 [functions.submit-privacy-request]
 verify_jwt = true
 
+[functions.delete-account]
+verify_jwt = true
+
+[functions.need-categories]
+verify_jwt = false
+
 [functions.product-api]
 verify_jwt = true
 

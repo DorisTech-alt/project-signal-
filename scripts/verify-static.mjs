@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 const root = new URL('../', import.meta.url);
 let app = await readFile(new URL('src/App.tsx', root), 'utf8') + await readFile(new URL('src/components/ProductWorkspace.tsx', root), 'utf8') + await readFile(new URL('src/components/productHelp.tsx', root), 'utf8');
 app += await readFile(new URL('src/components/operationGuides.ts', root), 'utf8');
+app += await readFile(new URL('src/components/NeedCreateFlow.tsx', root), 'utf8');
 const client = await readFile(new URL('src/lib/supabase.ts', root), 'utf8');
 const service = await readFile(new URL('src/services/signalApi.ts', root), 'utf8');
 const reportService = await readFile(new URL('src/services/reportApi.ts', root), 'utf8');
@@ -67,13 +68,14 @@ for (const route of ["'home'", "'create'", "'review'", "'submitted'", "'explore'
 }
 for (const guardrail of [
   'SERVICE UNAVAILABLE',
-  'I confirm I am aged 18 or older.',
-  'Submissions unavailable',
+  'I confirm I am 18 or older.',
+  "Couldn't publish your need. Try again.",
+  'Your need is under review.',
+  'Publish need',
   'not a purchase, order or binding commitment',
   'No live summaries to search',
   'Recipient',
   'Proposal unavailable',
-  'Submit for moderation',
 ]) assert.ok(app.includes(guardrail), `Missing prototype guardrail/content: ${guardrail}`);
 
 assert.ok(packageJson.dependencies['@supabase/supabase-js'], 'Supabase JS client dependency must exist.');
@@ -86,7 +88,7 @@ assert.ok(client.includes('VITE_SUPABASE_PUBLISHABLE_KEY') && client.includes('V
 assert.ok(client.includes('YOUR_PROJECT_REF|REPLACE_ME|CHANGE_ME') && client.includes("!value.startsWith('sb_secret_')"), 'Example placeholders and obvious secret keys must not mark the frontend as configured.');
 assert.ok(!/VITE_SUPABASE_(?:SECRET|SERVICE_ROLE)/.test(client), 'Secret keys must never be read by the frontend client.');
 assert.ok(service.includes("functions.invoke('submit-need'"), 'Need submission must use the Edge Function.');
-assert.ok(service.includes('idempotencyKey = crypto.randomUUID()') && app.includes('submissionRequestRef.current.key'), 'Retry of the same draft must reuse its idempotency key.');
+assert.ok(service.includes('idempotencyKey = crypto.randomUUID()') && app.includes('requestRef.current.key'), 'Retry of the same draft must reuse its idempotency key.');
 assert.ok(reportService.includes("functions.invoke('submit-report'"), 'Report API must route through its Edge Function, not direct table inserts.');
 assert.ok(publicFeed.includes("readAppFeed<PublicNeedSummary>('need_summary_feed'") && publicFeed.includes("readAppFeed<PublicProposal>('public_proposal_feed'") && !publicFeed.includes(".from('needs')"), 'Frontend discovery must only query the allowlisted privacy-gated summary/proposal views.');
 assert.ok(proposalService.includes("functions.invoke('set-proposal-interest'") && app.includes('LIVE PUBLISHED TERMS') && app.includes('Save interest'), 'Live proposal terms and non-binding interest must be connected through the Edge Function.');
@@ -163,7 +165,7 @@ assert.ok(!/grant\s+select\s+on\s+public\.(?:audit_events|moderation_cases|moder
 assert.ok(!/grant\s+insert\s+on\s+public\.needs\s+to\s+authenticated/i.test(migration), 'Needs must be inserted through the server-side submission path.');
 assert.ok(!/grant\s+update\s*\([^)]*\)\s+on\s+public\.needs\s+to\s+authenticated/i.test(migration), 'Need edits must be server-side and audited.');
 assert.ok(envExample.includes('NEVER place the following in this file'), 'Environment example must warn against secret leakage.');
-assert.ok(backendReadme.includes('must not be replayed') && backendReadme.includes('sixteen migration files') && backendReadme.includes('fourteen already recorded') && backendReadme.includes('20261104040507_professional_communities.sql') && backendReadme.includes('20261104040517_community_category_revoke.sql'), 'Backend setup must identify the connected deployment and prevent migration replay.');
+assert.ok(backendReadme.includes('must not be replayed') && backendReadme.includes('twenty-three migration files') && backendReadme.includes('twenty-one already recorded') && backendReadme.includes('20261104040507_professional_communities.sql') && backendReadme.includes('20261104040517_community_category_revoke.sql'), 'Backend setup must identify the connected deployment and prevent migration replay.');
 assert.ok(/select\s+plan\(\d+\)/i.test(testSql), 'Database RLS tests should declare their expected assertion count.');
 const declaredPlan = Number(testSql.match(/select\s+plan\((\d+)\)/i)?.[1]);
 const assertionCount = [...testSql.matchAll(/^select\s+(?:is|ok|pass|fail|throws_ok|lives_ok|results_eq|isnt|like|unlike)\s*\(/gim)].length;
@@ -179,7 +181,7 @@ const config = await readFile(new URL('supabase/config.toml', root), 'utf8');
 const configuredFunctions = [...config.matchAll(/^\[functions\.([^\]]+)\]/gm)].map((m) => m[1]);
 const functionBlocks = config.split(/\n(?=\[)/).filter((block) => /^\[functions\./.test(block.trimStart()));
 assert.equal(functionBlocks.length, configuredFunctions.length, 'Each configured Edge Function must have a separate config block.');
-for (const block of functionBlocks) { const publicFeedBlock = /^\[functions\.(public-feed|kyc-api|messaging-api|device-access)\]/.test(block.trimStart()); assert.ok(publicFeedBlock ? /verify_jwt\s*=\s*false/.test(block) : /verify_jwt\s*=\s*true/.test(block), 'Authenticated functions require gateway JWT validation; the public feed checks its app key and optional session in-handler.'); }
+for (const block of functionBlocks) { const publicFeedBlock = /^\[functions\.(public-feed|kyc-api|messaging-api|device-access|need-categories)\]/.test(block.trimStart()); assert.ok(publicFeedBlock ? /verify_jwt\s*=\s*false/.test(block) : /verify_jwt\s*=\s*true/.test(block), 'Authenticated functions require gateway JWT validation; the public feed checks its app key and optional session in-handler.'); }
 for (const fn of configuredFunctions) {
   assert.ok(await stat(new URL(`supabase/functions/${fn}/index.ts`, root)).then(() => true).catch(() => false), `Configured Edge Function missing source: ${fn}`);
 }

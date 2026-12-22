@@ -6,12 +6,14 @@ import MessagingPanel from './components/MessagingPanel';
 import NotificationInbox from './components/NotificationInbox';
 import type { AppNotice } from './services/messagingApi';
 import {disableDeviceNotifications,enableDeviceNotifications,isAndroidDevice} from './lib/deviceNotifications';
+import { PushNotifications } from '@capacitor/push-notifications';
 import {resetMessagingCooldown} from './services/messagingApi';
 import KycEntryScreen from './components/KycEntryScreen';
 import KycReview from './components/KycReview';
 import StudentVerificationPanel from './components/StudentVerificationPanel';
 import StudentVerificationReview from './components/StudentVerificationReview';
 import ContactSettings from './components/ContactSettings';
+import NeedCreateFlow from './components/NeedCreateFlow';
 import ChangePassword from './components/ChangePassword';
 import VerificationOverview from './components/VerificationOverview';
 import AuthAccess from './components/AuthAccess';
@@ -29,7 +31,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, 
 import type { Session, User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { deviceAccess } from './lib/deviceAccess';
-import { submitNeed } from './services/signalApi';
 import { fetchPublicNeedSummaries, fetchPublicProposals, type PublicNeedSummary, type PublicProposal } from './services/publicFeed';
 import { setProposalInterest } from './services/proposalApi';
 import { getContactConsentStatus, readPrivateContactDetails, savePrivateContactDetails, setContactConsent, type ContactConsentStatus, type ContactScope, type PrivateContactDetails } from './services/contactApi';
@@ -38,18 +39,18 @@ import { fetchOwnedProviderProposals, getConsentedContact, type ConsentedContact
 import { fetchMyPrivacyRequests, submitPrivacyRequest, type PrivacyRequest, type PrivacyRequestType } from './services/privacyApi';
 import {
   Bell, MessageCircle, Activity, ArrowLeft, ArrowRight, BadgeCheck, Flag,
-  BriefcaseBusiness, Check, CheckCircle2, ChevronDown, CircleHelp, ClipboardCheck,
+  BriefcaseBusiness, Check, ChevronDown, CircleHelp, ClipboardCheck,
   Clock3, Compass, FileText, Home, Info, LockKeyhole,
   MapPin, Menu, Plus, Search, ShieldCheck, Users, X, Store, UsersRound, Newspaper, HandCoins, Link2,
 } from 'lucide-react';
 
-type Screen = 'home' | 'create' | 'review' | 'submitted' | 'explore' | 'proposal' | 'contact' | 'provider' | 'trust' | 'privacy' | 'account' | 'services' | 'communities' | 'news' | 'earn' | 'crypto' | 'messages' | 'notifications' | 'social';
+type Screen = 'home' | 'create' | 'explore' | 'proposal' | 'contact' | 'provider' | 'trust' | 'privacy' | 'account' | 'services' | 'communities' | 'news' | 'earn' | 'crypto' | 'messages' | 'notifications' | 'social';
 
 // Only screens whose state is safe to restore from a URL are deep-linkable.
 // Draft/review/confirmation screens intentionally return to Home because their
 // in-memory form data is not persisted across reloads.
 const restorableScreens = new Set<Screen>([
-  'home', 'explore', 'provider', 'trust', 'privacy', 'account',
+  'home', 'create', 'explore', 'provider', 'trust', 'privacy', 'account',
   'services', 'communities', 'news', 'earn', 'crypto', 'messages', 'notifications', 'social',
 ]);
 
@@ -57,21 +58,6 @@ function readInitialScreen(): Screen {
   const requested = window.location.hash.slice(1) as Screen;
   return restorableScreens.has(requested) ? requested : 'home';
 }
-type Frequency = 'Often' | 'Sometimes' | 'Rarely';
-type NeedDraft = {
-  description: string;
-  area: string;
-  category: string;
-  frequency: Frequency;
-  budgetMin: string;
-  budgetMax: string;
-  timing: string;
-};
-
-const blankNeed: NeedDraft = {
-  description: '', area: '', category: '', frequency: 'Sometimes', budgetMin: '', budgetMax: '', timing: '',
-};
-
 const navItems: { key: Screen; label: string; icon: typeof Home }[] = [
   { key: 'home', label: 'Home', icon: Home },
   { key: 'social', label: 'Social', icon: Users },
@@ -95,9 +81,6 @@ function App() {
   const [introductionOpen, setIntroductionOpen] = useState(() => !hasSeenIntroduction());
   const [replayingIntroduction, setReplayingIntroduction] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
-  const [need, setNeed] = useState<NeedDraft>(blankNeed);
-  const [over18, setOver18] = useState(false);
-  const [understandsPreview, setUnderstandsPreview] = useState(false);
   const [showTips, setShowTips] = useState(false);
   const [interest, setInterest] = useState<'curious' | 'likely' | 'review' | ''>('');
   const [selectedProposal, setSelectedProposal] = useState<PublicProposal | null>(null);
@@ -141,11 +124,6 @@ function App() {
   }, [mobileMenuOpen]);
   useEffect(()=>setHelpTopic(undefined),[screen]);
   useEffect(()=>{const open=(event:Event)=>{setHelpTopic((event as CustomEvent<string>).detail);setHelpOpen(true);};const context=(event:Event)=>setHelpTopic((event as CustomEvent<string>).detail);window.addEventListener('signal:help-topic',open);window.addEventListener('signal:guide-context',context);return()=>{window.removeEventListener('signal:help-topic',open);window.removeEventListener('signal:guide-context',context);};},[]);
-  const [submissionBusy, setSubmissionBusy] = useState(false);
-  const [submittedNeedId, setSubmittedNeedId] = useState<string | null>(null);
-  const [submissionIsLive, setSubmissionIsLive] = useState(false);
-  const submissionRequestRef = useRef<{ fingerprint: string; key: string } | null>(null);
-
   useEffect(installFeedback, []);
   useEffect(()=>{const open=()=>setScreen('notifications');window.addEventListener('signal:open-notifications',open);return()=>window.removeEventListener('signal:open-notifications',open);},[]);
   useEffect(()=>{resetMessagingCooldown();if(currentUser&&isAndroidDevice()&&localStorage.getItem('signal:push-enabled')==='on')void enableDeviceNotifications({requestPermission:false}).catch(()=>{});},[currentUser?.id]);
@@ -166,9 +144,8 @@ function App() {
       // Leave the Auth lock before invoking another Supabase API.
       window.setTimeout(() => { if (active && stamp === revision) void accept(session, stamp); }, 0);
       if (_event === 'SIGNED_OUT') {
-        forgetSessionLock(); void setProtectedForRoute(null).catch(() => {}); setCurrentUser(null); setNeed(blankNeed); setSelectedProposal(null);
-        setInterest(''); setSubmittedNeedId(null); setSubmissionIsLive(false);
-        submissionRequestRef.current = null;
+        forgetSessionLock(); void setProtectedForRoute(null).catch(() => {}); setCurrentUser(null); setSelectedProposal(null);
+        setInterest('');
       }
     });
     return () => { active = false; subscription.unsubscribe(); };
@@ -203,12 +180,11 @@ function App() {
     noticeTimer.current = window.setTimeout(() => setNotice(''), 4200);
   };
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
-  const updateNeed = (key: keyof NeedDraft, value: string) => setNeed((current) => ({ ...current, [key]: value } as NeedDraft));
 
   const title = useMemo(() => ({
-    home: 'Home', create: 'Describe a need', review: 'Review your need', submitted: submissionIsLive ? 'Need submitted' : 'Submission status',
+    home: 'Home', create: 'Describe a need',
     explore: 'Explore needs', proposal: 'Proposal details', contact: 'Contact-sharing choice', provider: 'My services', trust: 'Trust & safety', privacy: 'Privacy & account controls', account: 'Settings', services: 'Local services', communities: 'Communities', news: 'News and updates', earn: 'Paid surveys and testing', crypto: 'Official crypto campaigns', messages: 'Messages', notifications: 'Notifications', social: 'Social',
-  } satisfies Record<Screen, string>)[screen], [screen, submissionIsLive]);
+  } satisfies Record<Screen, string>)[screen], [screen]);
 
   useLayoutEffect(() => {
     // Account sub-flows set their own sensitive route (OTP, password, or KYC).
@@ -217,69 +193,30 @@ function App() {
 
   useEffect(() => { document.getElementById('page-title')?.focus({ preventScroll: true }); }, [screen]);
 
-  const handleNeedForm = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const description = String(data.get('description') ?? '').trim();
-    const area = String(data.get('area') ?? '').trim();
-    const category = String(data.get('category') ?? '');
-    const budgetMin = String(data.get('budgetMin') ?? '').trim();
-    const budgetMax = String(data.get('budgetMax') ?? '').trim();
-    const timing = String(data.get('timing') ?? '');
-    if (description.length < 12) {
-      toast('Describe the need in at least 12 characters, without personal or sensitive details.');
-      return;
+  const handleAccountDeleted = async () => {
+    try { await disableDeviceNotifications(); } catch { /* Continue with local cleanup. */ }
+    try { await PushNotifications.removeAllDeliveredNotifications(); } catch { /* Device tray cleanup is best-effort. */ }
+    try { await supabase?.auth.signOut({ scope: 'local' }); } catch { /* The server has already removed this account. */ }
+    const projectRef = supabase?.supabaseUrl ? new URL(supabase.supabaseUrl).hostname.split('.')[0] : '';
+    if (projectRef) localStorage.removeItem(`sb-${projectRef}-auth-token`);
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('signal:') && key !== 'signal:introduction:v1') localStorage.removeItem(key);
+      if (key.startsWith('signal-')) localStorage.removeItem(key);
     }
-    if (!area || !category) {
-      toast('Choose a broad area and a category to continue.');
-      return;
-    }
-    if (budgetMin && budgetMax && Number(budgetMin) > Number(budgetMax)) {
-      toast('The minimum budget cannot be higher than the maximum.');
-      return;
-    }
-    setNeed({ ...need, description, area, category, budgetMin, budgetMax, timing });
-    setRoute('review');
-  };
-
-  const completePreviewSubmission = async () => {
-    if (submissionBusy) return;
-    if (!over18) {
-      toast('This project is designed for adults aged 18 and above.');
-      return;
-    }
-    if (!understandsPreview) {
-      toast(isSupabaseConfigured ? 'Confirm the submission terms to continue.' : 'The submission service is unavailable.');
-      return;
-    }
-    if (isSupabaseConfigured && supabase) {
-      if (!currentUser) {
-        toast('Sign in to submit your request.');
-        setRoute('account');
-        return;
-      }
-      setSubmissionBusy(true);
-      try {
-        // Retain one key for retries of the same logical draft. If the network response is lost
-        // after the server commits, retrying will return the existing submission instead of duplicating it.
-        const fingerprint = JSON.stringify({ userId: currentUser.id, ...need, over18: true });
-        if (!submissionRequestRef.current || submissionRequestRef.current.fingerprint !== fingerprint) {
-          submissionRequestRef.current = { fingerprint, key: crypto.randomUUID() };
-        }
-        const result = await submitNeed({ ...need, over18: true }, submissionRequestRef.current.key);
-        submissionRequestRef.current = null;
-        setSubmittedNeedId(result.id);
-        setSubmissionIsLive(true);
-        setRoute('submitted');
-      } catch (error) {
-        toast(error instanceof Error ? error.message : 'Your request could not be saved. Please try again.');
-      } finally {
-        setSubmissionBusy(false);
-      }
-      return;
-    }
-    toast('Submissions are unavailable. Please try again when the service is connected.');
+    sessionStorage.clear();
+    forgetSessionLock();
+    void setProtectedForRoute(null).catch(() => {});
+    setCurrentUser(null);
+    setSelectedProposal(null);
+    setInterest('');
+    setSocialTarget(null);
+    setAccountTab('profile');
+    setPrivacyRequestType('access');
+    setMobileMenuOpen(false);
+    setHelpOpen(false);
+    setAuthMode('login');
+    setRoute('account');
+    toast('Your account was deleted.');
   };
 
   const handleSignOut = async (): Promise<boolean> => {
@@ -294,10 +231,6 @@ function App() {
   };
 
 
-  const openPrivacyRequests = (requestType: PrivacyRequestType = 'access') => {
-    setPrivacyRequestType(requestType);
-    setRoute('privacy');
-  };
   const navTo = (next: Screen) => {
     if (next === 'privacy') setPrivacyRequestType('access');
     setRoute(next);
@@ -328,7 +261,7 @@ function App() {
 
   const content = (
     <div className={`site-shell ${screen==='account'&&!currentUser?'auth-mode':''}`}>
-      <HelpDialog topic={helpTopic ?? (['create','review','submitted','explore','proposal'].includes(screen)?'requests':screen==='contact'?'privacy':screen)} open={helpOpen} onClose={()=>setHelpOpen(false)} onIntroduction={openIntroduction}/>
+      <HelpDialog topic={helpTopic ?? (['create','explore','proposal'].includes(screen)?'requests':screen==='contact'?'privacy':screen)} open={helpOpen} onClose={()=>setHelpOpen(false)} onIntroduction={openIntroduction}/>
       {!isSupabaseConfigured && <div className="prototype-banner" role="status"><span className="banner-dot"/><strong>SERVICE UNAVAILABLE</strong><span>Online services are unavailable. Please try again later.</span></div>}
       <div className="app-frame">
         <header className="topbar">
@@ -350,7 +283,7 @@ function App() {
             <nav className="side-nav">
               {navItems.map((item) => {
                 const Icon = item.icon;
-                const active = screen === item.key || (screen === 'review' && item.key === 'create') || (screen === 'submitted' && item.key === 'create') || (screen === 'proposal' && item.key === 'explore') || (screen === 'contact' && item.key === 'explore');
+                const active = screen === item.key || (screen === 'proposal' && item.key === 'explore') || (screen === 'contact' && item.key === 'explore');
                 return <button type="button" key={item.key} className={`side-nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => navTo(item.key)}><Icon size={18} strokeWidth={1.9} /><span>{item.label}</span></button>;
               })}
             </nav>
@@ -364,7 +297,7 @@ function App() {
           <main className="main-content" key={`${screen}:${currentUser?.id ?? 'guest'}`} aria-labelledby="page-title">
             <div className="page-heading">
               <div>
-                <div className="breadcrumb">{screen!=='home'&&<><span>Home</span><span className="crumb-slash">/</span></>}<b>{screen === 'create' || screen === 'review' || screen === 'submitted' ? 'Describe a need' : title}</b></div>
+                <div className="breadcrumb">{screen!=='home'&&<><span>Home</span><span className="crumb-slash">/</span></>}<b>{screen === 'create' ? 'Describe a need' : title}</b></div>
                 <h1 id="page-title" tabIndex={-1}>{title}</h1>
               </div>
               {['home','explore','provider'].includes(screen)&&<button type="button" className="outline-button heading-action" onClick={() => navTo('create')}><Plus size={16} /> Describe a need</button>}
@@ -374,16 +307,14 @@ function App() {
             {screen === 'notifications' && <NotificationInbox key={currentUser?.id ?? 'guest'} user={currentUser} onAccount={()=>navTo('account')} onOpenNotice={openNotificationDestination}/>}
             {screen === 'social' && <SocialFeedScreen key={currentUser?.id ?? 'guest'} user={currentUser} noticeTarget={socialTarget} onAccount={()=>navTo('account')}/>}
             {screen === 'home' && <HomeScreen onHelp={() => setHelpOpen(true)} onArea={navTo} onCreate={() => navTo('create')} onExplore={() => navTo('explore')} onProvider={() => navTo('provider')} onTrust={() => navTo('trust')} />}
-            {screen === 'create' && <CreateScreen need={need} onUpdate={updateNeed} onSubmit={handleNeedForm} />}
-            {screen === 'review' && <ReviewScreen need={need} over18={over18} setOver18={setOver18} understandsPreview={understandsPreview} setUnderstandsPreview={setUnderstandsPreview} connectedMode={isSupabaseConfigured} submitting={submissionBusy} signedIn={Boolean(currentUser)} onBack={() => navTo('create')} onSubmit={completePreviewSubmission} />}
-            {screen === 'submitted' && <SubmittedScreen need={need} live={submissionIsLive} needId={submittedNeedId} onCreateAnother={() => { setNeed(blankNeed); setOver18(false); setUnderstandsPreview(false); setSubmittedNeedId(null); setSubmissionIsLive(false); submissionRequestRef.current = null; navTo('create'); }} onHome={() => navTo('home')} />}
+            {screen === 'create' && <NeedCreateFlow signedIn={Boolean(currentUser)} onBack={() => navTo('home')} onRequireSignIn={() => navTo('account')} onSaveDraft={() => { toast('Draft saved.'); navTo('home'); }} />}
             {screen === 'explore' && <ExploreScreen search={exploreSearch} setSearch={setExploreSearch} onProposal={(proposal) => { setSelectedProposal(proposal ?? null); setInterest(''); navTo('proposal'); }} backendConfigured={isSupabaseConfigured} signedIn={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in before reporting a concern.'), 0); }} />}
             {screen === 'proposal' && <ProposalScreen interest={interest} setInterest={setInterest} onContinue={() => navTo('contact')} onBack={() => navTo('explore')} proposal={selectedProposal} backendConfigured={isSupabaseConfigured} signedIn={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in before saving proposal interest.'), 0); }} />}
             {screen === 'contact' && <ContactScreen onBack={() => navTo('proposal')} proposal={selectedProposal} backendConfigured={isSupabaseConfigured} signedIn={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to manage proposal contact consent.'), 0); }} />}
             {screen === 'provider' && <ProviderScreen onViewRules={() => navTo('privacy')} backendConfigured={isSupabaseConfigured} signedIn={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to access an approved provider account.'), 0); }} />}
             {screen === 'trust' && <TrustScreen onShowTips={() => setShowTips((value) => !value)} showTips={showTips} />}
             {screen === 'privacy' && <PrivacyScreen key={`privacy-${privacyRequestType}`} initialRequestType={privacyRequestType} onBack={() => navTo('home')} backendConfigured={isSupabaseConfigured} hasAccount={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to submit or review your privacy requests.'), 0); }} />}
-            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<AccountSections email={currentUser.email ?? ''} userId={currentUser.id} fallbackName={String(currentUser.user_metadata?.display_name ?? '')} initialTab={accountTab} onSensitiveRoute={setProtectedForRoute} onSignOut={handleSignOut} onOpenPrivacyRequests={()=>openPrivacyRequests('deletion')} changePassword={<ChangePassword/>} security={<AccountSecurity/>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycEntryScreen/></>} screenshots={<ScreenshotSettings/>} contacts={<ContactSettings/>} interactions={<InteractionSettings/>} staff={<><AdminConsole/><StudentVerificationReview/><KycReview/></>}/>:<AuthAccess initialMode={authMode} onSensitiveRoute={setProtectedForRoute} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
+            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<AccountSections email={currentUser.email ?? ''} userId={currentUser.id} fallbackName={String(currentUser.user_metadata?.display_name ?? '')} initialTab={accountTab} onSensitiveRoute={setProtectedForRoute} onSignOut={handleSignOut} onAccountDeleted={handleAccountDeleted} changePassword={<ChangePassword/>} security={<AccountSecurity/>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycEntryScreen/></>} screenshots={<ScreenshotSettings/>} contacts={<ContactSettings/>} interactions={<InteractionSettings/>} staff={<><AdminConsole/><StudentVerificationReview/><KycReview/></>}/>:<AuthAccess initialMode={authMode} onSensitiveRoute={setProtectedForRoute} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
             {(['services', 'communities', 'news', 'earn', 'crypto'] as const).includes(screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto') && <ProductAreaScreen key={`${screen}:${currentUser?.id ?? 'guest'}`} area={screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto'} user={currentUser} onBack={() => navTo('home')} onExplore={() => navTo('explore')} onCreate={() => navTo('create')} onAccount={() => navTo('account')} />}
 
 
@@ -457,53 +388,6 @@ function HomeScreen({ onCreate, onExplore, onProvider, onTrust, onHelp, onArea }
       <div className="home-bottom-actions"><button type="button" className="primary-button" onClick={onCreate}>Describe a need <Plus size={15}/></button><button type="button" className="outline-button" onClick={onExplore}>Explore requests</button><button type="button" className="text-button" onClick={onProvider}>My services</button><button type="button" className="text-button" onClick={onTrust}>Trust & safety</button></div>
     </section>
   </div>;
-}
-
-function CreateScreen({ need, onUpdate, onSubmit }: { need: NeedDraft; onUpdate: (key: keyof NeedDraft, value: string) => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) {
-  return <div className="form-layout clean-create">
-    <section className="panel form-panel">
-      <div className="form-step-heading"><span className="step-count">STEP 1 OF 2</span><span className="form-step-line"><i /></span><span className="step-name">Your need</span></div>
-      <h2>What has been missing?</h2><p className="section-intro">Describe the problem. Leave out names, contact details and exact addresses.</p>
-      <form onSubmit={onSubmit}>
-        <div className="input-group"><label htmlFor="need-description">Describe the need <span className="required">*</span></label><textarea id="need-description" name="description" value={need.description} onChange={(e) => onUpdate('description', e.target.value)} placeholder="For example: It is difficult to find an affordable option for…" maxLength={800} required minLength={12} /><div className="input-foot"><span>Focus on the problem, not a personal story.</span><span>{need.description.length}/800</span></div></div>
-        <div className="input-grid">
-          <div className="input-group"><label htmlFor="need-area">Broad area <span className="required">*</span></label><div className="input-with-icon"><MapPin size={15} /><input id="need-area" name="area" value={need.area} onChange={(e) => onUpdate('area', e.target.value)} placeholder="e.g. Yaba" maxLength={80} required /></div><small>Neighbourhood or general area only—no exact addresses.</small></div>
-          <div className="input-group"><label htmlFor="need-category">Category <span className="required">*</span></label><select id="need-category" name="category" value={need.category} onChange={(e) => onUpdate('category', e.target.value)} required><option value="">Choose a category</option><option value="Daily essentials">Daily essentials</option><option value="Learning and skills">Learning & skills</option><option value="Transport and access">Transport & access</option><option value="Food and convenience">Food & convenience</option><option value="Repairs and services">Repairs & services</option><option value="Other / not sure">Other / not sure</option></select><small>Choose the closest match.</small></div>
-        </div>
-        <div className="input-group"><span className="input-label">How often does this come up?</span><div className="choice-row" role="group" aria-label="Frequency"><Choice label="Often" selected={need.frequency === 'Often'} onClick={() => onUpdate('frequency', 'Often')} /><Choice label="Sometimes" selected={need.frequency === 'Sometimes'} onClick={() => onUpdate('frequency', 'Sometimes')} /><Choice label="Rarely" selected={need.frequency === 'Rarely'} onClick={() => onUpdate('frequency', 'Rarely')} /></div></div>
-        <div className="input-grid budget-grid"><div className="input-group"><label htmlFor="need-budget-min">Minimum budget <span className="optional">Optional</span></label><div className="currency-input"><span>₦</span><input type="number" id="need-budget-min" name="budgetMin" value={need.budgetMin} onChange={(e) => onUpdate('budgetMin', e.target.value)} min="0" step="100" placeholder="0" /></div></div><div className="input-group"><label htmlFor="need-budget-max">Maximum budget <span className="optional">Optional</span></label><div className="currency-input"><span>₦</span><input type="number" id="need-budget-max" name="budgetMax" value={need.budgetMax} onChange={(e) => onUpdate('budgetMax', e.target.value)} min="0" step="100" placeholder="No limit set" /></div></div></div>
-        <div className="input-group"><label htmlFor="need-timing">When would this be useful? <span className="optional">Optional</span></label><select id="need-timing" name="timing" value={need.timing} onChange={(e) => onUpdate('timing', e.target.value)}><option value="">No preference</option><option value="As soon as practical">As soon as practical</option><option value="Within a week">Within a week</option><option value="Within a month">Within a month</option><option value="Longer term">Longer term</option></select></div>
-        <div className="privacy-inline"><span className="privacy-mini-icon"><LockKeyhole size={16} /></span><div><strong>Your request is private until reviewed</strong><p>Submit your request for review. Do not include passwords, financial credentials or an exact home address.</p></div></div>
-        <div className="form-actions"><button className="primary-button" type="submit">Review need <ArrowRight size={16} /></button><span>Nothing is published automatically.</span></div>
-      </form>
-    </section>
-
-  </div>;
-}
-
-function Choice({ label, selected, onClick }: { label: string; selected: boolean; onClick: () => void }) {
-  return <button type="button" className={`choice-button ${selected ? 'selected' : ''}`} onClick={onClick} aria-pressed={selected}>{selected && <Check size={13} />}{label}</button>;
-}
-
-function ReviewScreen({ need, over18, setOver18, understandsPreview, setUnderstandsPreview, connectedMode, submitting, signedIn, onBack, onSubmit }: { need: NeedDraft; over18: boolean; setOver18: (value: boolean) => void; understandsPreview: boolean; setUnderstandsPreview: (value: boolean) => void; connectedMode: boolean; submitting: boolean; signedIn: boolean; onBack: () => void; onSubmit: () => void }) {
-  const acknowledgementTitle = connectedMode ? 'I agree to submit this request for review.' : 'The submission service is unavailable.';
-  const acknowledgementDetail = connectedMode
-    ? 'It will be stored as pending and is not public. Only my account and authorised moderation staff should be able to access the raw need.'
-    : 'My draft will not be transmitted to a live service, database or moderator.';
-  return <div className="review-layout"><section className="panel review-panel"><div className="form-step-heading"><span className="step-count">STEP 2 OF 2</span><span className="form-step-line"><i className="full" /></span><span className="step-name">Review</span></div><h2>Check before continuing</h2><p className="section-intro">{connectedMode ? 'Review your request and confirm the terms below.' : 'Submissions are currently unavailable. You can review your draft here.'}</p>
-    <div className="review-card"><div className="review-card-header"><span className="mini-label">YOUR DRAFT</span><span className="status-chip pending"><span /> Not submitted</span></div><p className="review-description">{need.description || 'No description entered.'}</p><div className="review-details"><ReviewDetail icon={<MapPin size={15} />} label="Broad area" value={need.area || 'Not selected'} /><ReviewDetail icon={<Compass size={15} />} label="Category" value={need.category || 'Not selected'} /><ReviewDetail icon={<Activity size={15} />} label="Frequency" value={need.frequency} /><ReviewDetail icon={<Clock3 size={15} />} label="Timing" value={need.timing || 'No preference'} /><ReviewDetail icon={<span className="naira-sign">₦</span>} label="Budget range" value={need.budgetMin || need.budgetMax ? `₦${need.budgetMin || '0'} – ₦${need.budgetMax || 'No maximum'}` : 'Not provided'} /></div><button type="button" className="edit-link" onClick={onBack}><ArrowLeft size={14} /> Edit draft</button></div>
-    <div className="review-privacy"><div className="privacy-large-icon"><ShieldCheck size={21} /></div><div><h3>Private first. Reviewed before display.</h3><p>Only reviewed summaries may be published. Interest is not an order.</p></div></div>
-    <label className="check-row"><input type="checkbox" checked={over18} onChange={(e) => setOver18(e.target.checked)} /><span><b>I confirm I am aged 18 or older.</b><small>This service is available to adults aged 18 and over.</small></span></label>
-    <label className="check-row"><input type="checkbox" checked={understandsPreview} onChange={(e) => setUnderstandsPreview(e.target.checked)} /><span><b>{acknowledgementTitle}</b><small>{acknowledgementDetail}</small></span></label>
-    {connectedMode && !signedIn && <div className="launch-blocker-note"><Info size={16} /><p><b>Sign-in required.</b> Sign in before submitting this request.</p></div>}
-    <div className="review-actions"><button type="button" className="outline-button" onClick={onBack}>Back to edit</button><button type="button" className="primary-button" onClick={onSubmit} disabled={submitting || !connectedMode}>{submitting ? 'Submitting securely…' : connectedMode ? 'Submit for moderation' : 'Submissions unavailable'} <ArrowRight size={16} /></button></div>
-  </section></div>;
-}
-
-function ReviewDetail({ icon, label, value }: { icon: ReactNode; label: string; value: string }) { return <div className="review-detail"><span className="review-detail-icon">{icon}</span><span className="review-detail-label">{label}</span><b>{value}</b></div>; }
-
-function SubmittedScreen({ need, live, needId, onCreateAnother, onHome }: { need: NeedDraft; live: boolean; needId: string | null; onCreateAnother: () => void; onHome: () => void }) {
-  return <section className="submission-result panel"><div className="submission-icon"><CheckCircle2 size={31}/></div><span className="status-chip pending">{live ? 'PENDING REVIEW' : 'NOT SUBMITTED'}</span><h2>{live ? 'Your request was submitted.' : 'Your request has not been submitted.'}</h2><p>{live ? 'Your request is private while it awaits review. Submission does not guarantee a provider response.' : 'Return to your draft and try again.'}</p>{needId && <div className="submitted-summary"><span className="mini-label">REQUEST REFERENCE</span><p>{needId}</p></div>}<p>{need.category} · {need.area}</p><div className="review-actions"><button type="button" className="outline-button" onClick={onCreateAnother}>Create another request</button><button type="button" className="primary-button" onClick={onHome}>Return home</button></div></section>;
 }
 
 function ExploreScreen({ search, setSearch, onProposal, backendConfigured, signedIn, onRequireSignIn }: { search: string; setSearch: (value: string) => void; onProposal: (proposal?: PublicProposal) => void; backendConfigured: boolean; signedIn: boolean; onRequireSignIn: () => void }) {
