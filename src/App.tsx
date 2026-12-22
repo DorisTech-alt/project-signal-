@@ -1,5 +1,5 @@
 import SessionGuard, { forgetSessionLock } from './components/SessionGuard';
-import AccountSections from './components/AccountSections';
+import AccountSettings from './components/AccountSettings';
 import Onboarding, { hasSeenIntroduction, rememberIntroduction } from './components/Onboarding';
 import { fetchServices, fetchNews, type ServiceListing, type NewsArticle, type ProductArea } from './services/productApi';
 import MessagingPanel from './components/MessagingPanel';
@@ -7,19 +7,9 @@ import NotificationInbox from './components/NotificationInbox';
 import type { AppNotice } from './services/messagingApi';
 import {disableDeviceNotifications,enableDeviceNotifications,isAndroidDevice} from './lib/deviceNotifications';
 import {resetMessagingCooldown} from './services/messagingApi';
-import KycPanel from './components/KycPanel';
-import KycReview from './components/KycReview';
-import StudentVerificationPanel from './components/StudentVerificationPanel';
-import StudentVerificationReview from './components/StudentVerificationReview';
-import ContactSettings from './components/ContactSettings';
-import ChangePassword from './components/ChangePassword';
-import VerificationOverview from './components/VerificationOverview';
 import AuthAccess from './components/AuthAccess';
 import HelpDialog from './components/HelpDialog';
-import InteractionSettings from './components/InteractionSettings';
 import { installFeedback } from './lib/feedback';
-import AccountSecurity from './components/AccountSecurity';
-import AdminConsole from './components/AdminConsole';
 import ProductAreaScreen from './components/ProductWorkspace';
 import SocialFeedScreen from './components/SocialFeedScreen';
 import AccountProfileOverview from './components/AccountProfileOverview';
@@ -39,17 +29,17 @@ import {
   Bell, MessageCircle, Activity, ArrowLeft, ArrowRight, BadgeCheck, Flag,
   BriefcaseBusiness, Check, CheckCircle2, ChevronDown, CircleHelp, ClipboardCheck,
   Clock3, Compass, FileText, Home, Info, LockKeyhole,
-  MapPin, Menu, Plus, Search, ShieldCheck, Users, X, Store, UsersRound, Newspaper, HandCoins, Link2,
+  MapPin, Menu, Plus, Search, ShieldCheck, Users, X, Store, UsersRound, Newspaper, HandCoins, Link2, UserRound, Settings2,
 } from 'lucide-react';
 
-type Screen = 'home' | 'create' | 'review' | 'submitted' | 'explore' | 'proposal' | 'contact' | 'provider' | 'trust' | 'privacy' | 'account' | 'services' | 'communities' | 'news' | 'earn' | 'crypto' | 'messages' | 'notifications' | 'social';
+type Screen = 'home' | 'create' | 'review' | 'submitted' | 'explore' | 'proposal' | 'contact' | 'provider' | 'trust' | 'privacy' | 'account' | 'settings' | 'services' | 'communities' | 'news' | 'earn' | 'crypto' | 'messages' | 'notifications' | 'social';
 
 // Only screens whose state is safe to restore from a URL are deep-linkable.
 // Draft/review/confirmation screens intentionally return to Home because their
 // in-memory form data is not persisted across reloads.
 const restorableScreens = new Set<Screen>([
   'home', 'explore', 'provider', 'trust', 'privacy', 'account',
-  'services', 'communities', 'news', 'earn', 'crypto', 'messages', 'notifications', 'social',
+  'services', 'communities', 'news', 'earn', 'crypto', 'messages', 'notifications', 'social', 'settings',
 ]);
 
 function readInitialScreen(): Screen {
@@ -85,11 +75,12 @@ const navItems: { key: Screen; label: string; icon: typeof Home }[] = [
   { key: 'messages', label: 'Messages', icon: MessageCircle },
   { key: 'notifications', label: 'Notifications', icon: Bell },
   { key: 'trust', label: 'Trust & safety', icon: ShieldCheck },
+  { key: 'account', label: 'Profile', icon: UserRound },
+  { key: 'settings', label: 'Settings', icon: Settings2 },
 ];
 
 function App() {
   const [screen, setScreen] = useState<Screen>(readInitialScreen);
-  const [accountTab, setAccountTab] = useState<'profile' | 'security' | 'verification' | 'staff'>('profile');
   const [introductionOpen, setIntroductionOpen] = useState(() => !hasSeenIntroduction());
   const [replayingIntroduction, setReplayingIntroduction] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
@@ -204,8 +195,8 @@ function App() {
 
   const title = useMemo(() => ({
     home: 'Home', create: 'Describe a need', review: 'Review your need', submitted: submissionIsLive ? 'Need submitted' : 'Submission status',
-    explore: 'Discover', proposal: 'Proposal details', contact: 'Contact-sharing choice', provider: 'My services', trust: 'Trust & safety', privacy: 'Privacy & controls', account: currentUser ? (accountTab === 'profile' ? 'Profile' : accountTab === 'security' ? 'Security' : accountTab === 'verification' ? 'Verification' : 'Staff tools') : 'Account', services: 'Local services', communities: 'Communities', news: 'News and updates', earn: 'Paid surveys and testing', crypto: 'Official crypto campaigns', messages: 'Messages', notifications: 'Notifications', social: 'Social',
-  } satisfies Record<Screen, string>)[screen], [screen, submissionIsLive, accountTab, currentUser?.id]);
+    explore: 'Discover', proposal: 'Proposal details', contact: 'Contact-sharing choice', provider: 'My services', trust: 'Trust & safety', privacy: 'Privacy & controls', account: currentUser ? 'Profile' : 'Account', settings: 'Settings', services: 'Local services', communities: 'Communities', news: 'News and updates', earn: 'Paid surveys and testing', crypto: 'Official crypto campaigns', messages: 'Messages', notifications: 'Notifications', social: 'Social',
+  } satisfies Record<Screen, string>)[screen], [screen, submissionIsLive, currentUser?.id]);
 
   useEffect(() => { document.getElementById('page-title')?.focus({ preventScroll: true }); }, [screen]);
 
@@ -289,15 +280,15 @@ function App() {
     const content = `${item.title} ${item.body}`.toLocaleLowerCase();
     const kind = item.kind.toLocaleLowerCase();
     if (kind === 'chat' || content.includes('private message') || content.includes('conversation')) { navTo('messages'); return; }
-    if (item.target_type === 'profile' && item.target_id && item.target_id === currentUser?.id) { setAccountTab('profile'); navTo('account'); return; }
-    if (content.includes('verification') || content.includes('identity check')) { flushSync(() => setAccountTab('verification')); navTo('account'); return; }
+    if (item.target_type === 'profile' && item.target_id && item.target_id === currentUser?.id) { navTo('account'); return; }
+    if (content.includes('verification') || content.includes('identity check')) { navTo('settings'); window.setTimeout(() => document.getElementById('settings-verification')?.scrollIntoView({behavior:'smooth',block:'start'}), 120); return; }
     if (content.includes('withdrawal') || content.includes('payout') || content.includes('reward')) { navTo('earn'); return; }
     if (content.includes('service listing') || content.includes('service approval')) { navTo('services'); return; }
     if (kind === 'social') { setSocialTarget(item.target_type && item.target_id ? {type:item.target_type,id:item.target_id} : null); navTo('social'); return; }
     if (['like', 'follow'].includes(kind) || /\b(liked|following|followed)\b/.test(content)) { setSocialTarget(item.target_type && item.target_id ? {type:item.target_type,id:item.target_id} : null); navTo('social'); return; }
     if (content.includes('news') || content.includes('story')) { navTo('news'); return; }
     if (content.includes('community') || content.includes('group access')) { navTo('communities'); return; }
-    setAccountTab('profile'); navTo('account');
+    navTo('account');
   };
 
   const openIntroduction = () => { setHelpOpen(false); setReplayingIntroduction(true); setIntroductionOpen(true); };
@@ -321,9 +312,9 @@ function App() {
             <span className="brandtext">Project <b>Signal</b></span>
           </button>
           <div className="topbar-actions">
-            <button type="button" className="icon-button" onClick={()=>navTo('notifications')} aria-label="Open notifications"><Bell size={18}/></button>
+            <button type="button" className="icon-button notification-button" onClick={()=>navTo('notifications')} aria-label="Open notifications"><Bell size={18}/></button>
             <button type="button" className="icon-button help-button" onClick={() => setHelpOpen(true)} aria-label="Open help"><CircleHelp size={18} /></button>
-            <button type="button" className="profile-button" onClick={() => { setAccountTab('profile'); navTo('account'); }} aria-label="Open your profile"><span>{currentUser?.email?.slice(0, 2).toUpperCase() ?? 'PS'}</span><ChevronDown size={13} /></button>
+            <button type="button" className="profile-button" onClick={() => navTo('account') aria-label="Open your profile"><span>{currentUser?.email?.slice(0, 2).toUpperCase() ?? 'PS'}</span><ChevronDown size={13} /></button>
             <button ref={menuButtonRef} type="button" className="icon-button menu-button" onClick={() => setMobileMenuOpen((open) => !open)} aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileMenuOpen} aria-controls="primary-navigation">{mobileMenuOpen ? <X size={19} /> : <Menu size={19} />}</button>
           </div>
         </header>
@@ -332,10 +323,10 @@ function App() {
           <aside ref={navigationRef} id="primary-navigation" className={`sidebar ${mobileMenuOpen ? 'sidebar-open' : ''}`} aria-label="Primary navigation" role={mobileMenuOpen ? 'dialog' : undefined} aria-modal={mobileMenuOpen || undefined}>
             <div className="sidebar-label">MENU</div>
             <nav className="side-nav">
-              {navItems.map((item) => {
+              {navItems.filter(item => item.key !== 'settings' || Boolean(currentUser)).map((item) => {
                 const Icon = item.icon;
                 const active = screen === item.key || (screen === 'review' && item.key === 'create') || (screen === 'submitted' && item.key === 'create') || (screen === 'proposal' && item.key === 'explore') || (screen === 'contact' && item.key === 'explore');
-                return <button type="button" key={item.key} className={`side-nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => navTo(item.key)}><Icon size={18} strokeWidth={1.9} /><span>{item.label}</span></button>;
+                return <button type="button" key={item.key} className={`side-nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => navTo(item.key)}><Icon size={18} strokeWidth={1.9} /><span>{item.key === 'account' && !currentUser ? 'Account' : item.label}</span></button>;
               })}
             </nav>
             <div className="sidebar-divider" />
@@ -356,7 +347,7 @@ function App() {
 
             {screen === 'messages' && <MessagingPanel key={currentUser?.id ?? 'guest'} user={currentUser} onAccount={()=>navTo('account')}/>}
             {screen === 'notifications' && <NotificationInbox key={currentUser?.id ?? 'guest'} user={currentUser} onAccount={()=>navTo('account')} onOpenNotice={openNotificationDestination}/>}
-            {screen === 'social' && <SocialFeedScreen key={currentUser?.id ?? 'guest'} user={currentUser} noticeTarget={socialTarget} onAccount={()=>{setAccountTab('profile');navTo('account');}}/>}
+            {screen === 'social' && <SocialFeedScreen key={currentUser?.id ?? 'guest'} user={currentUser} noticeTarget={socialTarget} onAccount={()=>navTo('account')}/>}
             {screen === 'home' && <HomeScreen onHelp={() => setHelpOpen(true)} onArea={navTo} onCreate={() => navTo('create')} onExplore={() => navTo('explore')} onProvider={() => navTo('provider')} onTrust={() => navTo('trust')} />}
             {screen === 'create' && <CreateScreen need={need} onUpdate={updateNeed} onSubmit={handleNeedForm} />}
             {screen === 'review' && <ReviewScreen need={need} over18={over18} setOver18={setOver18} understandsPreview={understandsPreview} setUnderstandsPreview={setUnderstandsPreview} connectedMode={isSupabaseConfigured} submitting={submissionBusy} signedIn={Boolean(currentUser)} onBack={() => navTo('create')} onSubmit={completePreviewSubmission} />}
@@ -367,19 +358,21 @@ function App() {
             {screen === 'provider' && <ProviderScreen onViewRules={() => navTo('privacy')} backendConfigured={isSupabaseConfigured} signedIn={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to access an approved provider account.'), 0); }} />}
             {screen === 'trust' && <TrustScreen onShowTips={() => setShowTips((value) => !value)} showTips={showTips} />}
             {screen === 'privacy' && <PrivacyScreen onBack={() => navTo('home')} backendConfigured={isSupabaseConfigured} hasAccount={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to submit or review your privacy requests.'), 0); }} />}
-            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<AccountSections initialTab={accountTab} onTabChange={setAccountTab} profile={<><AccountProfileOverview user={currentUser}/><ContactSettings/><InteractionSettings/><AccountScreen user={currentUser} busy={accountBusy} message={accountMessage} onSignOut={handleSignOut}/></>} security={<><AccountSecurity/><ChangePassword/></>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycPanel/></>} staff={<><AdminConsole/><StudentVerificationReview/><KycReview/></>}/>:<AuthAccess initialMode={authMode} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
+            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your profile…</div>:currentUser?<AccountProfileOverview user={currentUser}/>:<AuthAccess initialMode={authMode} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
+            {screen === 'settings' && <>{authLoading?<div className="auth-loading" role="status">Opening settings…</div>:currentUser?<AccountSettings user={currentUser} busy={accountBusy} message={accountMessage} onSignOut={handleSignOut}/>:<AuthAccess initialMode={authMode} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
             {(['services', 'communities', 'news', 'earn', 'crypto'] as const).includes(screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto') && <ProductAreaScreen key={`${screen}:${currentUser?.id ?? 'guest'}`} area={screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto'} user={currentUser} onBack={() => navTo('home')} onExplore={() => navTo('explore')} onCreate={() => navTo('create')} onAccount={() => navTo('account')} />}
 
 
           </main>
         </div>
         <nav className="mobile-nav" aria-label="Mobile navigation">
-          {navItems.filter((item) => ['home', 'explore', 'social'].includes(item.key)).map((item) => {
+          {(['home','explore','social','account'] as const).map((key) => {
+            const item = navItems.find(entry => entry.key === key)!;
             const Icon = item.icon;
-            const active = screen === item.key || (screen === 'crypto' && item.key === 'earn');
-            return <button type="button" key={item.key} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => navTo(item.key)}><Icon size={19} /><span>{item.label}</span></button>;
+            const active = screen === key;
+            const label = key === 'account' && !currentUser ? 'Account' : item.label;
+            return <button type="button" key={key} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => navTo(key)}><Icon size={19} /><span>{label}</span></button>;
           })}
-          <button type="button" className={mobileMenuOpen || !['home', 'explore', 'social'].includes(screen) ? 'active' : ''} onClick={() => setMobileMenuOpen((open) => !open)} aria-expanded={mobileMenuOpen} aria-controls="primary-navigation" aria-label="More navigation options"><Menu size={19} /><span>More</span></button>
         </nav>
       </div>
       {notice && <div className="toast" role="status"><Info size={17} /><span>{notice}</span><button type="button" onClick={() => setNotice('')} aria-label="Dismiss notification"><X size={15} /></button></div>}

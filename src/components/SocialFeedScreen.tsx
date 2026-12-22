@@ -32,6 +32,9 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
  const [reportPostId,setReportPostId]=useState('');
  const [reportReason,setReportReason]=useState<ReportReasonCode>('other');
  const [reportDetails,setReportDetails]=useState('');
+ const hintKey=`signal:social-first-use:${user?.id??'guest'}`;
+ const [showFirstUseHint,setShowFirstUseHint]=useState(()=>{try{return localStorage.getItem(hintKey)!=='done';}catch{return true;}});
+ const markSocialUsed=()=>{setShowFirstUseHint(false);try{localStorage.setItem(hintKey,'done');}catch{/* Keep the current session state. */}};
  const load=async()=>{
   if(!user)return;
   setLoading(true);setError('');
@@ -68,14 +71,14 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
     if(uploaded.error)throw new Error('The photo could not be uploaded. Please try again.');
     await messagingAction({action:'complete_media',id:reserved.id});mediaId=reserved.id;
    }
-   await productAction({action:'create_social_post',body:postDraft.trim(),...(mediaId?{mediaId}:{})});setPostDraft('');setPostPhoto(null);if(photoInput.current)photoInput.current.value='';setMessage('Your update has been published.');await load();
+   await productAction({action:'create_social_post',body:postDraft.trim(),...(mediaId?{mediaId}:{})});setPostDraft('');setPostPhoto(null);if(photoInput.current)photoInput.current.value='';setMessage('Your update has been published.');markSocialUsed();await load();
   }
   catch(err){setError(err instanceof Error?err.message:'Your post could not be published.');}
   finally{setBusy(false);}
  };
  const toggleLike=async(post:SocialPost)=>{
   if(busy)return;setBusy(true);setError('');
-  try{const result=await productAction<{data:{liked:boolean;like_count:number}}>({action:'set_social_post_like',postId:post.id,liked:!post.liked_by_me});setPosts(rows=>rows.map(row=>row.id===post.id?{...row,liked_by_me:result.data.liked,like_count:result.data.like_count}:row));}
+  try{const result=await productAction<{data:{liked:boolean;like_count:number}}>({action:'set_social_post_like',postId:post.id,liked:!post.liked_by_me});setPosts(rows=>rows.map(row=>row.id===post.id?{...row,liked_by_me:result.data.liked,like_count:result.data.like_count}:row));markSocialUsed();}
   catch(err){setError(err instanceof Error?err.message:'Like could not be updated.');}
   finally{setBusy(false);}
  };
@@ -89,7 +92,7 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
  const submitComment=async(e:FormEvent,postId:string)=>{
   e.preventDefault();if(!commentDraft.trim()||busy)return;
   setBusy(true);setError('');
-  try{await productAction({action:'create_social_comment',postId,body:commentDraft.trim()});setCommentDraft('');const rows=await fetchSocialComments(postId);setComments(current=>({...current,[postId]:rows}));setPosts(current=>current.map(row=>row.id===postId?{...row,comment_count:row.comment_count+1}:row));}
+  try{await productAction({action:'create_social_comment',postId,body:commentDraft.trim()});setCommentDraft('');markSocialUsed();const rows=await fetchSocialComments(postId);setComments(current=>({...current,[postId]:rows}));setPosts(current=>current.map(row=>row.id===postId?{...row,comment_count:row.comment_count+1}:row));}
   catch(err){setError(err instanceof Error?err.message:'Comment could not be added.');}
   finally{setBusy(false);}
  };
@@ -97,16 +100,16 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
  const blockProfile=async()=>{if(!profile||busy||!window.confirm('Block this account? Their posts and profile will be hidden from you.'))return;setBusy(true);setError('');try{await productAction({action:'block_user',userId:profile.id});setSelectedProfile('');setMessage('This account has been blocked.');await load();}catch(err){setError(err instanceof Error?err.message:'This account could not be blocked.');}finally{setBusy(false);}};
  const toggleFollow=async()=>{
   if(!profile||!user||busy)return;setBusy(true);setError('');
-  try{const result=await productAction<{data:{following:boolean;followers_count:number}}>({action:'set_user_follow',userId:profile.id,following:!profile.is_following});setProfile(current=>current?{...current,is_following:result.data.following,followers_count:result.data.followers_count}:current);}
+  try{const result=await productAction<{data:{following:boolean;followers_count:number}}>({action:'set_user_follow',userId:profile.id,following:!profile.is_following});setProfile(current=>current?{...current,is_following:result.data.following,followers_count:result.data.followers_count}:current);markSocialUsed();}
   catch(err){setError(err instanceof Error?err.message:'Follow status could not be updated.');}
   finally{setBusy(false);}
  };
  if(!user)return <section className="panel social-shell"><h2>Social</h2><p>Sign in to see posts and connect with other members.</p><button className="primary-button" onClick={onAccount}>Sign in</button></section>;
  return <section className="social-shell">
-  <header className="social-hero"><div><span className="social-eyebrow">PROJECT SIGNAL COMMUNITY</span><h2>Connect. Share. Grow.</h2><p>Share useful updates, follow people and businesses, and join conversations.</p></div><div className="social-hero-actions"><button className="outline-button" disabled={loading||busy} onClick={()=>void load()}><RefreshCw size={16}/> Reload feed</button><button type="button" className="outline-button" onClick={()=>{setConnectionKind("");setError("");setSelectedProfile(user.id);}}>My profile</button></div></header>
+  {showFirstUseHint&&<p className="social-inline-hint">Share an update or explore posts from the community.</p>}
   {error&&<div className="product-status-message error" role="alert">{error}</div>}
   {message&&<div className="product-status-message" role="status">{message}</div>}
-  {!adultVerified&&<div className="product-status-message">You can browse public posts. Verify your age to post, like, comment or follow.</div>}
+
   {selectedProfile&&profile&&<section className="social-profile-card">
    <button className="text-button" onClick={()=>{setSelectedProfile('');setConnectionKind('');}}><ArrowLeft size={16}/> Back to feed</button>
    <div className="social-profile-main"><div className="social-avatar">{(profile.display_name||'P').slice(0,1).toUpperCase()}</div><div><h3>{profile.display_name||'Project Signal member'}</h3><p>Member since {new Date(profile.created_at).toLocaleDateString()}</p></div>{selectedProfile!==user.id&&<><button className="primary-button" disabled={busy||!adultVerified} onClick={()=>void toggleFollow()}>{profile.is_following?<><UserCheck size={16}/> Following</>:<><UserPlus size={16}/> Follow</>}</button><button className="outline-button" disabled={busy} onClick={()=>void blockProfile()}>Block</button></>}</div>
