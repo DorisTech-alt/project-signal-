@@ -61,7 +61,7 @@ export default function AccountProfileOverview({ user }: { user: User }) {
     setSavingName(true); setNameMessage('');
     try {
       const saved = await updateMyProfileUsername(username);
-      setProfile(current => current ? { ...current, display_name: saved } : current);
+      setProfile(current => current ? { ...current, username: saved } : current);
       setUsername(saved); setEditing(false); setNameMessage('Your username was updated.');
       window.dispatchEvent(new Event('signal:profile-updated'));
     } catch (cause) {
@@ -87,7 +87,7 @@ export default function AccountProfileOverview({ user }: { user: User }) {
         <input id="account-profile-username" value={username} onChange={event => setUsername(event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))} autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={24} minLength={3} pattern="[a-z0-9][a-z0-9_]{2,23}" required disabled={savingName}/>
         <small>Your unique public handle. Use 3–24 lowercase letters, numbers or underscores.</small>
         <div className="account-profile-edit-actions">
-          <button type="submit" className="primary-button" disabled={savingName || !/^[a-z0-9][a-z0-9_]{2,23}$/.test(username)}>{savingName ? 'Saving…' : 'Save name'} <Check size={15}/></button>
+          <button type="submit" className="primary-button" disabled={savingName || !/^[a-z0-9][a-z0-9_]{2,23}$/.test(username)}>{savingName ? 'Saving…' : 'Save username'} <Check size={15}/></button>
           <button type="button" className="outline-button" disabled={savingName} onClick={() => { setUsername(profile?.username ?? ''); setEditing(false); }}>Cancel</button>
         </div>
       </form>}

@@ -25,12 +25,23 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $
+declare
+  v_account_type text;
+  v_institution_id uuid;
+  v_institution_name text;
+  v_institution_choice text;
 begin
-  insert into public.profiles (id, display_name, username)
+  v_account_type := case
+    when new.raw_user_meta_data ->> 'account_type' = 'student' then 'student'
+    else 'regular'
+  end;
+
+  insert into public.profiles (id, display_name, account_type, username)
   values (
     new.id,
     nullif(left(coalesce(new.raw_user_meta_data ->> 'display_name', ''), 80), ''),
+    v_account_type,
     'member_' || substr(replace(new.id::text, '-', ''), 1, 12)
   )
   on conflict (id) do nothing;
@@ -39,9 +50,30 @@ begin
   values (new.id, 'requester')
   on conflict do nothing;
 
+  if v_account_type = 'student' then
+    select i.id into v_institution_id
+    from public.institutions i
+    where i.id::text = new.raw_user_meta_data ->> 'institution_id'
+      and i.status = 'active'
+      and i.approval_status = 'approved';
+
+    if v_institution_id is not null then
+      v_institution_choice := 'listed';
+    elsif new.raw_user_meta_data ->> 'institution_choice' = 'none' then
+      v_institution_choice := 'none';
+    elsif char_length(btrim(coalesce(new.raw_user_meta_data ->> 'institution_name', ''))) between 2 and 160 then
+      v_institution_choice := 'not_listed';
+      v_institution_name := btrim(new.raw_user_meta_data ->> 'institution_name');
+    else
+      v_institution_choice := 'none';
+    end if;
+
+    insert into public.student_profiles (user_id, institution_choice, institution_id, institution_name)
+    values (new.id, v_institution_choice, v_institution_id, v_institution_name);
+  end if;
   return new;
 end;
-$$;
+$;
 revoke all on function public.handle_new_auth_user() from public, anon, authenticated;
 
 commit;
