@@ -710,7 +710,7 @@ export default function AuthAccess({
       <div className="auth-bottom">
         <button type="button" className="text-button" disabled={busy} onClick={onHelp}>Need help?</button>
         <button type="button" className="text-button" disabled={busy} onClick={onBrowse}>Browse first</button>
-        {(mode === 'signup' || (mode === 'signup' && step === 'onboarding')) && (
+        {mode === 'signup' && (
           <button type="button" className="text-button" disabled={busy} onClick={() => reset('login')}>Sign in</button>
         )}
       </div>
