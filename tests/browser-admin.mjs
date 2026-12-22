@@ -12,6 +12,8 @@ const backendUrl=process.env.VITE_SUPABASE_URL || 'https://gnzjjlwkzouppyrmxtoq.
  await ctx.addInitScript(({value,key})=>localStorage.setItem(key,JSON.stringify(value)),{value:session(),key:`sb-${new URL(backendUrl).hostname.split('.')[0]}-auth-token`});
  await ctx.route('https://localhost/**',async route=>{let p=new URL(route.request().url()).pathname;await route.fulfill({path:path.resolve(root,'.'+(p==='/'?'/index.html':p))});});
  await ctx.route(`${backendUrl}/**`,async route=>{
+  const corsHeaders={'access-control-allow-origin':'https://localhost','access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,PUT,PATCH,DELETE,OPTIONS','access-control-allow-headers':'authorization, apikey, content-type, x-client-info'};
+  if(route.request().method()==='OPTIONS'){await route.fulfill({status:204,headers:corsHeaders});return;}
   const u=new URL(route.request().url());let result={};
   if(u.pathname.endsWith('/device-access'))result={verified:true};
   else if(u.pathname.endsWith('/auth/v1/user'))result=user;
@@ -21,7 +23,7 @@ const backendUrl=process.env.VITE_SUPABASE_URL || 'https://gnzjjlwkzouppyrmxtoq.
   else if(u.pathname.endsWith('/verify')){aal='aal2';result=session();}
   else if(u.pathname.endsWith('/product-api')){const body=route.request().postDataJSON();if(body.action==='get_account_access')result={data:{roles:['requester','admin'],aal}};else if(body.action==='get_operations_queue')result={data:{reports:[],privacyRequests:[],audit:[]}};else result={data:{}};}
   else result=[];
-  await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(result)});
+  await route.fulfill({status:200,headers:{...corsHeaders,'content-type':'application/json'},body:JSON.stringify(result)});
  });
  const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('https://localhost/#account');await page.locator('#boot-splash').waitFor({state:'detached'});
  await page.getByRole('button',{name:'Staff tools',exact:true}).waitFor();await page.getByRole('button',{name:'Staff tools',exact:true}).click();await page.getByRole('heading',{name:'Administration',exact:true}).waitFor();assert.ok(await page.getByText('Verify your authenticator in Account security before continuing.',{exact:true}).isVisible());
