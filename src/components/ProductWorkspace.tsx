@@ -5,21 +5,28 @@ import {uploadAppPhoto} from '../services/messagingApi';
 import { formatStatus } from '../lib/presentation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { ArrowLeft, ArrowRight, Flag, CircleHelp, Store, UsersRound, MessageCircle, Newspaper, Sparkles, Clock3, ClipboardCheck, WalletCards, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Flag, CircleHelp, Store, UsersRound, MessageCircle, Newspaper, Sparkles, Clock3, ClipboardCheck, WalletCards, ShieldCheck, Smartphone, Wrench, Plug, Scissors, Shirt, Car, Sun, Utensils, Hammer, Paintbrush } from 'lucide-react';
 import { submitReport, type ReportTargetType, type ReportReasonCode } from '../services/reportApi';
 import { fetchServices, fetchServiceReviews, fetchMyServiceListings, fetchMyServiceInquiries, fetchCommunities, fetchMyMemberships, fetchMyCommunityOccupationAccess, type CommunityOccupationAccess, type CommunityMembership, fetchCommunityPosts, fetchNews, fetchEarningCampaigns, fetchCryptoCampaigns, fetchMyApplications, fetchMyRewards, fetchRewardBalance, fetchPayoutDestinations, type RewardBalance, type PayoutDestination, fetchMyPayoutRequests, fetchMyNewsSubmissions, fetchMyBlockedUsers, productAction, type HistoryCursor, type ServiceListing, type ServiceReview, type ServiceInquiry, type Community, type CommunityPost, type NewsArticle, type EarningCampaign, type CryptoCampaign, type CampaignApplication, type RewardEntry, type PayoutRequest, type NewsSubmission, type BlockedUser } from '../services/productApi';
-const communityVisuals: Record<string, { src: string; alt: string }> = {
-  'signal-service-community': { src: 'https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1200&q=85', alt: 'Small business team planning work together' },
-  'home-repairs-trades': { src: 'https://images.unsplash.com/photo-1503387762-592deb58ef4e?auto=format&fit=crop&w=1200&q=85', alt: 'Building plans and construction work' },
-  'learning-training': { src: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1200&q=85', alt: 'Students learning and training together' },
-  'events-party-services': { src: 'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=1200&q=85', alt: 'Decorated event venue ready for guests' },
-  'transport-delivery': { src: 'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=1200&q=85', alt: 'Vehicle on the road for transport work' },
-  'food-catering': { src: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=1200&q=85', alt: 'Freshly prepared food for catering' },
-  'technology-phone-repairs': { src: 'https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1200&q=85', alt: 'Technology team working with computers' },
-  'personal-care-beauty': { src: 'https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=1200&q=85', alt: 'Beauty and personal care tools' },
-  'other-local-services': { src: 'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1200&q=85', alt: 'Bright office for local service businesses' },
+const communityVisual = (_slug: string) => ({
+  src: '/community-nigeria-trades.svg',
+  alt: 'Illustration of a Nigerian neighbourhood, local market and skilled tradespeople',
+});
+const communitySkillIcons: Record<string, typeof UsersRound> = {
+  'phone-technicians': Smartphone,
+  'plumbers': Wrench,
+  'electricians': Plug,
+  'barbers': Scissors,
+  'hair-stylists': Scissors,
+  'tailors-fashion-designers': Shirt,
+  'auto-mechanics': Car,
+  'solar-inverter-technicians': Sun,
+  'caterers-bakers': Utensils,
+  'carpenters': Hammer,
+  'welders-metal-fabricators': Wrench,
+  'painters-tilers': Paintbrush,
 };
-function communityVisual(slug: string) { return communityVisuals[slug] ?? communityVisuals['other-local-services']; }
+const communitySkillIcon = (slug: string) => communitySkillIcons[slug] ?? UsersRound;
 
 export default function ProductAreaScreen({ area, user, onBack, onExplore, onCreate, onAccount }: { area: ProductArea; user: User | null; onBack: () => void; onExplore: () => void; onCreate: () => void; onAccount: () => void }) {
   const copy = productAreaCopy[area];
@@ -210,10 +217,10 @@ export default function ProductAreaScreen({ area, user, onBack, onExplore, onCre
 
   return <div className="product-area-layout">
     <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} topic={area}/>
-    <section className="product-section-heading"><div className="product-section-label"><span className="product-section-icon">{copy.icon}</span><p>{area === 'services' ? 'Find local providers' : area === 'communities' ? 'Connect with people in your field' : area === 'news' ? 'Latest stories and updates' : area === 'earn' ? 'Browse paid surveys and testing' : 'Browse official campaign links'}</p></div><button type="button" className="text-button" onClick={() => setHelpOpen(true)}><CircleHelp size={17}/> Help</button></section>
+    <section className="product-section-heading"><div className="product-section-label"><span className="product-section-icon" aria-hidden="true">{copy.icon}</span><h1 className="product-section-title">{area === 'services' ? 'Services' : area === 'communities' ? 'Communities' : area === 'news' ? 'News and updates' : area === 'earn' ? 'Earnings' : 'Campaign links'}</h1></div><button type="button" className="text-button" onClick={() => setHelpOpen(true)} aria-label={`Help for ${area}`}><CircleHelp size={17}/> Help</button></section>
     {message && <div className="product-status-message" role="status">{message}</div>}
     {errorMessage && <div className="product-status-message error" role="alert">{errorMessage}<button type="button" className="outline-button" disabled={loading} onClick={() => void load()}>Retry</button></div>}
-    {user && !adultVerified && <div className="product-status-message">Complete account verification before posting, messaging, applying to campaigns or requesting payouts.</div>}
+    {user && !adultVerified && area !== 'communities' && <div className="product-status-message">Complete account verification before posting, messaging, applying to campaigns or requesting payouts.</div>}
     {!loading && area === 'earn' && !user && <SignInPrompt onAccount={onAccount}/>}
     {loading && <div className="product-empty" role="status">Loading this section…</div>}
     {!loading && sectionReady && area === 'services' && <div className="product-workspace">
@@ -286,41 +293,55 @@ export default function ProductAreaScreen({ area, user, onBack, onExplore, onCre
           </form>
         </section>}
       </> : <>
-        <section className="panel product-workspace-panel">
-          <h3>Communities</h3>
-          <p>Meet people in your line of work, share practical advice and learn from other local service providers. Some groups require work verification before joining.</p>
-          <div className="community-discovery-controls" role="search" aria-label="Find a group">
-            <label>Search groups<input type="search" aria-label="Search groups" value={communitySearch} onChange={event => setCommunitySearch(event.target.value)} placeholder="Search by name, work or topic"/></label>
-            <label>Category<select aria-label="Filter groups by category" value={communityCategory} onChange={event => setCommunityCategory(event.target.value)}><option value="all">All categories</option>{communityCategories.map(category => <option key={category} value={category}>{category}</option>)}</select></label>
-            <p className="community-discovery-count" role="status">Showing {filteredCommunities.length} of {communities.length} groups</p>
+        <section className="community-directory-shell" aria-label="Community groups">
+          <div className="community-directory-hero">
+            <div className="community-directory-hero-copy">
+              <span className="community-local-kicker">PROJECT SIGNAL · NIGERIA</span>
+              <h2>Find your trade community</h2>
+              <span className="community-local-caption">Local skills. Shared knowledge.</span>
+            </div>
+            <img src="/community-nigeria-trades.svg" alt="Illustration of a Nigerian neighbourhood, market stalls and local tradespeople" />
           </div>
-          {filteredCommunities.length ? <div className="product-workspace-grid">{filteredCommunities.map(c => {
+          <div className="community-filter-panel" role="search" aria-label="Find a community">
+            <label className="community-search-label"><span className="sr-only">Search communities</span><input type="search" aria-label="Search communities" value={communitySearch} onChange={event => setCommunitySearch(event.target.value)} placeholder="Search a skill, trade or group"/></label>
+            <label className="community-category-label"><span className="sr-only">Filter by skill category</span><select aria-label="Filter groups by category" value={communityCategory} onChange={event => setCommunityCategory(event.target.value)}><option value="all">All skills</option>{communityCategories.map(category => <option key={category} value={category}>{category}</option>)}</select></label>
+            <span className="community-directory-count" role="status">{filteredCommunities.length} {filteredCommunities.length === 1 ? 'group' : 'groups'}</span>
+          </div>
+          {filteredCommunities.length ? <div className="community-directory-grid">{filteredCommunities.map(c => {
             const membership = memberships.find(m => m.community_id === c.id);
             const request = occupationAccess?.requests.find(r => r.community_id === c.id);
             const isProfessional = c.access_type !== 'open';
             const restrictedMembership = ['muted','removed','banned'].includes(membership?.status ?? '');
-            return <article className="product-data-card community-directory-card" key={c.id}>
-              <img className="community-cover-image" src={communityVisual(c.slug).src} alt={communityVisual(c.slug).alt} loading="lazy"/>
-              <div className="product-data-meta"><span className="product-data-pill">{c.category_key}</span><span className="product-data-pill">{isProfessional ? 'Work verification required' : 'Open community'}</span></div>
-              <h3>{c.name}</h3><p>{c.description}</p>
-              <details><summary>Group rules</summary><p>{c.rules}</p></details>
-              {user ? <div className="community-directory-actions">
-                <span className="product-data-pill">{membership?.status === 'active' ? 'Member' : membership?.status === 'muted' ? 'Posting restricted' : membership?.status === 'banned' ? 'Removed from group' : membership?.status === 'removed' ? 'Access removed' : request?.status === 'pending' ? 'Waiting for review' : request?.status === 'rejected' ? 'Request declined' : request?.status === 'revoked' ? 'Work verification expired' : request?.status === 'approved' ? 'Approved to join' : 'Not joined'}</span>
-                {membership?.status === 'active' ? <button type="button" className="primary-button" onClick={() => setSelectedCommunityId(c.id)}>Open group <ArrowRight size={15}/></button>
-                : restrictedMembership ? <span className="settings-help">Contact a moderator if you think this is a mistake.</span>
-                : !isProfessional ? <button type="button" className="primary-button" disabled={busy || !adultVerified} onClick={() => adultVerified ? void joinCommunity(c) : onAccount()}>{adultVerified ? 'Join community' : 'Verify account to join'}</button>
-                : request?.status === 'approved' ? <button type="button" className="primary-button" disabled={busy || !adultVerified || !occupationAccess?.eligible} onClick={() => void joinCommunity(c)}>Join group</button>
-                : request?.status === 'pending' ? <span className="settings-help">Your request is waiting for a moderator.</span>
-                : !occupationAccess?.eligible ? <button type="button" className="primary-button" onClick={() => onAccount()}>Verify your work first</button>
-                : <button type="button" className="primary-button" disabled={busy || !adultVerified} onClick={() => void runAction({ action: 'request_community_occupation_access', communityId: c.id }, `Your request to join ${c.name} has been sent.`)}>{request?.status === 'rejected' || request?.status === 'revoked' ? 'Request access again' : 'Request to join'}</button>}
-              </div> : <button type="button" className="primary-button" onClick={onAccount}>Sign in to join</button>}
-              {isProfessional && request?.status === 'rejected' && request.review_reason && <p className="settings-help">Reason: {request.review_reason}</p>}
-              {isProfessional && request?.status === 'revoked' && <p className="settings-help">Your group access was removed because your work verification is no longer active. Complete verification again before requesting access.</p>}
-              {user && <button type="button" className="text-button" onClick={() => openReport('community',c.id,c.name)}><Flag size={13}/> Report group</button>}
+            const SkillIcon = communitySkillIcon(c.slug);
+            return <article className="community-skill-card" key={c.id}>
+              <div className="community-card-visual">
+                <img className="community-cover-image" src={communityVisual(c.slug).src} alt={communityVisual(c.slug).alt} loading="lazy"/>
+                <span className="community-skill-mark" aria-hidden="true"><SkillIcon size={24} strokeWidth={1.8}/></span>
+                <span className="community-region-tag"><span className="community-flag-mark" aria-hidden="true"><i></i><i></i><i></i></span>Nigeria</span>
+              </div>
+              <div className="community-skill-card-body">
+                <div className="product-data-meta"><span className="product-data-pill">{c.category_key}</span><span className="product-data-pill">{isProfessional ? 'Work check' : 'Open group'}</span></div>
+                <h3>{c.name}</h3><p>{c.description}</p>
+                <div className="community-directory-actions">
+                  <span className="community-membership-state">{membership?.status === 'active' ? 'Member' : membership?.status === 'muted' ? 'Posting restricted' : membership?.status === 'banned' ? 'Removed' : membership?.status === 'removed' ? 'Access removed' : request?.status === 'pending' ? 'Under review' : request?.status === 'rejected' ? 'Request declined' : request?.status === 'revoked' ? 'Verification expired' : request?.status === 'approved' ? 'Approved' : 'Not joined'}</span>
+                  {user ? <>
+                    {membership?.status === 'active' ? <button type="button" className="primary-button" onClick={() => setSelectedCommunityId(c.id)}>Open group <ArrowRight size={15}/></button>
+                    : restrictedMembership ? <span className="settings-help">Contact a moderator to review access.</span>
+                    : !isProfessional ? <button type="button" className="primary-button" disabled={busy || !adultVerified} onClick={() => adultVerified ? void joinCommunity(c) : onAccount()}>{adultVerified ? 'Join group' : 'Verification required'}</button>
+                    : request?.status === 'approved' ? <button type="button" className="primary-button" disabled={busy || !adultVerified || !occupationAccess?.eligible} onClick={() => void joinCommunity(c)}>Join group</button>
+                    : request?.status === 'pending' ? <span className="settings-help">Waiting for moderator review.</span>
+                    : !occupationAccess?.eligible ? <button type="button" className="primary-button" onClick={() => onAccount()}>Verify your trade</button>
+                    : <button type="button" className="primary-button" disabled={busy || !adultVerified} onClick={() => void runAction({ action: 'request_community_occupation_access', communityId: c.id }, `Your request to join ${c.name} has been sent.`)}>{request?.status === 'rejected' || request?.status === 'revoked' ? 'Apply again' : 'Request access'}</button>}
+                  </> : <button type="button" className="primary-button" onClick={onAccount}>Sign in to join</button>}
+                </div>
+                {isProfessional && request?.status === 'rejected' && request.review_reason && <p className="settings-help">Reason: {request.review_reason}</p>}
+                {isProfessional && request?.status === 'revoked' && <p className="settings-help">Your access was removed because the verified trade no longer matches this group.</p>}
+                <details className="community-card-rules"><summary>Group rules</summary><p>{c.rules}</p></details>
+                {user && <button type="button" className="text-button community-report-link" onClick={() => openReport('community',c.id,c.name)}><Flag size={13}/> Report group</button>}
+              </div>
             </article>;
-          })}</div> : <div className="empty-state compact-empty" role="status"><div className="empty-illustration"><UsersRound size={23}/></div><h4>{communities.length ? 'No groups match your search' : 'No communities available yet'}</h4><p>{communities.length ? 'Try another name or choose a different category.' : 'Community groups will appear here when they are published. Check back for new groups.'}</p>{(communitySearch || communityCategory !== 'all') && <button type="button" className="text-button" onClick={() => { setCommunitySearch(''); setCommunityCategory('all'); }}>Clear filters</button>}</div>}
+          })}</div> : <div className="empty-state compact-empty" role="status"><div className="empty-illustration"><UsersRound size={23}/></div><h3>{communities.length ? 'No matching groups' : 'No communities available yet'}</h3><p>{communities.length ? 'Try another skill or select All skills.' : 'New local trade communities will appear here when they are published.'}</p>{(communitySearch || communityCategory !== 'all') && <button type="button" className="text-button" onClick={() => { setCommunitySearch(''); setCommunityCategory('all'); }}>Clear filters</button>}</div>}
         </section>
-        {user && !adultVerified && <div className="product-empty">Complete account verification in Profile before joining a group or posting. You can still read the rules and report harmful content.</div>}
         {user && blockedUsers.length > 0 && <section className="panel product-workspace-panel"><h3>Blocked members</h3><p>Blocked members are hidden from the feeds covered by this setting. Unblocking allows their content to appear again.</p>{blockedUsers.map(blocked => <article className="product-list-row" key={blocked.blocked_id}><div><h4>Member {blocked.blocked_id.slice(0,8)}</h4><p>Blocked {new Date(blocked.created_at).toLocaleDateString()}</p></div><button type="button" className="text-button" disabled={busy} onClick={() => void runAction({action:'unblock_user',userId:blocked.blocked_id},'Member unblocked.')}>Unblock</button></article>)}</section>}
         {user && adultVerified && staffQueue?.roles?.some((role: string) => ['community_moderator','admin'].includes(role)) && <section className="panel product-workspace-panel"><h3>Create a community draft</h3><p>Another moderator must review and publish the draft before people can join.</p><form className="product-workspace-form" onSubmit={e => void submitAction(e,'create_community')}><label>Community name<input name="name" required minLength={3} maxLength={100}/></label><label>Short address<input name="slug" required minLength={3} maxLength={80} pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="e.g. lagos-designers"/></label><label>Category<input name="category" required minLength={2} maxLength={80}/></label><label>Description<textarea name="description" required minLength={20} maxLength={800}/></label><label>Rules<textarea name="rules" required minLength={20} maxLength={2400}/></label><button className="primary-button" disabled={busy}>Save draft</button></form></section>}
       </>}

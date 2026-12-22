@@ -18,7 +18,7 @@ export type ServiceListing = { id: string; business_name: string; category_key: 
 export type HistoryCursor = { id: string; created_at: string };
 export type ServiceReview = { id: string; listing_id: string; rating: number; review_text: string; created_at: string };
 export type ServiceInquiry = { id: string; listing_id: string; requester_id: string; provider_id: string; subject: string; status: string; has_review: boolean; created_at: string; updated_at: string; listing_name: string; messages: { id: string; sender_id: string; body: string; created_at: string }[] };
-export type Community = { id: string; slug: string; name: string; description: string; rules: string; category_key: string; access_type: 'open' | 'occupation_verified'; created_at: string };
+export type Community = { id: string; slug: string; name: string; description: string; rules: string; category_key: string; access_type: 'open' | 'occupation_verified'; required_occupations: string[]; created_at: string };
 export type CommunityOccupationRequest = { id: string; community_id: string; community_name: string; category_key: string; verified_occupation: string; verified_category: 'artisan' | 'trader'; status: 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'revoked'; review_reason: string | null; applicant_note: string | null; created_at: string };
 export type CommunityOccupationAccess = { eligible: boolean; occupation: string | null; category: 'artisan' | 'trader' | null; requests: CommunityOccupationRequest[] };
 export type CommunityMembership = { community_id: string; status: 'active' | 'muted' | 'left' | 'removed' | 'banned' };
@@ -58,7 +58,7 @@ export async function fetchMyServiceListings(cursor?: HistoryCursor): Promise<Se
 }
 export const fetchServiceReviews = () => list<ServiceReview>('service_review_feed', 'id,listing_id,rating,review_text,created_at', 200);
 export async function fetchMyServiceInquiries(): Promise<ServiceInquiry[]> { const result = await productAction<{data: ServiceInquiry[]}>({action:'get_my_service_inquiries'}); return result.data ?? []; }
-export const fetchCommunities = () => list<Community>('community_directory', 'id,slug,name,description,rules,category_key,access_type,created_at');
+export const fetchCommunities = () => list<Community>('community_directory', 'id,slug,name,description,rules,category_key,access_type,required_occupations,created_at');
 export async function fetchMyCommunityOccupationAccess(): Promise<CommunityOccupationAccess> {
   const result = await productAction<{data: CommunityOccupationAccess}>({action:'get_my_community_occupation_access'});
   return result.data;

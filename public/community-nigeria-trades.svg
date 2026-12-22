@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" role="img" aria-labelledby="title desc">
+<title id="title">Nigerian local skills and trades</title>
+<desc id="desc">A bright, static illustration of a Nigerian neighbourhood with market stalls, palm trees, a yellow local minibus and small artisan workshops.</desc>
+<defs>
+ <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d9eee3"/><stop offset="1" stop-color="#f6f4df"/></linearGradient>
+ <linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#c6c8b7"/><stop offset="1" stop-color="#929d8b"/></linearGradient>
+ <pattern id="shop" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M0 18 18 0" stroke="#fff" stroke-opacity=".18" stroke-width="3"/></pattern>
+</defs>
+<rect width="1200" height="420" fill="url(#sky)"/>
+<circle cx="1010" cy="76" r="36" fill="#f2ca70"/>
+<path d="M0 255 140 210 258 245 390 192 525 245 690 190 820 240 980 190 1200 232V420H0Z" fill="#c4d9c4"/>
+<path d="M0 275 125 244 235 262 345 227 480 260 600 230 744 270 870 228 1000 262 1120 236 1200 252V420H0Z" fill="#a7c7ae"/>
+<!-- Neighbourhood buildings -->
+<g stroke="#fff" stroke-width="5" stroke-linejoin="round">
+ <path d="M54 238h164v116H54z" fill="#f2d8ae"/><path d="m42 240 94-62 95 62Z" fill="#a95d45"/><path d="M82 276h40v78H82z" fill="#54796a"/><path d="M151 267h42v38h-42z" fill="#a8d4c0"/>
+ <path d="M266 229h150v125H266z" fill="#f1e0bd"/><path d="m252 231 89-60 89 60Z" fill="#c87950"/><path d="M297 271h36v83h-36z" fill="#5c806e"/><path d="M351 262h45v37h-45z" fill="#b1d5c3"/>
+ <path d="M814 233h143v121H814z" fill="#efd7ae"/><path d="m801 235 84-58 84 58Z" fill="#aa674b"/><path d="M846 272h40v82h-40z" fill="#557b6a"/><path d="M900 265h40v36h-40z" fill="#a8d4c0"/>
+ <path d="M1005 247h142v107h-142z" fill="#f2ddb4"/><path d="m992 249 83-56 85 56Z" fill="#bd7950"/><path d="M1034 283h40v71h-40z" fill="#587d6d"/>
+</g>
+<!-- Palm trees -->
+<g fill="none" stroke="#627d57" stroke-linecap="round">
+ <path d="M40 274Q42 173 70 112" stroke-width="12"/>
+ <path d="M70 113Q20 77 10 103M70 113Q28 104 26 137M70 113Q105 69 145 89M70 113Q121 110 132 145M70 113Q66 65 89 46" stroke-width="9"/>
+ <path d="M1150 287Q1140 177 1108 112" stroke-width="12"/>
+ <path d="M1108 112Q1053 81 1030 110M1108 112Q1062 109 1054 144M1108 112Q1152 69 1190 89M1108 112Q1160 114 1174 145M1108 112Q1101 64 1124 46" stroke-width="9"/>
+</g>
+<!-- Workshops and market canopies -->
+<g stroke="#fff" stroke-width="4" stroke-linejoin="round">
+ <path d="M146 306h220v73H146z" fill="#e6bf83"/><path d="m138 306 20-38h198l22 38Z" fill="#2b8054"/><path d="M158 306h198v14H158z" fill="#f6f1df"/><path d="M177 338h48v41h-48zM248 338h48v41h-48z" fill="#6b8874"/>
+ <path d="M422 295h185v84H422z" fill="#e8c38d"/><path d="m414 296 20-36h160l22 36Z" fill="#d17c52"/><path d="M434 296h162v12H434z" fill="#f4ead2"/><path d="M451 332h48v47h-48zM526 332h48v47h-48z" fill="#6d8877"/>
+ <path d="M674 302h187v77H674z" fill="#e7c58f"/><path d="m665 303 21-39h163l20 39Z" fill="#268253"/><path d="M685 303h162v12H685z" fill="#f5f0dc"/><path d="M704 339h46v40h-46zM781 339h46v40h-46z" fill="#648571"/>
+</g>
+<!-- A few small artisan silhouettes at workbenches -->
+<g stroke="#365c49" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+ <circle cx="205" cy="287" r="13" fill="#754b37" stroke="none"/><path d="M205 302v36m0-23-22 17m22-17 17 18" fill="none"/>
+ <circle cx="500" cy="274" r="13" fill="#754b37" stroke="none"/><path d="M500 289v39m0-22-20 16m20-16 20 18" fill="none"/>
+ <circle cx="762" cy="283" r="13" fill="#754b37" stroke="none"/><path d="M762 298v35m0-22-21 16m21-16 20 15" fill="none"/>
+</g>
+<!-- Local yellow minibus -->
+<g stroke="#fff" stroke-width="5" stroke-linejoin="round">
+ <path d="M845 328h250q19 0 24 18l7 35H831l3-35q2-18 11-18Z" fill="#e3b844"/>
+ <path d="M872 314h147q17 0 23 15H858q2-15 14-15Z" fill="#e0b447"/>
+ <path d="M875 337h48v25h-48zM936 337h48v25h-48zM996 337h35v25h-35z" fill="#67917f"/>
+ <circle cx="884" cy="382" r="17" fill="#34483c"/><circle cx="1045" cy="382" r="17" fill="#34483c"/>
+</g>
+<!-- Road and national colour accent -->
+<path d="M0 392Q310 365 600 390T1200 382V420H0Z" fill="url(#road)"/>
+<path d="M500 402h58m50 0h58m50 0h58" stroke="#f4ebd0" stroke-width="5" stroke-linecap="round"/>
+<g transform="translate(1095 22)">
+ <rect width="72" height="38" rx="5" fill="#fff" stroke="#dae6dc"/>
+ <rect width="23" height="38" rx="4" fill="#16834b"/>
+ <rect x="49" width="23" height="38" rx="4" fill="#16834b"/>
+</g>
+</svg>

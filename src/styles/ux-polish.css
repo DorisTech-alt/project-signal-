@@ -533,3 +533,66 @@ select:focus-visible {
 @media(max-width:620px){.account-settings-choice{grid-template-columns:1fr}.account-profile-header{align-items:flex-start}.account-profile-post-card{padding:13px}}
 
 .account-profile-username{margin:3px 0 0;color:var(--muted);font-size:.86rem;font-weight:700;letter-spacing:.01em}
+
+
+/* Professional Nigeria-first community directory. Deliberately static: no hover zoom or animated card effects. */
+.product-section-heading{padding:8px 0 12px;border-bottom:1px solid #e7eeea;margin-bottom:16px}
+.product-section-title{margin:0;color:var(--ink);font:800 clamp(21px,2.2vw,26px)/1.2 Manrope,sans-serif;letter-spacing:-.035em}
+.product-section-icon{width:38px;height:38px;border-radius:11px;background:#eaf4ee;display:grid;place-items:center;color:#176b4c}
+.product-section-icon svg{width:19px;height:19px}
+.community-directory-shell{display:grid;gap:16px;min-width:0}
+.community-directory-hero{display:grid;grid-template-columns:minmax(0,.85fr) minmax(260px,1.15fr);align-items:stretch;min-height:142px;overflow:hidden;border:1px solid #dce9e1;border-radius:16px;background:#f2f7f2}
+.community-directory-hero-copy{align-self:center;display:grid;gap:8px;padding:20px 24px}
+.community-local-kicker{color:#277654;font-size:10px;font-weight:800;letter-spacing:.12em}
+.community-directory-hero h2{margin:0;color:#18392e;font:800 clamp(20px,2.4vw,27px)/1.2 Manrope,sans-serif;letter-spacing:-.04em}
+.community-local-caption{color:#637b6d;font-size:12px;font-weight:600}
+.community-directory-hero>img{display:block;width:100%;height:100%;min-height:142px;max-height:170px;object-fit:cover;object-position:center 55%}
+.community-filter-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,210px) auto;gap:10px;align-items:center;padding:12px;border:1px solid #e0e8e3;border-radius:14px;background:#fff}
+.community-search-label,.community-category-label{display:block;min-width:0}
+.community-search-label input,.community-category-label select{display:block;width:100%;min-height:42px;padding:9px 12px;border:1px solid #d9e4dd;border-radius:9px;background:#fbfdfb;color:#20372d;font:500 13px/1.4 inherit}
+.community-search-label input:focus,.community-category-label select:focus{outline:2px solid #9bc9ae;outline-offset:1px;border-color:#38835e}
+.community-directory-count{justify-self:end;color:#526a5c;font-size:11px;font-weight:700;white-space:nowrap}
+.community-directory-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:stretch}
+.community-skill-card{display:flex;min-width:0;flex-direction:column;overflow:hidden;border:1px solid #e0e8e3;border-radius:14px;background:#fff;box-shadow:0 2px 10px rgba(27,57,42,.035)}
+.community-card-visual{position:relative;height:112px;overflow:hidden;background:#e9f1eb}
+.community-card-visual .community-cover-image{display:block;width:100%;height:100%;object-fit:cover;object-position:center 54%;border:0;border-radius:0;transition:none;filter:none}
+.community-skill-mark{position:absolute;left:14px;bottom:12px;width:42px;height:42px;display:grid;place-items:center;border:2px solid #fff;border-radius:12px;background:#fff;color:#1b6d4b;box-shadow:0 2px 8px rgba(22,52,36,.12)}
+.community-region-tag{position:absolute;top:10px;right:10px;display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid rgba(255,255,255,.85);border-radius:999px;background:rgba(255,255,255,.94);color:#25573d;font-size:10px;font-weight:800}
+.community-flag-mark{display:inline-flex;width:15px;height:10px;overflow:hidden;border:1px solid #dce8df;border-radius:2px}
+.community-flag-mark i{display:block;flex:1;background:#16844b}
+.community-flag-mark i:nth-child(2){background:#fff}
+.community-skill-card-body{display:grid;grid-template-rows:auto auto minmax(38px,auto) auto auto 1fr;gap:9px;flex:1;padding:13px}
+.community-skill-card-body .product-data-meta{gap:6px}
+.community-skill-card-body .product-data-pill{font-size:9px;padding:4px 7px}
+.community-skill-card-body h3{margin:0;color:#20392d;font:800 15px/1.28 Manrope,sans-serif;letter-spacing:-.02em}
+.community-skill-card-body>p{margin:0;color:#637469;font-size:11px;line-height:1.55}
+.community-directory-actions{display:grid;gap:8px;width:100%;align-items:start}
+.community-membership-state{color:#607367;font-size:10px;font-weight:700}
+.community-skill-card-body .primary-button{justify-self:stretch;width:100%;min-height:38px;margin:0;padding:9px 11px;font-size:11px}
+.community-skill-card-body .settings-help{font-size:10px;line-height:1.5}
+.community-card-rules{padding-top:8px;border-top:1px solid #edf1ee}
+.community-card-rules summary{color:#466653;font-size:10px;font-weight:800;cursor:pointer}
+.community-card-rules p{margin:7px 0 0;color:#65766b;font-size:10px;line-height:1.6;white-space:pre-wrap}
+.community-report-link{justify-self:start;font-size:10px}
+.community-skill-card :focus-visible{outline:2px solid #2f8057;outline-offset:2px}
+@media(max-width:980px){.community-directory-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.community-directory-hero{grid-template-columns:minmax(0,1fr) minmax(230px,.9fr)}}
+@media(max-width:620px){
+ .product-section-heading{padding:5px 0 10px;margin-bottom:12px}
+ .product-section-title{font-size:22px}
+ .community-directory-hero{grid-template-columns:1fr;min-height:0}
+ .community-directory-hero-copy{padding:16px 16px 12px}
+ .community-directory-hero>img{height:116px;min-height:116px;max-height:116px}
+ .community-filter-panel{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px}
+ .community-search-label{grid-column:1/-1}
+ .community-category-label{grid-column:1}
+ .community-directory-count{grid-column:2}
+ .community-directory-grid{grid-template-columns:1fr;gap:11px}
+ .community-skill-card{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:stretch}
+ .community-card-visual{height:100%;min-height:164px}
+ .community-skill-mark{left:10px;bottom:10px;width:36px;height:36px}
+ .community-region-tag{right:7px;top:7px;font-size:9px;padding:4px 6px}
+ .community-skill-card-body{gap:7px;padding:11px}
+ .community-skill-card-body h3{font-size:13px}
+ .community-skill-card-body>p{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){.community-card-visual .community-cover-image{transition:none!important}}
