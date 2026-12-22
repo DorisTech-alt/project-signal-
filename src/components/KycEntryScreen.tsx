@@ -120,7 +120,6 @@ export default function KycEntryScreen() {
         onBack={() => setShowCorrection(false)}
         onSubmitted={() => {
           setShowCorrection(false);
-          window.dispatchEvent(new Event('signal:verification-updated'));
           void load();
         }}
       />

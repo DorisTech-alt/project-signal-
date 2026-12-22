@@ -4,7 +4,7 @@ export type KycCorrectionDocumentType = 'portrait' | 'nin_evidence' | 'state_evi
 export type KycCorrectionDocument = {
   id: string;
   document_type: KycCorrectionDocumentType;
-  uploaded_at: string;
+  uploaded_at: string | null;
   status: 'pending' | 'accepted' | 'flagged';
   reviewer_note: string | null;
 };
