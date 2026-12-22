@@ -13,7 +13,8 @@ const backendUrl=process.env.VITE_SUPABASE_URL || 'https://gnzjjlwkzouppyrmxtoq.
  await ctx.addInitScript('localStorage.setItem("sb-gnzjjlwkzouppyrmxtoq-auth-token",'+JSON.stringify(JSON.stringify(session()))+')');
  await ctx.route('https://localhost/**',async route=>{let p=new URL(route.request().url()).pathname;await route.fulfill({path:path.resolve(root,'.'+(p==='/'?'/index.html':p))});});
  await ctx.route(`${backendUrl}/**`,async route=>{
-  const backendRequests=[];\n  const corsHeaders={'access-control-allow-origin':'https://localhost','access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,PUT,PATCH,DELETE,OPTIONS','access-control-allow-headers':'*'};
+  const backendRequests=[];
+  const corsHeaders={'access-control-allow-origin':'https://localhost','access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,PUT,PATCH,DELETE,OPTIONS','access-control-allow-headers':'*'};
   backendRequests.push({method:route.request().method(),path:new URL(route.request().url()).pathname});\n  if(route.request().method()==='OPTIONS'){await route.fulfill({status:204,headers:corsHeaders});return;}
   const u=new URL(route.request().url());let result={};
   if(u.pathname.endsWith('/device-access'))result={verified:true};
