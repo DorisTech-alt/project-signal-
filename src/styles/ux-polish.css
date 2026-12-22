@@ -489,7 +489,7 @@ select:focus-visible {
 .mobile-nav{display:none}
 @media(max-width:760px){
  .mobile-nav{position:fixed;z-index:35;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:7px 8px max(7px,env(safe-area-inset-bottom));border-top:1px solid #dce8e1;background:rgba(255,255,255,.97);box-shadow:0 -8px 24px rgba(20,55,40,.08);backdrop-filter:blur(16px)}
- .mobile-nav>button{display:grid;justify-items:center;align-content:center;gap:4px;min-width:0;min-height:52px;padding:5px 2px;border:0;border-radius:11px;background:transparent;color:#718178;font:700 10px/1.1 inherit}
+ .mobile-nav>button{display:grid;justify-items:center;align-content:center;gap:4px;min-width:0;min-height:52px;padding:5px 2px;border:0;border-radius:11px;background:transparent;color:#718178;font:inherit;font-size:10px;font-weight:700;line-height:1.1}
  .mobile-nav>button svg{display:block;color:currentColor;stroke:currentColor;flex:none}
  .mobile-nav>button span{display:block;color:currentColor;white-space:nowrap}
  .mobile-nav>button.active{background:#e8f4ed;color:#176b4c}

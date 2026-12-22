@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { ArrowLeft, Heart, MessageCircle, Users, UserPlus, UserCheck, Send, RefreshCw, Flag, Store } from 'lucide-react';
+import { ArrowLeft, Heart, MessageCircle, Users, UserPlus, UserCheck, Send, Flag, Store } from 'lucide-react';
 import '../styles/social.css';
 import { submitReport, type ReportReasonCode } from '../services/reportApi';
 import { messagingAction } from '../services/messagingApi';

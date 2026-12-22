@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { Check, Pencil, Users, X } from 'lucide-react';
 import { fetchMySocialPosts, fetchSocialConnections, fetchSocialProfile, updateMyProfileDisplayName, type MySocialPost, type SocialProfile } from '../services/productApi';
@@ -103,6 +103,7 @@ export default function AccountProfileOverview({ user }: { user: User }) {
           </button>
           <div><strong>{profile.posts_count}</strong><span>Posts</span></div>
         </div>}
+      {profile?.businesses?.length ? <section className="social-business-profile" aria-label="Approved business listings"><div className="social-business-heading"><div><h4>Business profile</h4><p>Approved services offered by you</p></div></div><div className="social-business-listings">{profile.businesses.map(listing=><article className="social-business-listing" key={listing.id}><div className="social-business-listing-top"><h5>{listing.business_name}</h5><span>{listing.category_key}</span></div><p className="social-business-area">{listing.broad_area}</p><p>{listing.description}</p>{listing.price_note&&<small>Pricing: {listing.price_note}</small>}</article>)}</div></section> : null}
       {connectionKind && <div className="account-profile-connections">
         <div className="account-profile-connections-heading"><h3>{connectionKind === 'followers' ? 'Followers' : 'Following'}</h3><button type="button" className="text-button" onClick={() => setConnectionKind(null)}>Close</button></div>
         {connectionsLoading ? <p className="account-profile-status" role="status">Loading {connectionKind}…</p>
