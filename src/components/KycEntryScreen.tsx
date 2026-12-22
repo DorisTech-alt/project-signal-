@@ -158,6 +158,12 @@ export default function KycEntryScreen() {
             </div>
           ) : <h3 id="kyc-entry-status-title">{content.title}</h3>}
           <p className="kyc-entry-instruction">{content.instruction}</p>
+          {state === 'needs_correction' && current?.decision_reason && (
+            <div className="kyc-entry-review-note">
+              <span>Review note</span>
+              <p>{current.decision_reason}</p>
+            </div>
+          )}
           {content.action && (
             <div className="kyc-entry-action">
               <button type="button" className="primary-button" disabled={offline || error} onClick={handleAction}>{content.action}</button>
