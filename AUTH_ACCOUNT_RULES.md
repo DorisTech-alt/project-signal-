@@ -14,10 +14,12 @@ Applies to AuthAccess.tsx, AccountSecurity.tsx, and SessionGuard.tsx.
 - Full name is required and is saved as the user's `display_name` metadata during account creation.
 - Use email-only sign-up until phone-based authentication is explicitly supported by the backend.
 - Password requirements are shown inline as helper text directly under the password field, not as a paragraph above it.
-- The current application and browser-auth fixtures enforce a minimum of 8 characters (and a maximum of 128 characters). The checked-in Supabase Auth config does not declare a separate minimum-length setting; verify the hosted Supabase Auth password policy before release and keep the UI helper exactly aligned with that server-side policy.
+- The application and browser-auth fixtures enforce a minimum of 8 characters and a maximum of 128 characters. The hosted project's Auth password minimum could not be read or changed through the connected Supabase project/database tools in this review; the checked-in `supabase/config.toml` also has no minimum-length setting. Keep the UI at 8 characters for now and verify the hosted setting in Supabase Dashboard → Authentication → Providers → Email → Password Security before release. If the hosted minimum differs, align the dashboard and application together and record the final value here.
 - The primary button is labelled "Continue" and remains disabled until full name is non-empty, the email input passes native browser validity, and the password satisfies the configured minimum length.
-- On successful account creation, proceed to email verification when required.
-- After email verification, collect account type and any required institution metadata in the next onboarding step. Do not send placeholder account-type or institution values during initial sign-up.
+- Initial Auth sign-up sends only the `display_name` user metadata. Do not send `account_type`, `institution_id`, `institution_name`, or `institution_choice` at this point.
+- On successful account creation, require email verification and then verified-device authorization before showing account setup.
+- After both checks, collect account type and any optional institution details in the account-setup step. Save them through the authenticated `complete_account_setup` RPC; do not write classification or institution metadata directly from client-controlled user metadata.
+- Newly created profiles start with `account_setup_completed = false`; existing profiles retain the migration default `true`. Do not hand a new session to the main app until the setup RPC succeeds. On a later login, check this flag after device verification and resume incomplete setup before adopting the session.
 - Show the existing "Need help?" and "Browse first" footer actions, plus a "Sign in" link back to Login.
 - If the product supports Google/Apple sign-in, show it as a secondary button below the primary. Do not add providers the backend does not have.
 - Never show a "Welcome" hero or a full-screen celebration animation.
