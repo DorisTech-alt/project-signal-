@@ -195,3 +195,25 @@ Before shipping a screen or platform integration:
 ## Precedence
 
 Follow the repository rule precedence in `AGENTS.md`. For this document's covered areas, use the user's specified order: `ANDROID_TOKENS.md`; screen-specific layout/behavior; `MICROCOPY_RULES.md`; notification rules; screenshot/Recents privacy; permission rules; accessibility; connectivity; motion restraint; and the Capacitor stack over any Compose-oriented sample. If a higher-priority rule conflicts with a lower-priority one, the higher-priority rule wins. If two rules at the same level conflict, report the conflict rather than silently inventing a resolution.
+
+
+## 8. Notification center screen acceptance details
+
+The following details are mandatory for the current Notification Center screen and supplement the broader rules above:
+
+- The filter row contains exactly **All**, **Mentions**, **Followers**, and **Messages**.
+- Notifications are grouped under **Today** and **Earlier**.
+- An unread item has a bold title and a visible unread dot. Do not use a full-row fill as the only unread indicator.
+- Include a **Mark all as read** action.
+- Dismissing an item supports a left-swipe gesture and an accessible **Dismiss notification** control.
+- Tapping an item marks it read and opens the exact destination encoded by its verified target data. Never infer the target from title/body copy or route every item to Home.
+- Show a skeleton during initial loading.
+- On a recoverable load failure, show an inline message and a **Retry** action that repeats the load request.
+- When offline, show: **“You're offline. Some content may be out of date.”**
+- Empty state: **“You're all caught up.”**
+- Signed-out state may show: **“Sign in to view your notifications.”** with a **Sign in** action.
+- Loading accessibility announcement: **“Loading notifications”**.
+- Retryable load failure copy: **“Couldn't load notifications. Try again.”**
+- Keep the notification screen inside the existing React route. Do not add a native notification-center Activity or a second navigation system.
+- Do not claim dismissal is persistent unless the existing backend contract supports and confirms it. Local-only dismissal is not equivalent to persisted dismissal.
+- Before implementation, verify the actual `AppNotice` fields, notification kind values, read action, and route resolver in source. If exact target routing or persisted dismissal is unsupported, record the gap and request approval for the smallest backend contract change rather than guessing.
