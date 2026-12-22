@@ -1,3 +1,7 @@
+> **HISTORICAL DOCUMENT.** Typography in this file is superseded by `TYPOGRAPHY.md`.
+> Manrope is the current typeface. Inter is prohibited.
+> Do not use this file for typography decisions.
+
 # Project Signal — UX starter system v0.1
 
 **Internal codename only:** “Project Signal” is not a cleared public brand. This is an early prototype, not a public launch asset.
