@@ -46,7 +46,7 @@ update public.kyc_documents d
 set submission_id=s.id,
     document_type=d.kind,
     storage_path=d.object_path,
-    uploaded_at=coalesce(d.received_at,d.created_at),
+    uploaded_at=d.received_at,
     status=case when a.status='approved' then 'accepted' else 'pending' end
 from public.kyc_submissions s
 join public.kyc_applications a on a.id=s.application_id
@@ -55,7 +55,6 @@ alter table public.kyc_documents
   alter column submission_id set not null,
   alter column document_type set not null,
   alter column storage_path set not null,
-  alter column uploaded_at set not null,
   add constraint kyc_document_type_allowed
     check (document_type in ('portrait','nin_evidence','state_evidence','business_evidence','work_sample')),
   add constraint kyc_document_status_allowed
@@ -151,7 +150,7 @@ begin
       new.uploaded_at:=new.received_at;
     end if;
   end if;
-  if new.uploaded_at is null then new.uploaded_at:=coalesce(new.received_at,new.created_at,now()); end if;
+  if new.uploaded_at is null and new.received_at is not null then new.uploaded_at:=new.received_at; end if;
   -- Keep received_at null until the upload-completion check verifies the stored image.
   if v_submission_status='approved' and new.status='pending' then new.status:='accepted'; end if;
   return new;
