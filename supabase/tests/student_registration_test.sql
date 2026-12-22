@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(26);
+select plan(27);
 
 insert into public.institutions (
   id, name, institution_type, ownership, approval_status, source_url, source_checked_at
