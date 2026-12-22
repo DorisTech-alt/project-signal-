@@ -29,7 +29,7 @@ import SocialFeedScreen from './components/SocialFeedScreen';
 import { flushSync } from 'react-dom';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import { isSupabaseConfigured, supabase } from './lib/supabase';
+import { isSupabaseConfigured, supabase, supabaseProjectUrl } from './lib/supabase';
 import { deviceAccess } from './lib/deviceAccess';
 import { fetchPublicNeedSummaries, fetchPublicProposals, type PublicNeedSummary, type PublicProposal } from './services/publicFeed';
 import { setProposalInterest } from './services/proposalApi';
@@ -39,7 +39,7 @@ import { fetchOwnedProviderProposals, getConsentedContact, type ConsentedContact
 import { fetchMyPrivacyRequests, submitPrivacyRequest, type PrivacyRequest, type PrivacyRequestType } from './services/privacyApi';
 import {
   Bell, MessageCircle, Activity, ArrowLeft, ArrowRight, BadgeCheck, Flag,
-  BriefcaseBusiness, Check, ChevronDown, CircleHelp, ClipboardCheck,
+  BriefcaseBusiness, ChevronDown, CircleHelp, ClipboardCheck,
   Clock3, Compass, FileText, Home, Info, LockKeyhole,
   MapPin, Menu, Plus, Search, ShieldCheck, Users, X, Store, UsersRound, Newspaper, HandCoins, Link2,
 } from 'lucide-react';
@@ -197,7 +197,7 @@ function App() {
     try { await disableDeviceNotifications(); } catch { /* Continue with local cleanup. */ }
     try { await PushNotifications.removeAllDeliveredNotifications(); } catch { /* Device tray cleanup is best-effort. */ }
     try { await supabase?.auth.signOut({ scope: 'local' }); } catch { /* The server has already removed this account. */ }
-    const projectRef = supabase?.supabaseUrl ? new URL(supabase.supabaseUrl).hostname.split('.')[0] : '';
+    const projectRef = supabaseProjectUrl ? new URL(supabaseProjectUrl).hostname.split('.')[0] : '';
     if (projectRef) localStorage.removeItem(`sb-${projectRef}-auth-token`);
     for (const key of Object.keys(localStorage)) {
       if (key.startsWith('signal:') && key !== 'signal:introduction:v1') localStorage.removeItem(key);

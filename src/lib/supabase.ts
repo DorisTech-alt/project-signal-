@@ -2,6 +2,7 @@ import { backendUrl, backendPublishableKey } from './backendConfig';
 import { createClient } from '@supabase/supabase-js';
 
 const url = import.meta.env.VITE_SUPABASE_URL?.trim() || backendUrl;
+export const supabaseProjectUrl = url;
 export const publishableKey = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
   || import.meta.env.VITE_SUPABASE_ANON_KEY?.trim()) || (url === backendUrl ? backendPublishableKey : '');
 
