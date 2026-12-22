@@ -40,6 +40,7 @@ export default function EmailVerification({
   errorKind,
   errorMessage,
   statusMessage,
+  // Supabase defaults to a 6-digit OTP; verify the hosted Auth setting before release.
   codeLength = 6,
   onVerify,
   onResend,
@@ -263,7 +264,11 @@ export default function EmailVerification({
                 isSubmitting ||
                 isOffline
               }
-              onClick={onResend}
+              onClick={() => {
+                setDigits(Array.from({ length: codeLength }, () => ''));
+                inputs.current[0]?.focus();
+                onResend();
+              }}
             >
               {isResending && (
                 <span
