@@ -22,7 +22,7 @@ await context.route(`${backendUrl}/**`,async route=>{
  else if(url.pathname.endsWith('/user')){if(req.method()==='PUT'){passwordUpdates++;assert.equal(body.current_password,'correct-password');assert.equal(body.password,'replacement-password');if(!body.nonce){status=400;data={msg:'Reauthentication needed',error_code:'reauthentication_needed'};}else{assert.equal(body.nonce,'654321');data=user;}}else data=user;}
  else if(url.pathname.endsWith('/reauthenticate')){securityCodes++;data={};}
  else if(url.pathname.endsWith('/otp')){otpRequests++;data={};}
- else if(url.pathname.endsWith('/rest/v1/profiles')&&req.method==='PATCH'){data={id:user.id};}
+ else if(url.pathname.endsWith('/rest/v1/profiles')&&req.method()==='PATCH'){data={id:user.id};}
   else if(url.pathname.endsWith('/rest/v1/profiles')&&url.searchParams.get('select')==='display_name'){data={display_name:'Test Member'};}
   else if(url.pathname.endsWith('/private_contact_details')){if(req.method()==='POST'){writes++;assert.equal(body.user_id,user.id);assert.equal(body.email_for_contact,null);assert.equal(body.phone_for_contact,'+234 801 234 5678');assert.equal(body.phone,undefined);contact=body;}data=contact;}
  else if(url.pathname.endsWith('/payout_destinations'))data=[{id:'70000000-0000-4000-8000-000000000001',provider_ref:'fixture-destination',masked_label:'Test bank ••1234'}];
