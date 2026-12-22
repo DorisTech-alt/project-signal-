@@ -21,7 +21,7 @@ const backendUrl=process.env.VITE_SUPABASE_URL || 'https://gnzjjlwkzouppyrmxtoq.
   else if(u.pathname.endsWith('/factors')){const factor={id:'20000000-0000-4000-8000-000000000001',factor_type:'totp',status:'verified',friendly_name:'Test authenticator'};result={all:[factor],totp:[factor]};}
   else if(u.pathname.endsWith('/aal'))result={currentLevel:aal,nextLevel:'aal2'};
   else if(u.pathname.endsWith('/verify')){aal='aal2';result=session();}
-  else if(u.pathname.endsWith('/product-api')){const body=route.request().postDataJSON();if(body.action==='get_account_access')result={data:{roles:['requester','admin'],aal}};else if(body.action==='get_operations_queue')result={data:{reports:[],privacyRequests:[],audit:[]}};else result={data:{}};}
+  else if(u.pathname.endsWith('/product-api'))result={data:{roles:['requester','admin'],aal,reports:[],privacyRequests:[],audit:[]}};
   else result=[];
   await route.fulfill({status:200,headers:{...corsHeaders,'content-type':'application/json'},body:JSON.stringify(result)});
  });
