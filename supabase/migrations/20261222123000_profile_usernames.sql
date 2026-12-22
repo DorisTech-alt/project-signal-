@@ -4,7 +4,7 @@ begin;
 alter table public.profiles add column if not exists username text;
 
 update public.profiles
-set username = 'member_' || substr(replace(id::text, '-', ''), 1, 12)
+set username = 'member_' || right(replace(id::text, '-', ''), 16)
 where username is null;
 
 alter table public.profiles alter column username set not null;
@@ -42,7 +42,7 @@ begin
     new.id,
     nullif(left(coalesce(new.raw_user_meta_data ->> 'display_name', ''), 80), ''),
     v_account_type,
-    'member_' || substr(replace(new.id::text, '-', ''), 1, 12)
+    'member_' || right(replace(new.id::text, '-', ''), 16)
   )
   on conflict (id) do nothing;
 
