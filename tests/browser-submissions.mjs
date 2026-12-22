@@ -34,7 +34,7 @@ try{
  });
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));const button=name=>page.getByRole('button',{name,exact:true});
  const nav=async name=>{await page.locator('.side-nav').getByRole('button',{name,exact:true}).click();};
- await page.goto('https://localhost/#account');await page.getByRole('tab',{name:'Profile',exact:true}).waitFor();
+ await page.goto('https://localhost/#account');await page.locator('.account-profile-overview').waitFor();
  await nav('Describe a need');await page.locator('#need-description').fill('I need a reliable local repair service.');await page.locator('#need-area').fill('Yaba');await page.locator('#need-category').selectOption('Repairs and services');await button('Review need').click();
  await button('Submit for moderation').click();await page.getByText('This project is designed for adults aged 18 and above.',{exact:true}).waitFor();assert.equal(needCalls,0);
  await page.getByRole('checkbox',{name:/I confirm I am aged 18 or older/}).check();await page.getByRole('checkbox',{name:/I agree to submit this request for review/}).check();await button('Submit for moderation').click();await page.getByText('Temporary submission failure. Please retry.',{exact:true}).waitFor();assert.equal(await page.getByRole('heading',{name:'Your request was submitted.'}).count(),0);
