@@ -11,6 +11,7 @@ Before any UI or Android-related work, read:
 3. `ANDROID_UX_RULES.md`
 4. `TYPOGRAPHY.md`
 5. `MICROCOPY_RULES.md`
+6. `NOTIFICATION_AND_PLATFORM_RULES.md`
 
 Also read the screen-specific requirements and inspect the current implementation of the screen being changed. If a relevant skill or reference file is not present or accessible, say so; never claim to have read it or invent its contents.
 
@@ -43,8 +44,9 @@ Apply rules in this order:
 1. `ANDROID_TOKENS.md` is authoritative for existing colors and typography references. Do not invent missing tokens.
 2. Screen-specific requirements govern that screen's layout and behavior.
 3. `MICROCOPY_RULES.md` governs all visible text and overrides generated copy, including placeholders.
-4. Motion restraint rules in `ANDROID_UX_RULES.md`.
-5. General design guidance, only where available and compatible with this repository's architecture.
+4. `NOTIFICATION_AND_PLATFORM_RULES.md` governs system/in-app notifications, screenshot privacy, permissions, accessibility, connectivity, lifecycle, and first-run behavior.
+5. Motion restraint rules in `ANDROID_UX_RULES.md`.
+6. General design guidance, only where available and compatible with this repository's architecture.
 
 The actual Capacitor/React stack always takes precedence over guidance written for Compose. If two project documents conflict, report the conflict instead of silently choosing or inventing a rule.
 
@@ -54,6 +56,10 @@ The actual Capacitor/React stack always takes precedence over guidance written f
 - Every interactive control must perform a real action or state change.
 - Use accessible touch targets, keyboard support, visible focus, and semantic elements.
 - Async screens must handle loading, empty, error, and offline states where applicable.
+- Keep Android system notifications separate from the React notification center; use existing Capacitor plugins and validated real-route deep links.
+- Request runtime permissions only in response to the relevant user action, never at app launch or during onboarding.
+- Enforce screenshot privacy and sensitive-screen protection in the Java host through the existing bridge/storage design; never attempt window-flag changes from React.
+- Follow `NOTIFICATION_AND_PLATFORM_RULES.md` for accessibility, connectivity, lifecycle, and first-run behavior.
 - Loading uses skeletons, shimmer, or a small inline spinner; never a visible internal timer.
 - Errors must use human-readable copy and a working next action.
 - Preserve entered data when practical and safe.
