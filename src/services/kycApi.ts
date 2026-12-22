@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 export type KycDocument={id:string;kind:string;received_at:string|null;purged_at:string|null};
-export type KycApplication={id:string;user_id?:string;date_of_birth?:string|null;full_name:string;category:'individual'|'artisan'|'trader';occupation:string;state_claim:'origin'|'residence';state_name:string;lga:string;status:string;decision_reason:string|null;retain_until:string;documents:KycDocument[]};
+export type KycApplication={id:string;user_id?:string;date_of_birth?:string|null;full_name:string;category:'individual'|'artisan'|'trader';occupation:string;state_claim:'origin'|'residence';state_name:string;lga:string;status:string;decision_reason:string|null;retain_until:string;reviewed_at?:string|null;submitted_at?:string|null;created_at?:string;documents:KycDocument[]};
 export async function kycAction<T>(body:Record<string,unknown>):Promise<T>{
  if(!supabase)throw new Error('Account services are unavailable.');
  const {data,error}=await supabase.functions.invoke('kyc-api',{body,timeout:20000});

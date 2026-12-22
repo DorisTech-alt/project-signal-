@@ -41,7 +41,7 @@ Deno.serve(async req=>{
   const staff=['queue','review','read_document','purge'].includes(action);
   if(staff){requireStaffSession(roles,aal);if(!roles.some(r=>['admin','support'].includes(r)))throw new HttpError(403,'Identity reviewer access is required.');await consumeLimit(admin,`user:${user.id}`,'api:admin');}
   if(action==='mine'){
-   const {data,error}=await admin.from('kyc_applications').select('id,full_name,category,occupation,state_claim,state_name,lga,status,submitted_at,decision_reason,retain_until,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(10);if(error)throw new Error('Application lookup failed');
+   const {data,error}=await admin.from('kyc_applications').select('id,full_name,category,occupation,state_claim,state_name,lga,status,submitted_at,reviewed_at,decision_reason,retain_until,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(10);if(error)throw new Error('Application lookup failed');
    const results=[];for(const a of data??[]){const docs=await admin.from('kyc_documents').select('id,kind,received_at,purged_at').eq('application_id',a.id).eq('active',true);if(docs.error)throw new Error('Documents unavailable');results.push({...a,documents:docs.data??[]});}return jsonResponse({data:results},200,req);
   }
   if(action==='start'){

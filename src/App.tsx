@@ -7,7 +7,7 @@ import NotificationInbox from './components/NotificationInbox';
 import type { AppNotice } from './services/messagingApi';
 import {disableDeviceNotifications,enableDeviceNotifications,isAndroidDevice} from './lib/deviceNotifications';
 import {resetMessagingCooldown} from './services/messagingApi';
-import KycPanel from './components/KycPanel';
+import KycEntryScreen from './components/KycEntryScreen';
 import KycReview from './components/KycReview';
 import StudentVerificationPanel from './components/StudentVerificationPanel';
 import StudentVerificationReview from './components/StudentVerificationReview';
@@ -375,7 +375,7 @@ function App() {
             {screen === 'provider' && <ProviderScreen onViewRules={() => navTo('privacy')} backendConfigured={isSupabaseConfigured} signedIn={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to access an approved provider account.'), 0); }} />}
             {screen === 'trust' && <TrustScreen onShowTips={() => setShowTips((value) => !value)} showTips={showTips} />}
             {screen === 'privacy' && <PrivacyScreen onBack={() => navTo('home')} backendConfigured={isSupabaseConfigured} hasAccount={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to submit or review your privacy requests.'), 0); }} />}
-            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<><AccountScreen user={currentUser} busy={accountBusy} message={accountMessage} onSignOut={handleSignOut} onExplore={()=>navTo('home')}/><AccountSections initialTab={accountTab} onSensitiveRoute={setProtectedForRoute} profile={<><ContactSettings/><InteractionSettings/></>} security={<><AccountSecurity/><ChangePassword/></>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycPanel/></>} staff={<><AdminConsole/><StudentVerificationReview/><KycReview/></>}/></>:<AuthAccess initialMode={authMode} onSensitiveRoute={setProtectedForRoute} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
+            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<><AccountScreen user={currentUser} busy={accountBusy} message={accountMessage} onSignOut={handleSignOut} onExplore={()=>navTo('home')}/><AccountSections initialTab={accountTab} onSensitiveRoute={setProtectedForRoute} profile={<><ContactSettings/><InteractionSettings/></>} security={<><AccountSecurity/><ChangePassword/></>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycEntryScreen/></>} staff={<><AdminConsole/><StudentVerificationReview/><KycReview/></>}/></>:<AuthAccess initialMode={authMode} onSensitiveRoute={setProtectedForRoute} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
             {(['services', 'communities', 'news', 'earn', 'crypto'] as const).includes(screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto') && <ProductAreaScreen key={`${screen}:${currentUser?.id ?? 'guest'}`} area={screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto'} user={currentUser} onBack={() => navTo('home')} onExplore={() => navTo('explore')} onCreate={() => navTo('create')} onAccount={() => navTo('account')} />}
 
 
