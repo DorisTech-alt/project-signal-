@@ -301,7 +301,7 @@ function App() {
   }
 
   const content = (
-    <div className={`site-shell ${screen==='account'&&!currentUser?'auth-mode':''}`}>
+    <div className={`site-shell ${['account','settings'].includes(screen)&&!currentUser?'auth-mode':''}`}>
       <HelpDialog topic={helpTopic ?? (['create','review','submitted','explore','proposal'].includes(screen)?'requests':screen==='contact'?'privacy':screen)} open={helpOpen} onClose={()=>setHelpOpen(false)} onIntroduction={openIntroduction}/>
       {!isSupabaseConfigured && <div className="prototype-banner" role="status"><span className="banner-dot"/><strong>Some features are unavailable</strong><span>Please try again later.</span></div>}
       <div className="app-frame">
