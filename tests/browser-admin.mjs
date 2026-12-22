@@ -13,7 +13,7 @@ const backendUrl=process.env.VITE_SUPABASE_URL || 'https://gnzjjlwkzouppyrmxtoq.
  await ctx.addInitScript('localStorage.setItem("sb-gnzjjlwkzouppyrmxtoq-auth-token",'+JSON.stringify(JSON.stringify(session()))+')');
  await ctx.route('https://localhost/**',async route=>{let p=new URL(route.request().url()).pathname;await route.fulfill({path:path.resolve(root,'.'+(p==='/'?'/index.html':p))});});
  await ctx.route(`${backendUrl}/**`,async route=>{
-  const corsHeaders={'access-control-allow-origin':'https://localhost','access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,PUT,PATCH,DELETE,OPTIONS','access-control-allow-headers':'authorization, apikey, content-type, x-client-info'};
+  const corsHeaders={'access-control-allow-origin':'https://localhost','access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,PUT,PATCH,DELETE,OPTIONS','access-control-allow-headers':'*'};
   if(route.request().method()==='OPTIONS'){await route.fulfill({status:204,headers:corsHeaders});return;}
   const u=new URL(route.request().url());let result={};
   if(u.pathname.endsWith('/device-access'))result={verified:true};
@@ -22,7 +22,7 @@ const backendUrl=process.env.VITE_SUPABASE_URL || 'https://gnzjjlwkzouppyrmxtoq.
   else if(u.pathname.endsWith('/factors')){const factor={id:'20000000-0000-4000-8000-000000000001',factor_type:'totp',status:'verified',friendly_name:'Test authenticator'};result={all:[factor],totp:[factor]};}
   else if(u.pathname.endsWith('/aal'))result={currentLevel:aal,nextLevel:'aal2'};
   else if(u.pathname.endsWith('/verify')){aal='aal2';result=session();}
-  else if(u.pathname.endsWith('/product-api'))result={data:{roles:['requester','admin'],aal,reports:[],privacyRequests:[],audit:[]}};
+  else if(u.pathname.includes('/product-api'))result={data:{roles:['requester','admin'],aal,reports:[],privacyRequests:[],audit:[]}};
   else result=[];
   await route.fulfill({status:200,headers:{...corsHeaders,'content-type':'application/json'},body:JSON.stringify(result)});
  });
