@@ -26,15 +26,16 @@ try {
     grant execute on function auth.uid() to anon,authenticated,service_role;`);
   const migrations = new URL('../supabase/migrations/', import.meta.url);
   for (const file of (await readdir(migrations)).filter(f => f.endsWith('.sql')).sort()) {
-    if (file === '20261222170000_kyc_document_correction.sql') {
-      await db.exec(`create schema storage;
-        create table storage.buckets(id text primary key,name text not null,public boolean not null,file_size_limit bigint,allowed_mime_types text[]);
-        create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text not null,name text not null,owner_id text,metadata jsonb not null default '{}'::jsonb,created_at timestamptz not null default now());
-        alter table storage.objects enable row level security;
-        grant usage on schema storage to authenticated,service_role;
-        grant insert,select on storage.objects to authenticated,service_role;
-        create function storage.foldername(p_name text) returns text[] language sql immutable as $ select case when strpos(p_name,'/')=0 then array[]::text[] else string_to_array(regexp_replace(p_name,'/[^/]*
-  await db.exec(`insert into auth.users(id) values('${member}'),('${author}'),('${moderator}'),('${revokedMember}');
+    await db.exec(await readFile(new URL(file, migrations), 'utf8'));
+    console.log(`Migration passed: ${file}`);
+  }
+  await db.exec(`create schema storage;
+    create table storage.buckets(id text primary key,name text not null,public boolean not null,file_size_limit bigint,allowed_mime_types text[]);
+    create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text not null,name text not null,owner_id text,metadata jsonb not null default '{}'::jsonb,created_at timestamptz not null default now());
+    alter table storage.objects enable row level security;
+    grant usage on schema storage to authenticated,service_role;
+    grant insert,select on storage.objects to authenticated,service_role;
+    create function storage.foldername(p_name text) returns text[] language sql immutable as $ select case when strpos(p_name,'/')=0 then array[]::text[] else string_to_array(regexp_replace(p_name,'/[^/]*
     update auth.users set email_confirmed_at=now();
     insert into auth.sessions(id,user_id) values('60000000-0000-4000-8000-000000000001','${member}');
     insert into public.verified_app_sessions values('60000000-0000-4000-8000-000000000001','${member}',encode(extensions.digest('fixture-password-hash','sha256'),'hex'),now()+interval '1 day');
@@ -356,11 +357,14 @@ try {
     select set_config('request.jwt.claims','{"sub":"${moderator}","session_id":"${reviewerSession}","aal":"aal2"}',false);
     select public.kyc_request_resubmission('${correctionSubmission}','portrait','The portrait photo is too dark.');
     select public.kyc_request_resubmission('${correctionSubmission}','nin_evidence','The ID details are not readable.');`);
+  await db.exec(`reset role;`);
   await equal(`select status from public.kyc_submissions where id='${correctionSubmission}'`,'resubmission_requested','reviewer flags keep correction state open');
   await equal(`select count(*)::int from public.kyc_documents where submission_id='${correctionSubmission}' and status='flagged'`,2,'only selected documents are flagged');
-  await db.exec(`reset role;
+  await db.exec(`set role authenticated;
     select set_config('request.jwt.claim.sub','${member}',false);
-    select set_config('request.jwt.claims','{"sub":"${member}","session_id":"60000000-0000-4000-8000-000000000001","aal":"aal1"}',false);`);
+    select set_config('request.jwt.claims','{"sub":"${member}","session_id":"60000000-0000-4000-8000-000000000001","aal":"aal1"}',false);
+    select public.kyc_get_submission();`);
+  await db.exec(`reset role;`);
   await equal(`select public.kyc_get_submission()->'submission'->>'status'`,'resubmission_requested','applicant reads own correction state');
   await equal(`select jsonb_array_length(public.kyc_get_submission()->'documents')`,3,'applicant receives per-document statuses');
   const portraitPath = `${member}/${correctionSubmission}/portrait/fixture-portrait.png`;
@@ -370,25 +374,26 @@ try {
       values('72000000-0000-4000-8000-000000000001','kyc-documents','${portraitPath}','${member}','{"mimetype":"image/png","size":100}'),
             ('72000000-0000-4000-8000-000000000002','kyc-documents','${ninPath}','${member}','{"mimetype":"image/png","size":100}');`);
   await rejects(`insert into storage.objects(id,bucket_id,name,owner_id,metadata)
-    values('72000000-0000-4000-8000-000000000003','kyc-documents','${author}/${correctionSubmission}/portrait/other-user.png','${author}','{"mimetype":"image/png","size":100}')`,
-    '42501','storage policy blocks another user's folder');
-  await equal(`select public.kyc_submit_correction('${correctionSubmission}','portrait','${portraitPath}')->>'status'`,'resubmission_requested','first replacement leaves other flagged items open');
+    values('72000000-0000-4000-8000-000000000003','kyc-documents','${author}/${correctionSubmission}/portrait/other-user.png','${author}','{"mimetype":"image/png","size":100}')`,'42501','storage policy blocks another user folder');
+  await db.exec(`reset role;`);
+  await db.exec(`set role authenticated; select public.kyc_submit_correction('${correctionSubmission}','portrait','${portraitPath}');`);
+  await db.exec(`reset role;`);
+  await equal(`select status from public.kyc_submissions where id='${correctionSubmission}'`,'resubmission_requested','first replacement leaves other flagged items open');
   await equal(`select count(*)::int from public.kyc_documents where submission_id='${correctionSubmission}' and status='flagged'`,1,'first correction updates one flagged row');
   await equal(`select status from public.kyc_documents where submission_id='${correctionSubmission}' and document_type='state_evidence'`,'accepted','accepted evidence remains untouched');
-  await equal(`select public.kyc_submit_correction('${correctionSubmission}','nin_evidence','${ninPath}')->>'status'`,'pending','final replacement returns submission to pending');
+  await db.exec(`set role authenticated; select public.kyc_submit_correction('${correctionSubmission}','nin_evidence','${ninPath}');`);
+  await db.exec(`reset role;`);
+  await equal(`select status from public.kyc_submissions where id='${correctionSubmission}'`,'pending','final replacement returns submission to pending');
   await equal(`select submission_version from public.kyc_submissions where id='${correctionSubmission}'`,3,'each document replacement increments version');
   await equal(`select count(*)::int from public.kyc_documents where submission_id='${correctionSubmission}' and status='flagged'`,0,'all requested documents are replaced');
   await equal(`select storage_bucket from public.kyc_documents where submission_id='${correctionSubmission}' and document_type='portrait'`,'kyc-documents','replacement points to private correction bucket');
   await equal(`select status from public.kyc_applications where id='${correctionApplication}'`,'submitted','legacy applicant state aligns after correction');
-  await db.exec(`reset role;`);
   console.log(`Database regression checks passed: ${checks}. Embedded PostgreSQL; Supabase Auth contract stubbed. Hosted integration and concurrent sessions require staging.`);
 } finally { await db.close(); }
 ,''),'/') end $;
-        create function auth.jwt() returns jsonb language sql stable as $ select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb) $;`);
-    }
-    await db.exec(await readFile(new URL(file, migrations), 'utf8'));
-    console.log(`Migration passed: ${file}`);
-  }
+    create function auth.jwt() returns jsonb language sql stable as $ select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb) $;
+    insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('kyc-documents','kyc-documents',false,4194304,array['image/jpeg','image/png','image/webp']);
+    create policy kyc_upload_own_folder on storage.objects for insert to authenticated with check (bucket_id='kyc-documents' and (storage.foldername(name))[1]=auth.jwt()->>'sub');`);
   await db.exec(`insert into auth.users(id) values('${member}'),('${author}'),('${moderator}'),('${revokedMember}');
     update auth.users set email_confirmed_at=now();
     insert into auth.sessions(id,user_id) values('60000000-0000-4000-8000-000000000001','${member}');
