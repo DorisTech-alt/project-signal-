@@ -228,7 +228,7 @@ button:disabled { cursor: wait; opacity: .6; }
 .auth-caption{color:#64776f;font-size:13px;line-height:1.6;margin:0 0 25px;overflow-wrap:anywhere}
 .auth-caption b{font-weight:600;color:#284c3c}
 .auth-form{display:grid;gap:19px}
-.auth-form label{display:grid;gap:9px;font-size:12px;font-weight:650;color:#2c493b}
+.auth-form label{display:grid;gap:9px;font-size:12px;font-weight:650;color:var(--ink)}
 .auth-account-type{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;padding:0;border:0;min-width:0}
 .auth-account-type legend{grid-column:1/-1;margin-bottom:9px;font-size:12px;font-weight:650;color:#2c493b}
 .auth-account-type label{display:flex;align-items:center;gap:8px;min-height:44px;padding:10px;border:1px solid #dce8e0;border-radius:11px;background:#fbfdfc;font-size:12px}
@@ -816,3 +816,66 @@ button:disabled { cursor: wait; opacity: .6; }
 
 /* Community directory photography and notification destinations */
 .community-cover-image{display:block;width:100%;height:168px;object-fit:cover;border-radius:15px;background:#edf3ef;transition:transform .35s ease,filter .35s ease}.community-directory-card{overflow:hidden;padding:12px}.community-directory-card>.community-cover-image{height:150px;margin-bottom:3px}.community-directory-card:hover>.community-cover-image{filter:saturate(1.08);transform:scale(1.015)}.community-channel-cover{height:220px;margin:0 0 12px;border-radius:14px}.notice-open-button{display:block;width:100%;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}.notice-open-copy{display:grid;gap:6px}.notice-open-copy>b{font-size:14px;color:var(--ink)}.notice-open-copy>span{font-size:12px;line-height:1.65;color:var(--muted)}.notice-open-copy>small{font-size:10px;color:var(--muted)}.notice-open-copy>em{font-size:11px;font-style:normal;font-weight:800;color:#247657}.notice-open-button:focus-visible{outline:3px solid rgba(35,130,95,.35);outline-offset:5px;border-radius:8px}.notice-card.unread .notice-open-copy>b{color:#175f46}.notice-card .notice-open-copy>em{transition:transform .2s ease}.notice-card:hover .notice-open-copy>em{transform:translateX(3px)}@media(max-width:620px){.community-cover-image{height:138px}.community-channel-cover{height:175px}}@media(prefers-reduced-motion:reduce){.community-cover-image,.notice-open-copy>em{transition:none!important}}
+
+
+/* Email verification code entry */
+.auth-code-field{
+ display:grid;
+ gap:9px;
+ min-width:0;
+ margin:0;
+ padding:0;
+ border:0
+}
+.auth-code-field legend{
+ margin:0;
+ padding:0;
+ color:var(--ink);
+ font-size:12px;
+ font-weight:650
+}
+.auth-code-inputs{
+ display:grid;
+ gap:inherit;
+ min-width:0
+}
+.auth-code-inputs[data-code-length="6"]{
+ grid-template-columns:repeat(6,minmax(0,1fr))
+}
+.auth-code-inputs[data-code-length="8"]{
+ grid-template-columns:repeat(8,minmax(0,1fr))
+}
+.auth-form .auth-code{
+ height:58px;
+ min-width:0;
+ padding:12px 0;
+ text-align:center;
+ letter-spacing:normal;
+ font-family:ui-monospace,monospace;
+ font-size:clamp(17px,4.5vw,24px);
+ font-variant-numeric:tabular-nums
+}
+.email-verification-form .auth-submit{
+ justify-content:center;
+ gap:10px
+}
+.email-verification-spinner{
+ display:inline-block;
+ width:14px;
+ height:14px;
+ flex:0 0 14px;
+ border:2px solid currentColor;
+ border-right-color:transparent;
+ border-radius:50%;
+ animation:email-verification-spin 400ms linear infinite
+}
+@keyframes email-verification-spin{
+ to{transform:rotate(360deg)}
+}
+.email-verification-resend[data-highlighted="true"]{
+ font-weight:800;
+ text-decoration:underline
+}
+@media(prefers-reduced-motion:reduce){
+ .email-verification-spinner{animation:none}
+}
