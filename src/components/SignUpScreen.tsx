@@ -117,10 +117,11 @@ export default function SignUpScreen({
               maxLength={128}
               value={password}
               disabled={isSubmitting}
+              aria-describedby="signup-password-help"
               onChange={(event) => onPasswordChange(event.currentTarget.value)}
             />
-            <small className="auth-field-help">Use at least 8 characters.</small>
           </label>
+          <small id="signup-password-help" className="auth-field-help">Use at least 8 characters.</small>
 
           <button
             type="submit"
