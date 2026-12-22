@@ -36,7 +36,7 @@ await page.waitForTimeout(850);
 await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.boot-track span').evaluate(e=>getComputedStyle(e).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});
 if(process.env.SPLASH_SCREENSHOT)await page.screenshot({path:process.env.SPLASH_SCREENSHOT});
 releaseModules();await page.locator('#boot-splash').waitFor({state:'detached'});assert.equal(await page.locator('#root').getAttribute('inert'),null);
-await page.getByLabel('Email address',{exact:true}).fill(user.email);await page.getByLabel('Password',{exact:true}).fill('correct-password');await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.getByRole('heading',{name:'Account access',exact:true}).waitFor();
+await page.getByLabel('Email address',{exact:true}).fill(user.email);await page.getByLabel('Password',{exact:true}).fill('correct-password');await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.getByRole('tab',{name:'Profile',exact:true}).waitFor();
 
 await page.clock.fastForward(299000);
 assert.equal(await page.getByRole('heading',{name:'Welcome back',exact:true}).count(),0);
