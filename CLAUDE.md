@@ -1,0 +1,3 @@
+# Project Signal instructions
+
+Before making changes, read the repository-root `AGENTS.md` and all required documents listed there. Treat those instructions as mandatory. In particular, follow `MICROCOPY_RULES.md` for every visible string and preserve the verified Java + Capacitor + React/TypeScript + XML architecture. Do not generate Compose UI or invent colors, typography, or spacing tokens. Inspect the current source before editing, and run relevant checks before reporting completion.
