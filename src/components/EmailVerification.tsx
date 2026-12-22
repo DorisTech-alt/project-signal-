@@ -53,11 +53,16 @@ export default function EmailVerification({
   const [digits, setDigits] = useState<string[]>(() =>
     Array.from({ length: codeLength }, () => ''),
   );
+  const [resendRequested, setResendRequested] = useState(false);
 
   useEffect(() => {
     setDigits(Array.from({ length: codeLength }, () => ''));
     inputs.current[0]?.focus();
   }, [codeLength]);
+
+  useEffect(() => {
+    if (!isResending) setResendRequested(false);
+  }, [isResending]);
 
   const code = digits.join('');
 
@@ -243,7 +248,7 @@ export default function EmailVerification({
               code.length !== codeLength
             }
           >
-            {isSubmitting && !isResending && (
+            {isSubmitting && !resendRequested && (
               <span
                 className="email-verification-spinner"
                 aria-hidden="true"
@@ -265,12 +270,13 @@ export default function EmailVerification({
                 isOffline
               }
               onClick={() => {
+                setResendRequested(true);
                 setDigits(Array.from({ length: codeLength }, () => ''));
                 inputs.current[0]?.focus();
                 onResend();
               }}
             >
-              {isResending && (
+              {isResending && resendRequested && (
                 <span
                   className="email-verification-spinner"
                   aria-hidden="true"
