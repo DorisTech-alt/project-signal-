@@ -37,7 +37,7 @@ await context.route('https://localhost/**', route => {
  assert.equal(await page.getByText('Not connected',{exact:true}).count(),0);
  assert.equal(await page.getByText('Preview only',{exact:true}).count(),0);
  failReviews=true;
- const initialMobileNav=page.getByRole('navigation',{name:'Mobile navigation'});await initialMobileNav.getByRole('button',{name:'More navigation options',exact:true}).click();await page.locator('#primary-navigation').getByRole('button',{name:'Services',exact:true}).click();
+ await page.getByRole('button',{name:'Open navigation',exact:true}).click();await page.locator('.side-nav').getByRole('button',{name:'Services',exact:true}).click();
  await page.getByRole('heading',{name:'Yaba Repairs',exact:true}).waitFor();
  await page.getByRole('alert').filter({hasText:'Reviews:'}).waitFor();
  assert.equal(await page.locator('.product-area-hero,.product-area-list').count(),0);
@@ -50,11 +50,10 @@ await context.route('https://localhost/**', route => {
  await page.getByRole('heading',{name:'Yaba Repairs',exact:true}).waitFor();
  await page.getByRole('alert').waitFor({state:'hidden'});
  failServices=true;
- const mobileNav=page.getByRole('navigation',{name:'Mobile navigation'});
- await mobileNav.getByRole('button',{name:'More navigation options'}).click();
- await page.locator('#primary-navigation').getByRole('button',{name:'News',exact:true}).click();
+ await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+ await page.locator('.side-nav').getByRole('button',{name:'News',exact:true}).click();
  await page.getByText('Local market opens',{exact:true}).waitFor();
- await mobileNav.getByRole('button',{name:'More navigation options',exact:true}).click();await page.locator('#primary-navigation').getByRole('button',{name:'Services',exact:true}).click();
+ await page.getByRole('button',{name:'Open navigation',exact:true}).click();await page.locator('.side-nav').getByRole('button',{name:'Services',exact:true}).click();
  await page.getByRole('alert').filter({hasText:'Services:'}).waitFor();
  assert.equal(await page.getByText('No approved service listings yet.',{exact:false}).count(),0,'Failed feed must not appear empty');
  failServices=false;
