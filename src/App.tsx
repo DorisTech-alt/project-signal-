@@ -41,7 +41,7 @@ import {
   Bell, MessageCircle, Activity, ArrowLeft, ArrowRight, BadgeCheck, Flag,
   BriefcaseBusiness, ChevronDown, CircleHelp, ClipboardCheck,
   Clock3, Compass, FileText, Home, Info, LockKeyhole,
-  MapPin, Menu, Plus, Search, ShieldCheck, Users, X, Store, UsersRound, Newspaper, HandCoins, Link2,
+  MapPin, Menu, Plus, Search, ShieldCheck, Settings, UserRound, Users, X, Store, UsersRound, Newspaper, HandCoins, Link2,
 } from 'lucide-react';
 
 type Screen = 'home' | 'create' | 'explore' | 'proposal' | 'contact' | 'provider' | 'trust' | 'privacy' | 'account' | 'services' | 'communities' | 'news' | 'earn' | 'crypto' | 'messages' | 'notifications' | 'social';
@@ -72,6 +72,14 @@ const navItems: { key: Screen; label: string; icon: typeof Home }[] = [
   { key: 'messages', label: 'Messages', icon: MessageCircle },
   { key: 'notifications', label: 'Notifications', icon: Bell },
   { key: 'trust', label: 'Trust & safety', icon: ShieldCheck },
+  { key: 'privacy', label: 'Privacy & controls', icon: LockKeyhole },
+  { key: 'account', label: 'Settings', icon: Settings },
+];
+const navGroups: { label: string; keys: Screen[]; help?: boolean }[] = [
+  { label: 'Primary', keys: ['home', 'social', 'services', 'communities'] },
+  { label: 'Create & explore', keys: ['explore', 'create', 'provider'] },
+  { label: 'Work & content', keys: ['news', 'messages', 'notifications'] },
+  { label: 'Account', keys: ['earn', 'crypto', 'account', 'trust', 'privacy'], help: true },
 ];
 
 function App() {
@@ -87,6 +95,9 @@ function App() {
   const [notice, setNotice] = useState('');
   const noticeTimer = useRef<number>();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuOpenRef = useRef(false);
+  const menuHistoryOpenRef = useRef(false);
+  const closingDrawerRef = useRef(false);
   const menuScrollY = useRef(0);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const navigationRef = useRef<HTMLElement>(null);
@@ -97,6 +108,30 @@ function App() {
   const [authLoading, setAuthLoading] = useState(Boolean(supabase));
   const [helpOpen,setHelpOpen]=useState(false);
   const [helpTopic,setHelpTopic]=useState<string|undefined>();
+  const updateMobileMenu = (open: boolean) => {
+    mobileMenuOpenRef.current = open;
+    setMobileMenuOpen(open);
+  };
+  const openMobileMenu = () => {
+    if (mobileMenuOpenRef.current) return;
+    // Keep the drawer on its own history entry so Android/system Back closes it.
+    window.history.pushState({ screen, mobileMenu: true }, '', `#${screen}`);
+    menuHistoryOpenRef.current = true;
+    updateMobileMenu(true);
+  };
+  const closeMobileMenu = () => {
+    if (!mobileMenuOpenRef.current) return;
+    if (menuHistoryOpenRef.current) {
+      menuHistoryOpenRef.current = false;
+      closingDrawerRef.current = true;
+      window.history.back();
+    }
+    updateMobileMenu(false);
+  };
+  const toggleMobileMenu = () => {
+    if (mobileMenuOpenRef.current) closeMobileMenu();
+    else openMobileMenu();
+  };
   useEffect(() => {
     if (!mobileMenuOpen) {
       if (wasMenuOpen.current) menuButtonRef.current?.focus({ preventScroll: true });
@@ -113,7 +148,7 @@ function App() {
     body.style.width = '100%';
     body.style.overflow = 'hidden';
     navigationRef.current?.querySelector<HTMLButtonElement>('.side-nav-item')?.focus({ preventScroll: true });
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setMobileMenuOpen(false); };
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') closeMobileMenu(); };
     window.addEventListener('keydown', closeOnEscape);
     return () => {
       window.removeEventListener('keydown', closeOnEscape);
@@ -156,23 +191,49 @@ function App() {
     // Preserve a valid incoming deep link (for example /#account) on first load.
     window.history.replaceState({ screen }, '', `#${screen}`);
     const onBack = (event: PopStateEvent) => {
+      // Back/close performed by our own drawer close helper: consume it.
+      if (closingDrawerRef.current) {
+        closingDrawerRef.current = false;
+        updateMobileMenu(false);
+        return;
+      }
+      // System Back while the drawer is open closes the drawer and stays on screen.
+      if (menuHistoryOpenRef.current) {
+        menuHistoryOpenRef.current = false;
+        updateMobileMenu(false);
+        return;
+      }
       const next = (event.state?.screen as Screen) ?? 'home';
       void setProtectedForRoute(next === 'earn' ? 'payment' : next).catch(() => {});
       setScreen(next);
-      setMobileMenuOpen(false); setNotice(''); window.setTimeout(() => window.scrollTo({top:0,behavior:'instant'}), 0);
+      updateMobileMenu(false); setNotice(''); window.setTimeout(() => window.scrollTo({top:0,behavior:'instant'}), 0);
     };
     window.addEventListener('popstate', onBack);
     return () => window.removeEventListener('popstate', onBack);
   }, []);
 
   const setRoute = (next: Screen) => {
+    const drawerOpen = mobileMenuOpenRef.current;
+    const routeChanged = next !== screen;
     void setProtectedForRoute(next === 'earn' ? 'payment' : next).catch(() => {});
-    if (next !== screen) window.history.pushState({ screen: next }, '', `#${next}`);
+    if (routeChanged) {
+      if (drawerOpen && menuHistoryOpenRef.current) {
+        // Replace the drawer entry so Back from the new screen returns to the previous screen.
+        window.history.replaceState({ screen: next }, '', `#${next}`);
+        menuHistoryOpenRef.current = false;
+      } else {
+        window.history.pushState({ screen: next }, '', `#${next}`);
+      }
+    }
     setScreen(next);
     setNotice('');
-    setMobileMenuOpen(false);
-    if (mobileMenuOpen) window.setTimeout(() => window.scrollTo({ top: 0, behavior: 'instant' }), 0);
-    else window.scrollTo({ top: 0, behavior: 'instant' });
+    if (drawerOpen) {
+      if (routeChanged) updateMobileMenu(false);
+      else closeMobileMenu();
+      window.setTimeout(() => window.scrollTo({ top: 0, behavior: 'instant' }), 0);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
   };
   const toast = (message: string) => {
     setNotice(message);
@@ -212,7 +273,7 @@ function App() {
     setSocialTarget(null);
     setAccountTab('profile');
     setPrivacyRequestType('access');
-    setMobileMenuOpen(false);
+    closeMobileMenu();
     setHelpOpen(false);
     setAuthMode('login');
     setRoute('account');
@@ -271,28 +332,30 @@ function App() {
           </button>
           <div className="topbar-actions">
             <button type="button" className="icon-button" onClick={()=>navTo('notifications')} aria-label="Open notifications"><Bell size={18}/></button>
-            <button type="button" className="icon-button help-button" onClick={() => setHelpOpen(true)} aria-label="Open help"><CircleHelp size={18} /></button>
-            <button type="button" className="profile-button" onClick={() => navTo('account')} aria-label="Open account and sign-in"><span>{currentUser?.email?.slice(0, 2).toUpperCase() ?? 'PS'}</span><ChevronDown size={13} /></button>
-            <button ref={menuButtonRef} type="button" className="icon-button menu-button" onClick={() => setMobileMenuOpen((open) => !open)} aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileMenuOpen} aria-controls="primary-navigation">{mobileMenuOpen ? <X size={19} /> : <Menu size={19} />}</button>
+            <button type="button" className="profile-button" onClick={() => navTo('account')} aria-label="Open account and sign-in">{currentUser?.email ? <span>{currentUser.email.slice(0, 2).toUpperCase()}</span> : <UserRound size={18} aria-hidden="true" />}<ChevronDown className="profile-chevron" size={13} aria-hidden="true" /></button>
+            <button ref={menuButtonRef} type="button" className="icon-button menu-button" onClick={toggleMobileMenu} aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileMenuOpen} aria-controls="primary-navigation">{mobileMenuOpen ? <X size={19} /> : <Menu size={19} />}</button>
           </div>
         </header>
 
         <div className="layout">
           <aside ref={navigationRef} id="primary-navigation" className={`sidebar ${mobileMenuOpen ? 'sidebar-open' : ''}`} aria-label="Primary navigation" role={mobileMenuOpen ? 'dialog' : undefined} aria-modal={mobileMenuOpen || undefined}>
-            <div className="sidebar-label">MENU</div>
             <nav className="side-nav">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const active = screen === item.key || (screen === 'proposal' && item.key === 'explore') || (screen === 'contact' && item.key === 'explore');
-                return <button type="button" key={item.key} className={`side-nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => navTo(item.key)}><Icon size={18} strokeWidth={1.9} /><span>{item.label}</span></button>;
-              })}
+              {navGroups.map((group) => (
+                <div className="side-nav-group" key={group.label}>
+                  <div className="side-nav-label">{group.label}</div>
+                  {group.keys.map((key) => {
+                    const item = navItems.find((entry) => entry.key === key);
+                    if (!item) return null;
+                    const Icon = item.icon;
+                    const active = screen === item.key || (screen === 'proposal' && item.key === 'explore') || (screen === 'contact' && item.key === 'explore');
+                    return <button type="button" key={item.key} className={`side-nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => navTo(item.key)}><Icon size={18} strokeWidth={1.9} aria-hidden="true" /><span>{item.label}</span></button>;
+                  })}
+                  {group.help && <button type="button" className="side-nav-item" onClick={() => { closeMobileMenu(); setHelpOpen(true); }}><CircleHelp size={18} strokeWidth={1.9} aria-hidden="true"/><span>Help</span></button>}
+                </div>
+              ))}
             </nav>
-            <div className="sidebar-divider" />
-            <button type="button" className="side-nav-item" onClick={() => { setHelpOpen(true); setMobileMenuOpen(false); }}><CircleHelp size={18}/><span>Help</span></button>
-            <button type="button" className={`side-nav-item ${screen === 'privacy' ? 'active' : ''}`} onClick={() => navTo('privacy')}><LockKeyhole size={18} strokeWidth={1.9} /><span>Privacy & controls</span></button>
-
           </aside>
-          {mobileMenuOpen && <button type="button" className="mobile-menu-backdrop" aria-label="Close navigation" onClick={() => setMobileMenuOpen(false)} />}
+          {mobileMenuOpen && <button type="button" className="mobile-menu-backdrop" aria-label="Close navigation" onClick={closeMobileMenu} />}
 
           <main className="main-content" key={`${screen}:${currentUser?.id ?? 'guest'}`} aria-labelledby="page-title">
             <div className="page-heading">
@@ -326,7 +389,7 @@ function App() {
             const active = screen === item.key || (screen === 'crypto' && item.key === 'earn');
             return <button type="button" key={item.key} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => navTo(item.key)}><Icon size={19} /><span>{item.label}</span></button>;
           })}
-          <button type="button" className={mobileMenuOpen || !['home', 'social', 'services', 'communities'].includes(screen) ? 'active' : ''} onClick={() => setMobileMenuOpen((open) => !open)} aria-expanded={mobileMenuOpen} aria-controls="primary-navigation" aria-label="More navigation options"><Menu size={19} /><span>More</span></button>
+          <button type="button" className={mobileMenuOpen || !['home', 'social', 'services', 'communities'].includes(screen) ? 'active' : ''} onClick={toggleMobileMenu} aria-expanded={mobileMenuOpen} aria-controls="primary-navigation" aria-label="More navigation options"><Menu size={19} /><span>More</span></button>
         </nav>
       </div>
       {notice && <div className="toast" role="status"><Info size={17} /><span>{notice}</span><button type="button" onClick={() => setNotice('')} aria-label="Dismiss notification"><X size={15} /></button></div>}
