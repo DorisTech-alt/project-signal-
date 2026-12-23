@@ -54,42 +54,55 @@ jobs:
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-onboarding.mjs
       - name: Browser test 02 - auth
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-auth.mjs
       - name: Browser test 03 - admin
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-admin.mjs
       - name: Browser test 04 - settings
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-settings.mjs
       - name: Browser test 05 - kyc
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-kyc.mjs
       - name: Browser test 06 - messaging
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-messaging.mjs
       - name: Browser test 07 - social photos
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-social-photos.mjs
       - name: Browser test 08 - social business
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-social-business.mjs
       - name: Browser test 09 - product
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-product.mjs
       - name: Browser test 10 - submissions
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-submissions.mjs
       - name: Browser test 11 - product actions
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-product-actions.mjs
       - name: Browser test 12 - reliability
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-reliability.mjs
       - name: Browser test 13 - screen guides
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-screen-guides.mjs
       - name: Browser test 14 - session lock
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-session-lock.mjs
       - name: Test the live dedicated account
