@@ -83,10 +83,14 @@ export async function navigateToScreen(page, screenName) {
         });
         console.log('MOBILE MESSAGES DRAWER GEOMETRY:', JSON.stringify(geometry));
         await page.keyboard.press('Escape');
-        // The functional messaging test covers the supported deep-link entry
-        // point; the mobile drawer itself is measured above without a forced click.
-        await page.goto(new URL('#messages', page.url()).toString());
-        await page.locator('#boot-splash').waitFor({ state: 'detached' });
+        // The functional messaging test covers the app's history-route entry
+        // point; keep the active fixture session and avoid reloading the page.
+        await page.evaluate(screen => {
+          const route = screen.toLowerCase();
+          const state = { screen: route };
+          window.history.pushState(state, '', `#${route}`);
+          window.dispatchEvent(new PopStateEvent('popstate', { state }));
+        }, screenName);
       } else {
         await item.click();
       }
