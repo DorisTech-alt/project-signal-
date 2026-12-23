@@ -53,7 +53,7 @@ assert.equal(await page.evaluate(()=>localStorage.getItem('signal:session-lock-u
 await page.getByLabel('Email address',{exact:true}).fill(user.email);await page.getByLabel('Password',{exact:true}).fill('correct-password');await page.getByRole('button',{name:'Sign in',exact:true}).click();
 await page.getByRole('heading',{name:'Account / Profile',exact:true}).waitFor();
 await page.clock.fastForward(240000);
-await page.getByRole('button',{name:'Security',exact:true}).click();await page.getByRole('heading',{name:'Security',exact:true}).waitFor();
+await page.locator('.settings-row').filter({hasText:/^Security/}).click();await page.getByRole('heading',{name:'Security',exact:true}).waitFor();
 await page.clock.fastForward(120000);
 assert.equal(await page.getByRole('heading',{name:'Welcome back',exact:true}).count(),0,'Real interaction resets inactivity deadline');
 await page.clock.fastForward(181000);
