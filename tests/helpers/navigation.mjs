@@ -91,6 +91,32 @@ export async function navigateToScreen(page, screenName) {
           window.history.pushState(state, '', `#${route}`);
           window.dispatchEvent(new PopStateEvent('popstate', { state }));
         }, screenName);
+
+        const moreButton = page.getByRole('button', { name: 'More navigation options', exact: true });
+        if (await moreButton.getAttribute('aria-expanded') === 'true') await moreButton.click();
+        await page.waitForFunction(() => {
+          const sidebar = document.querySelector('#primary-navigation');
+          const more = document.querySelector('.mobile-nav button[aria-controls="primary-navigation"]');
+          return sidebar && !sidebar.classList.contains('sidebar-open') &&
+            more?.getAttribute('aria-expanded') === 'false' &&
+            !document.body.classList.contains('mobile-menu-lock') &&
+            document.body.style.position !== 'fixed';
+        }, undefined, { timeout: 5000 });
+        const closedState = await page.evaluate(() => {
+          const sidebar = document.querySelector('#primary-navigation');
+          const more = document.querySelector('.mobile-nav button[aria-controls="primary-navigation"]');
+          return {
+            sidebarClass: sidebar?.className,
+            sidebarDisplay: sidebar ? getComputedStyle(sidebar).display : null,
+            sidebarVisibility: sidebar ? getComputedStyle(sidebar).visibility : null,
+            sidebarRect: sidebar ? (() => { const r = sidebar.getBoundingClientRect(); return {top:r.top,right:r.right,bottom:r.bottom,left:r.left}; })() : null,
+            moreExpanded: more?.getAttribute('aria-expanded'),
+            bodyPosition: document.body.style.position,
+            bodyTop: document.body.style.top,
+            menuLock: document.body.classList.contains('mobile-menu-lock'),
+          };
+        });
+        console.log('MOBILE NAVIGATION CLOSED:', JSON.stringify(closedState));
       } else {
         await item.click();
       }
