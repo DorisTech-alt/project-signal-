@@ -104,9 +104,9 @@ assert.equal(await page.getByRole('heading',{name:'Account / Profile',exact:true
 await page.evaluate(()=>window.__unlockMode='success');
 await page.getByRole('button',{name:'Unlock with device',exact:true}).click();
 await page.getByRole('heading',{name:'Account / Profile',exact:true}).waitFor();
-await page.getByRole('button',{name:'Security',exact:true}).click();await page.getByRole('heading',{name:'Security',exact:true}).waitFor();
+await page.locator('.settings-row').filter({hasText:/^Security/}).click();await page.getByRole('heading',{name:'Security',exact:true}).waitFor();
 await page.waitForFunction(()=>window.__screenshotRoutes.includes('password'));
-await page.getByRole('button',{name:'Back to Settings',exact:true}).click();await page.getByRole('button',{name:'Edit profile',exact:true}).click();await page.getByRole('heading',{name:'Edit profile',exact:true}).waitFor();
+await page.getByRole('button',{name:'Back to Settings',exact:true}).click();await page.locator('.settings-row').filter({hasText:/^Edit profile/}).click();await page.getByRole('heading',{name:'Edit profile',exact:true}).waitFor();
 await page.waitForFunction(()=>window.__screenshotRoutes.at(-1) === null);
 await page.clock.fastForward(301000);
 await page.getByRole('heading',{name:'Welcome back',exact:true}).waitFor();
