@@ -412,13 +412,12 @@ summary:focus-visible,
     letter-spacing: -0.03em;
   }
 
-  .home-hero h2 {
-    font-size: var(--ux-mobile-hero-h2);
-    line-height: 1.2;
-    letter-spacing: -0.035em;
+  .home-summary h2 {
+    font-size: 20px;
+    line-height: 1.22;
+    letter-spacing: -0.03em;
   }
 
-  .social-hero h2,
   .welcome-copy h2,
   .news-feed-heading h2,
   .news-detail-header h2,
@@ -428,7 +427,6 @@ summary:focus-visible,
   .service-detail-hero h2,
   .earn-detail-hero #earn-campaign-detail-title,
   .explore-intro h2,
-  .workspace-banner h2,
   .trust-banner h2,
   .privacy-hero h2,
   .auth-card h2 {
@@ -444,7 +442,6 @@ summary:focus-visible,
     letter-spacing: -0.02em;
   }
 
-  .home-bottom-panel h2,
   .moderation-panel h2,
   .settings-dialog h2 {
     font-size: 18px;
@@ -475,6 +472,23 @@ summary:focus-visible,
     line-height: 1.6;
   }
 
+  .main-content .home-summary p,
+  .main-content .provider-empty>p,
+  .main-content .chat-heading p {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .main-content .chat-inbox-row p,
+  .main-content .chat-inbox-empty>p {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .main-content .provider-stat small {
+    font-size: 11px;
+  }
+
   .product-workspace .product-workspace-panel>p,
   .product-workspace .product-data-card p,
   .product-workspace .product-list-row p,
@@ -498,7 +512,6 @@ summary:focus-visible,
   .main-content time,
   .breadcrumb,
   .eyebrow,
-  .home-hero-kicker,
   .home-feed-panel .eyebrow,
   .news-feed-heading .eyebrow,
   .tiny-overline,

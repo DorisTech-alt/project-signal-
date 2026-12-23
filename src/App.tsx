@@ -363,7 +363,7 @@ function App() {
                 <div className="breadcrumb">{screen!=='home'&&<><span>Home</span><span className="crumb-slash">/</span></>}<b>{screen === 'create' ? 'Describe a need' : title}</b></div>
                 <h1 id="page-title" tabIndex={-1}>{title}</h1>
               </div>
-              {['home','explore','provider'].includes(screen)&&<button type="button" className="outline-button heading-action" onClick={() => navTo('create')}><Plus size={16} /> Describe a need</button>}
+              {['explore','provider'].includes(screen)&&<button type="button" className="outline-button heading-action" onClick={() => navTo('create')}><Plus size={16} /> Describe a need</button>}
             </div>
 
             {screen === 'messages' && <MessagingPanel key={currentUser?.id ?? 'guest'} user={currentUser} onAccount={()=>navTo('account')}/>}
@@ -415,40 +415,36 @@ function HomeScreen({ onCreate, onExplore, onProvider, onTrust, onHelp, onArea }
   };
   useEffect(() => { void load(); return () => { ++requestId.current; }; }, []);
   const shortcuts = [
-    { area: 'services', label: 'Services', text: 'Find local providers', icon: Store, hint: 'Explore' },
-    { area: 'communities', label: 'Communities', text: 'Learn and connect', icon: UsersRound, hint: 'Join in' },
-    { area: 'news', label: 'News', text: 'Read reviewed stories', icon: Newspaper, hint: 'Read' },
-    { area: 'earn', label: 'Earn', text: 'Surveys and testing', icon: HandCoins, hint: 'Discover' },
+    { area: 'services', label: 'Services', text: 'Find local providers', icon: Store },
+    { area: 'communities', label: 'Communities', text: 'Learn and connect', icon: UsersRound },
+    { area: 'news', label: 'News', text: 'Read reviewed stories', icon: Newspaper },
+    { area: 'earn', label: 'Earn', text: 'Surveys and testing', icon: HandCoins },
   ] as const;
   return <div className="product-area-layout home-dashboard">
-    <section className="home-hero">
-      <div className="home-hero-copy">
-        <span className="home-hero-kicker"><span /> LOCAL SERVICES · COMMUNITIES · OPPORTUNITIES</span>
+    <section className="home-summary" aria-label="Home summary">
+      <div>
+        <span className="eyebrow">LOCAL SERVICES · COMMUNITIES · OPPORTUNITIES</span>
         <h2>Find the help and opportunities you need.</h2>
-        <p>Find local services, join communities and explore opportunities—all in one place.</p>
-        <div className="home-hero-actions">
-          <button type="button" className="primary-button" onClick={onExplore}>Explore opportunities <ArrowRight size={16}/></button>
-          <button type="button" className="home-hero-secondary" onClick={onCreate}><Plus size={16}/> Describe a need</button>
-        </div>
-        <button type="button" className="home-help-link" onClick={onHelp}><CircleHelp size={15}/> New here? See how Project Signal works</button>
+        <p>Local services, communities and opportunities in one place.</p>
       </div>
-      <div className="home-hero-art" aria-hidden="true">
-        <div className="home-orbit home-orbit-one"/><div className="home-orbit home-orbit-two"/>
-        <div className="home-signal-mark"><span/><span/><span/><span/></div>
-        <div className="home-art-caption"><b>Discover</b><span>Connect · Participate · Grow</span></div>
+      <div className="home-summary-actions">
+        <button type="button" className="primary-button" onClick={onExplore}>Explore opportunities <ArrowRight size={16}/></button>
+        <button type="button" className="outline-button" onClick={onCreate}><Plus size={16}/> Describe a need</button>
       </div>
     </section>
     <section className="home-shortcuts" aria-label="Explore Project Signal">
-      {shortcuts.map(item => { const Icon = item.icon; return <button type="button" className="panel home-shortcut" key={item.area} onClick={() => onArea(item.area)}><span className="home-shortcut-icon"><Icon size={21}/></span><strong>{item.label}</strong><span>{item.text}</span><small>{item.hint} <ArrowRight size={13}/></small></button>; })}
+      {shortcuts.map(item => { const Icon = item.icon; return <button type="button" className="panel home-shortcut" key={item.area} onClick={() => onArea(item.area)}><span className="home-shortcut-icon"><Icon size={19}/></span><span className="home-shortcut-copy"><strong>{item.label}</strong><span>{item.text}</span></span><ArrowRight className="home-shortcut-arrow" size={15}/></button>; })}
     </section>
     {error && <div className="product-status-message error" role="alert">{error}<button type="button" className="outline-button" onClick={() => void load()} disabled={loading}>Retry</button></div>}
     {loading ? <div className="home-loading" role="status"><span/><span/></div> : <div className="home-feed-grid">
       {services !== null && <section className="panel product-workspace-panel home-feed-panel"><div className="section-title-line"><div><span className="eyebrow">DISCOVER NEAR YOU</span><h2>Recent services</h2></div><button type="button" className="text-button" onClick={() => onArea('services')}>See all <ArrowRight size={15}/></button></div>{services.length ? services.slice(0,3).map(item => <button type="button" className="home-feed-item" key={item.id} onClick={() => onArea('services')}><strong>{item.business_name}</strong><span>{item.category_key} · {item.broad_area}</span></button>) : <div className="empty-state compact-empty home-feed-empty" role="status"><div className="empty-illustration"><Store size={21}/></div><h3>No approved services yet</h3><p>Provider listings will appear after review. Explore services to see what is available.</p><button type="button" className="text-button" onClick={() => onArea('services')}>Explore services <ArrowRight size={14}/></button></div>}</section>}
       {news !== null && <section className="panel product-workspace-panel home-feed-panel"><div className="section-title-line"><div><span className="eyebrow">EDITORIAL UPDATES</span><h2>Latest news</h2></div><button type="button" className="text-button" onClick={() => onArea('news')}>See all <ArrowRight size={15}/></button></div>{news.length ? news.slice(0,3).map(item => <button type="button" className="home-feed-item" key={item.id} onClick={() => onArea('news')}><strong>{item.title}</strong><span>{new Date(item.published_at).toLocaleDateString()}</span></button>) : <div className="empty-state compact-empty home-feed-empty" role="status"><div className="empty-illustration"><Newspaper size={21}/></div><h3>No reviewed stories yet</h3><p>Published community stories will appear here after editorial review.</p><button type="button" className="text-button" onClick={() => onArea('news')}>Explore news <ArrowRight size={14}/></button></div>}</section>}
     </div>}
-    <section className="home-bottom-panel">
-      <div><span className="eyebrow">GET STARTED</span><h2>Have something in mind?</h2><p>Share a need, explore approved requests or manage your provider services.</p></div>
-      <div className="home-bottom-actions"><button type="button" className="primary-button" onClick={onCreate}>Describe a need <Plus size={15}/></button><button type="button" className="outline-button" onClick={onExplore}>Explore requests</button><button type="button" className="text-button" onClick={onProvider}>My services</button><button type="button" className="text-button" onClick={onTrust}>Trust & safety</button></div>
+    <section className="home-utility-links" aria-label="More destinations">
+      <span className="eyebrow">MORE ON PROJECT SIGNAL</span>
+      <button type="button" className="home-utility-link" onClick={onProvider}>My services</button>
+      <button type="button" className="home-utility-link" onClick={onTrust}><ShieldCheck size={14}/> Trust & safety</button>
+      <button type="button" className="home-utility-link" onClick={onHelp}><CircleHelp size={14}/> Help</button>
     </section>
   </div>;
 }
@@ -807,8 +803,7 @@ function ProviderScreen({ onViewRules, backendConfigured, signedIn, onRequireSig
     } finally { setBusyProposalId(null); }
   };
 
-  return <><div className="workspace-banner"><div><div className="eyebrow">MY SERVICES</div><h2>Respond to real needs, transparently.</h2><p>Manage your offers and respond to requests. Contact details are shared only with permission.</p></div><div className="workspace-icon"><BriefcaseBusiness size={27} /></div></div>
-    <div className="provider-stat-row"><div className="provider-stat"><span>Your eligible proposals</span><b>{backendConfigured && signedIn && !loading ? proposals.length : '—'}</b><small>{!backendConfigured ? 'Service unavailable' : !signedIn ? 'Sign in required' : loading ? 'Loading' : 'Available offers'}</small></div><div className="provider-stat"><span>Contact access</span><b>{revealedContact ? '1' : '0'}</b><small>{revealedContact ? 'Temporarily visible' : 'No details displayed'}</small></div><div className="provider-stat"><span>Access expiry</span><b>60s</b><small>Details clear automatically</small></div></div>
+  return <><div className="provider-stat-row"><div className="provider-stat"><span>Eligible proposals</span><b>{backendConfigured && signedIn && !loading ? proposals.length : '—'}</b><small>{!backendConfigured ? 'Service unavailable' : !signedIn ? 'Sign in required' : loading ? 'Loading' : 'Available offers'}</small></div><div className="provider-stat"><span>Contact access</span><b>{revealedContact ? '1' : '0'}</b><small>{revealedContact ? 'Temporarily visible' : 'No details displayed'}</small></div></div>
     {!backendConfigured ? <div className="empty-state provider-empty"><div className="empty-illustration"><Users size={26} /></div><h3>Provider access is not connected</h3><p>Provider services are currently unavailable. Please try again later.</p><button type="button" className="outline-button" onClick={onViewRules}>Review privacy settings <ArrowRight size={14} /></button></div>
       : !signedIn ? <div className="empty-state provider-empty"><div className="empty-illustration"><LockKeyhole size={26} /></div><h3>Sign in to continue</h3><p>View your eligible offers and authorised contact requests.</p><button type="button" className="primary-button" onClick={onRequireSignIn}>Sign in <ArrowRight size={14} /></button></div>
       : loading ? <div className="empty-state provider-empty"><h3>Loading your published proposals…</h3><p>The secure server-side filter is checking approved provider ownership and live publication/privacy conditions.</p></div>
