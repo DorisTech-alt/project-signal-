@@ -1,6 +1,7 @@
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
+import {setupAuth, navigateTo} from './helpers/navigation.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'npm:playwright@1.62.1');
 const root=fileURLToPath(new URL('../dist/',import.meta.url));
 const backend=process.env.VITE_SUPABASE_URL || 'https://gnzjjlwkzouppyrmxtoq.supabase.co';
@@ -8,9 +9,6 @@ const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTAB
 try {
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,ignoreHTTPSErrors:true});
  const user={id:'10000000-0000-4000-8000-000000000001',email:'photo@example.invalid',aud:'authenticated',role:'authenticated',email_confirmed_at:new Date().toISOString(),factors:[]};
- const token=['e30',Buffer.from(JSON.stringify({sub:user.id,role:'authenticated',aal:'aal1',exp:Math.floor(Date.now()/1000)+3600,session_id:'20000000-0000-4000-8000-000000000001'})).toString('base64url'),'fixture'].join('.');
- const session={access_token:token,refresh_token:'fixture-refresh',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,token_type:'bearer',user};
- await context.addInitScript(({session,key})=>{localStorage.setItem('signal:introduction:v1','done');localStorage.setItem(key,JSON.stringify(session));},{session,key:`sb-${new URL(backend).hostname.split('.')[0]}-auth-token`});
  const mediaId='70000000-0000-4000-8000-000000000001',postId='71000000-0000-4000-8000-000000000001',date=new Date().toISOString();
  let reserved=0,uploaded=0,completed=0,published=0,photoReads=0;const events=[];
  await context.route('https://localhost/**',route=>{const p=new URL(route.request().url()).pathname;return route.fulfill({path:path.resolve(root,'.'+(p==='/'?'/index.html':p))});});
@@ -35,9 +33,11 @@ try {
   await route.fulfill({status,json:data});
  });
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
- const nav=async name=>{await page.getByRole('button',{name:'Open navigation',exact:true}).click();await page.locator('.side-nav').getByRole('button',{name,exact:true}).click();};
- await page.goto('https://localhost/#account');await page.locator('h2').filter({hasText:'Account overview'}).waitFor();
- await nav('Social');await page.getByLabel('Share an update',{exact:true}).waitFor();
+ await page.goto('https://localhost/#account');
+ await setupAuth(page,'user');
+ await page.getByRole('heading',{name:'Account / Profile',exact:true}).waitFor();
+ await navigateTo(page,'social');
+ await page.getByLabel('Share an update',{exact:true}).waitFor();
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5O0AAAAASUVORK5CYII=','base64');
  await page.locator('#social-post-photo').setInputFiles({name:'community.png',mimeType:'image/png',buffer:png});
  await page.waitForFunction(()=>{const button=document.querySelector('.social-compose button[type="submit"]');return Boolean(button&&!button.disabled);});

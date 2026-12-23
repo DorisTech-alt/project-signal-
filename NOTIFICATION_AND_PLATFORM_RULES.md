@@ -217,3 +217,8 @@ The following details are mandatory for the current Notification Center screen a
 - Keep the notification screen inside the existing React route. Do not add a native notification-center Activity or a second navigation system.
 - Do not claim dismissal is persistent unless the existing backend contract supports and confirms it. Local-only dismissal is not equivalent to persisted dismissal.
 - Before implementation, verify the actual `AppNotice` fields, notification kind values, read action, and route resolver in source. If exact target routing or persisted dismissal is unsupported, record the gap and request approval for the smallest backend contract change rather than guessing.
+
+
+## Known gaps
+
+- **Push notification destination routing (planned for v1.1):** Tapping a push notification opens the Notifications screen, not the specific destination screen. The push payload carries the target, but the handler currently dispatches a generic `signal:open-notifications` event. Deep-linking the push payload to a specific screen is planned for v1.1.
