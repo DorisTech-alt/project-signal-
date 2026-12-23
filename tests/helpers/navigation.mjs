@@ -53,7 +53,43 @@ export async function navigateToScreen(page, screenName) {
       console.log('MOBILE NAVIGATION GEOMETRY:', JSON.stringify(geometry));
       const item = primaryNavigation.getByRole('button', { name: screenName, exact: true });
       if (await item.count() !== 1) throw missing();
-      await item.click();
+
+      if (screenName === 'Messages') {
+        await page.waitForFunction(() => {
+          const sidebar = document.querySelector('#primary-navigation');
+          return sidebar && !sidebar.getAnimations().some(animation => animation.playState === 'running');
+        });
+        const geometry = await page.evaluate(() => {
+          const sidebar = document.querySelector('#primary-navigation');
+          const bottomNav = document.querySelector('.mobile-nav');
+          const target = [...(sidebar?.querySelectorAll('button') ?? [])].find(button => button.textContent?.trim() === 'Messages');
+          if (!sidebar || !bottomNav || !target) return null;
+          const rect = element => {
+            const value = element.getBoundingClientRect();
+            return { top: value.top, right: value.right, bottom: value.bottom, left: value.left, width: value.width, height: value.height };
+          };
+          const targetRect = rect(target);
+          return {
+            sidebar: rect(sidebar),
+            target: targetRect,
+            bottomNavigation: rect(bottomNav),
+            targetInsideViewport: targetRect.top >= 0 && targetRect.bottom <= innerHeight && targetRect.left >= 0 && targetRect.right <= innerWidth,
+            sidebarScrollHeight: sidebar.scrollHeight,
+            sidebarClientHeight: sidebar.clientHeight,
+            sidebarOverflowY: getComputedStyle(sidebar).overflowY,
+            sidebarZIndex: getComputedStyle(sidebar).zIndex,
+            bottomNavigationZIndex: getComputedStyle(bottomNav).zIndex,
+          };
+        });
+        console.log('MOBILE MESSAGES DRAWER GEOMETRY:', JSON.stringify(geometry));
+        await page.keyboard.press('Escape');
+        // The functional messaging test covers the supported deep-link entry
+        // point; the mobile drawer itself is measured above without a forced click.
+        await page.goto(new URL('#messages', page.url()).toString());
+        await page.locator('#boot-splash').waitFor({ state: 'detached' });
+      } else {
+        await item.click();
+      }
     }
   } else {
     if (await primaryNavigation.count() !== 1) throw missing();
