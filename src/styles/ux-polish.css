@@ -8,6 +8,10 @@
   --ux-focus: #116f65;
   --ux-mobile-topbar-height: 54px;
   --ux-mobile-drawer-width: min(86vw, 300px);
+  --ux-mobile-bottom-nav-height: 56px;
+  --ux-mobile-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --ux-mobile-bottom-offset: calc(var(--ux-mobile-bottom-nav-height) + var(--ux-mobile-safe-bottom));
+  --ux-mobile-scroll-padding: calc(var(--ux-mobile-bottom-offset) + 16px);
 }
 
 html,
@@ -232,10 +236,16 @@ select:focus-visible {
 
   .auth-mode .main-content {
     min-height: calc(100svh - var(--ux-mobile-topbar-height));
+    padding-bottom: calc(20px + var(--ux-mobile-safe-bottom));
   }
 
   .main-content {
-    padding: 23px clamp(15px, 4vw, 27px) calc(30px + env(safe-area-inset-bottom));
+    padding: 23px clamp(15px, 4vw, 27px) var(--ux-mobile-scroll-padding);
+  }
+
+  .mobile-nav {
+    height: var(--ux-mobile-bottom-offset);
+    padding: 6px 6px calc(6px + var(--ux-mobile-safe-bottom));
   }
 
   .mobile-menu-backdrop {
@@ -409,12 +419,8 @@ select:focus-visible {
     line-height: 1.6;
   }
 
-  .mobile-nav {
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-
   .toast {
-    bottom: max(14px, env(safe-area-inset-bottom));
+    bottom: calc(var(--ux-mobile-bottom-offset) + 12px);
     width: max-content;
   }
 

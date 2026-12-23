@@ -39,6 +39,8 @@ try {
  await page.getByRole('heading',{name:'Account / Profile',exact:true}).waitFor();
  await navigateTo(page,'social');
  await page.getByLabel('Share an update',{exact:true}).waitFor();
+ const bottomClearance=await page.evaluate(()=>{const main=document.querySelector('.main-content'),nav=document.querySelector('.mobile-nav');return {paddingBottom:parseFloat(getComputedStyle(main).paddingBottom),navHeight:nav.getBoundingClientRect().height};});
+ assert.ok(bottomClearance.paddingBottom>=bottomClearance.navHeight,'Scrollable screens reserve bottom padding for the fixed mobile navigation');
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5O0AAAAASUVORK5CYII=','base64');
  await page.waitForFunction(()=>{const input=document.querySelector('#social-post-photo');return Boolean(input&&!input.disabled);});
  await page.locator('#social-post-photo').setInputFiles({name:'community.png',mimeType:'image/png',buffer:png});
