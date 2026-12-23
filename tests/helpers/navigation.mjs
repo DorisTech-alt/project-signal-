@@ -276,6 +276,9 @@ export async function navigateTo(page, screen) {
       }
       await sidebar.waitFor({ state: 'visible', timeout: 5000 });
       const item = sidebar.getByRole('button', { name: contract.label, exact: true });
+      // The drawer can contain more navigation rows than fit in a phone viewport.
+      // Scroll the real drawer to the requested item before clicking it.
+      await item.scrollIntoViewIfNeeded();
       await clickWithDiagnostics(page, item, 'Mobile drawer → ' + contract.label);
     }
   } else {

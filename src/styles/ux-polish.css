@@ -176,6 +176,9 @@ select:focus-visible {
     width: min(88vw, 360px);
     height: calc(100dvh - 68px - env(safe-area-inset-top));
     max-height: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
     padding:
       18px 16px
       max(24px, env(safe-area-inset-bottom));
