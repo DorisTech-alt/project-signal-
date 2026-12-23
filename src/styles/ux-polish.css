@@ -1,5 +1,6 @@
 :root {
   color-scheme: light;
+  font-family: Manrope, ui-sans-serif, system-ui, sans-serif;
   --ux-brand: #087f72;
   --ux-brand-strong: #066c63;
   --ux-ink: #152c3b;
@@ -12,6 +13,12 @@
   --ux-mobile-safe-bottom: env(safe-area-inset-bottom, 0px);
   --ux-mobile-bottom-offset: calc(var(--ux-mobile-bottom-nav-height) + var(--ux-mobile-safe-bottom));
   --ux-mobile-scroll-padding: calc(var(--ux-mobile-bottom-offset) + 16px);
+  --ux-mobile-page-h1: 22px;
+  --ux-mobile-h2: 22px;
+  --ux-mobile-hero-h2: 24px;
+  --ux-mobile-section-h2: 17px;
+  --ux-mobile-body: 15px;
+  --ux-mobile-caption: 12px;
 }
 
 html,
@@ -25,6 +32,25 @@ body {
   min-height: 100svh;
   overflow-x: clip;
   color: var(--ux-ink);
+  font-family: inherit;
+}
+
+button,
+input,
+textarea,
+select,
+summary,
+dialog {
+  font-family: inherit;
+}
+
+a,
+button,
+summary,
+input,
+textarea,
+select {
+  -webkit-tap-highlight-color: transparent;
 }
 
 .app-frame,
@@ -39,13 +65,24 @@ body {
   overflow-x: clip;
 }
 
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
-select:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--ux-focus) 45%, white);
-  outline-offset: 3px;
+select:focus-visible,
+summary:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--ux-focus);
+  outline-offset: 2px;
+}
+
+[tabindex="-1"]:focus,
+[tabindex="-1"]:focus-visible {
+  outline: none;
 }
 
 .brandmark {
@@ -248,6 +285,12 @@ select:focus-visible {
     padding: 6px 6px calc(6px + var(--ux-mobile-safe-bottom));
   }
 
+  .mobile-nav button {
+    min-height: 44px;
+    font-size: 10px;
+    line-height: 1.25;
+  }
+
   .mobile-menu-backdrop {
     position: fixed;
     inset: calc(var(--ux-mobile-topbar-height) + env(safe-area-inset-top)) 0 0;
@@ -363,9 +406,119 @@ select:focus-visible {
     letter-spacing: 0.1em;
   }
 
+  .page-heading h1 {
+    font-size: var(--ux-mobile-page-h1);
+    line-height: 1.25;
+    letter-spacing: -0.03em;
+  }
+
+  .home-hero h2 {
+    font-size: var(--ux-mobile-hero-h2);
+    line-height: 1.2;
+    letter-spacing: -0.035em;
+  }
+
+  .social-hero h2,
+  .welcome-copy h2,
+  .news-feed-heading h2,
+  .news-detail-header h2,
+  .product-area-hero h2,
+  .earn-overview-copy h2,
+  .community-channel-hero h2,
+  .service-detail-hero h2,
+  .earn-detail-hero #earn-campaign-detail-title,
+  .explore-intro h2,
+  .workspace-banner h2,
+  .trust-banner h2,
+  .privacy-hero h2,
+  .auth-card h2 {
+    font-size: var(--ux-mobile-h2);
+    line-height: 1.25;
+    letter-spacing: -0.03em;
+  }
+
+  .section-header h2,
+  .section-title-line h2 {
+    font-size: var(--ux-mobile-section-h2);
+    line-height: 1.35;
+    letter-spacing: -0.02em;
+  }
+
+  .home-bottom-panel h2,
+  .moderation-panel h2,
+  .settings-dialog h2 {
+    font-size: 18px;
+    line-height: 1.35;
+    letter-spacing: -0.02em;
+  }
+
+  .form-panel h2,
+  .review-panel h2,
+  .proposal-main h2,
+  .consent-panel h2,
+  .submission-result h2,
+  .chat-heading h2,
+  .account-panel>h2,
+  .kyc-entry-heading h2,
+  .kyc-correction-heading h2,
+  .need-create-heading h2,
+  .need-create-result h2,
+  .panel>h2,
+  .social-shell>h2 {
+    font-size: 20px;
+    line-height: 1.3;
+    letter-spacing: -0.025em;
+  }
+
+  .main-content p {
+    font-size: var(--ux-mobile-body);
+    line-height: 1.6;
+  }
+
+  .product-workspace .product-workspace-panel>p,
+  .product-workspace .product-data-card p,
+  .product-workspace .product-list-row p,
+  .earn-workspace .earn-campaigns .product-data-card p,
+  .earn-workspace .earn-activity .product-data-card>p {
+    font-size: var(--ux-mobile-body);
+    line-height: 1.6;
+  }
+
   .section-header p,
   .section-title-line p,
-  .section-intro {
+  .section-intro,
+  .auth-footnote,
+  .settings-help,
+  .social-footnote {
+    font-size: 13px;
+    line-height: 1.55;
+  }
+
+  .main-content small,
+  .main-content time,
+  .breadcrumb,
+  .eyebrow,
+  .home-hero-kicker,
+  .home-feed-panel .eyebrow,
+  .news-feed-heading .eyebrow,
+  .tiny-overline,
+  .footer-note,
+  .product-data-meta,
+  .product-data-pill,
+  .status-chip,
+  .neutral-badge,
+  .disclosure-card b,
+  .principle-strip b,
+  .status-card-title {
+    font-size: var(--ux-mobile-caption);
+    line-height: 1.45;
+  }
+
+  .primary-button,
+  .outline-button,
+  .text-button,
+  .filter-button,
+  .choice-button {
     font-size: 13px;
   }
 
