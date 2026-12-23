@@ -83,7 +83,7 @@ await context.addInitScript(() => {
     if (method === 'setProtectedForRoute') {
      const routeName = options?.routeName ?? null;
      window.__screenshotRoutes.push(routeName);
-     return {protected:!window.__screenshotsAllowed || ['kyc','otp','password','payment'].includes(routeName)};
+     return {protected:!window.__screenshotsAllowed || ['kyc','otp','password','payment','lock'].includes(routeName)};
     }
    }
    if (plugin !== 'SignalUnlock') return {};
@@ -94,6 +94,8 @@ await context.addInitScript(() => {
 });
 await page.reload();
 await page.getByRole('heading',{name:'Welcome back',exact:true}).waitFor();
+await page.waitForFunction(()=>window.__screenshotRoutes.includes('lock'));
+assert.equal(await page.evaluate(()=>window.__screenshotRoutes.at(-1)),'lock','The native screenshot protection route switches to lock while locked');
 await page.getByRole('button',{name:'Unlock with device',exact:true}).click();
 await page.getByText('Unlock was not completed. Retry or sign in again.',{exact:true}).waitFor();
 assert.equal(await page.getByRole('heading',{name:'Account / Profile',exact:true}).count(),0);

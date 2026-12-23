@@ -38,6 +38,8 @@ try {
  await page.locator('#boot-splash').waitFor({state:'detached'});
  await page.getByRole('heading',{name:'Account / Profile',exact:true}).waitFor();
  await navigateTo(page,'social');
+ assert.equal(await page.locator('.social-compose').evaluate(element=>element.open),false,'Share an update starts collapsed');
+ await page.locator('.social-compose summary').click();
  await page.getByLabel('Share an update',{exact:true}).waitFor();
  const bottomClearance=await page.evaluate(()=>{const main=document.querySelector('.main-content'),nav=document.querySelector('.mobile-nav');return {paddingBottom:parseFloat(getComputedStyle(main).paddingBottom),navHeight:nav.getBoundingClientRect().height};});
  assert.ok(bottomClearance.paddingBottom>=bottomClearance.navHeight,'Scrollable screens reserve bottom padding for the fixed mobile navigation');

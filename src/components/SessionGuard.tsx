@@ -3,17 +3,27 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LockKeyhole } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { sessionExpired } from '../lib/sessionLock';
+import { setProtectedForRoute } from '../lib/screenshotProtection';
 const unlock = registerPlugin<{ authenticate(): Promise<{ verified: boolean }> }>('SignalUnlock');
 const marker = 'signal:session-lock-user';
 export function forgetSessionLock() { try { localStorage.removeItem(marker); } catch { /* Storage may be unavailable. */ } }
 function wasSignedIn(userId: string) { try { return localStorage.getItem(marker) === userId; } catch { return true; } }
+function routeForCurrentHash() {
+  const hash = window.location.hash.replace(/^#/, '');
+  if (!hash) return null;
+  return hash === 'earn' ? 'payment' : hash;
+}
 export default function SessionGuard({ userId, children }: { userId: string; children: ReactNode }) {
   const [locked, setLocked] = useState(() => wasSignedIn(userId));
   const [busy, setBusy] = useState(false), [message, setMessage] = useState('');
   const last = useRef(Date.now()), mounted = useRef(true), generation = useRef(0);
   useEffect(() => { mounted.current = true; try { localStorage.setItem(marker, userId); } catch { setLocked(true); } return () => { mounted.current = false; generation.current++; }; }, [userId]);
   useEffect(() => {
-    if (locked) { supabase?.auth.stopAutoRefresh(); return; }
+    if (locked) {
+      supabase?.auth.stopAutoRefresh();
+      void setProtectedForRoute('lock').catch(() => {});
+      return;
+    }
     supabase?.auth.startAutoRefresh();
     const check = () => { if (sessionExpired(last.current)) { generation.current++; setLocked(true); return true; } return false; };
     const activity = (event: Event) => { if (!event.isTrusted || document.hidden || check()) return; last.current = Date.now(); };
@@ -32,7 +42,11 @@ export default function SessionGuard({ userId, children }: { userId: string; chi
       // A device check restores only a still-valid server session; never mint a login from biometrics.
       const { data, error } = await supabase!.auth.getUser();
       if (error || data.user?.id !== userId) throw new Error('Session expired. Sign in again.');
-      if (mounted.current && stamp === generation.current) { last.current = Date.now(); setLocked(false); }
+      if (mounted.current && stamp === generation.current) {
+        await setProtectedForRoute(routeForCurrentHash()).catch(() => {});
+        last.current = Date.now();
+        setLocked(false);
+      }
     } catch (error) { if (mounted.current) setMessage(error instanceof Error && error.message === 'Session expired. Sign in again.' ? error.message : 'Unlock was not completed. Retry or sign in again.'); }
     finally { if (mounted.current) setBusy(false); }
   };

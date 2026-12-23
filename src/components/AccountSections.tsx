@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
-import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import packageMetadata from '../../package.json';
 import { productAction } from '../services/productApi';
 import { supabase } from '../lib/supabase';
@@ -39,6 +39,19 @@ const viewTitles: Record<Exclude<View, 'home'>, string> = {
   security: 'Security',
   staff: 'Staff tools',
 };
+
+function externalLink(value: unknown) {
+  if (typeof value !== 'string' || !value.trim()) return '';
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : '';
+  } catch {
+    return '';
+  }
+}
+
+const privacyPolicyUrl = externalLink(import.meta.env.VITE_PRIVACY_POLICY_URL);
+const termsUrl = externalLink(import.meta.env.VITE_TERMS_URL);
 
 function SettingsRow({ title, detail, onClick }: { title: string; detail: string; onClick: () => void }) {
   return (
@@ -228,7 +241,7 @@ function NotificationCategorySettings() {
         {notificationCategories.map(item => (
           <label className="preference-row" key={item.key}>
             <span><b>{item.label}</b><small>{item.detail}</small></span>
-            <input type="checkbox" role="switch" checked={false} disabled aria-label={`${item.label} notifications unavailable`} />
+            <input type="checkbox" role="switch" checked={false} disabled aria-label={`${item.label} notifications on Android`} />
           </label>
         ))}
       </div>
@@ -414,8 +427,8 @@ export default function AccountSections({
       <section className="settings-group" aria-labelledby="settings-appearance-title">
         <header className="settings-group-heading"><h2 id="settings-appearance-title">Appearance</h2></header>
         <div className="settings-readonly-row">
-          <span><strong>Theme</strong><small>System, Light and Dark options aren't supported yet.</small></span>
-          <span className="settings-value">Unavailable</span>
+          <span><strong>Theme</strong><small>Follows your device appearance. Light and Dark choices are coming later.</small></span>
+          <span className="settings-value">System default</span>
         </div>
       </section>
 
@@ -436,17 +449,31 @@ export default function AccountSections({
           <span className="settings-value">v{packageMetadata.version}</span>
         </div>
         <div className="settings-readonly-row">
-          <span><strong>Storage</strong><small>Storage details and space controls aren't available yet.</small></span>
-          <span className="settings-value">Unavailable</span>
+          <span><strong>Storage</strong><small>App data stays on this device. Space controls are not included yet.</small></span>
+          <span className="settings-value">On device</span>
         </div>
-        <div className="settings-readonly-row">
-          <span><strong>Privacy policy</strong><small>A final privacy notice isn't published in the app yet.</small></span>
-          <span className="settings-value">Unavailable</span>
-        </div>
-        <div className="settings-readonly-row">
-          <span><strong>Terms</strong><small>Terms aren't published in the app yet.</small></span>
-          <span className="settings-value">Unavailable</span>
-        </div>
+        {privacyPolicyUrl ? (
+          <a className="settings-readonly-row settings-link-row" href={privacyPolicyUrl} target="_blank" rel="noopener noreferrer">
+            <span><strong>Privacy policy</strong><small>Read how your information is handled.</small></span>
+            <span className="settings-value">Open <ExternalLink size={13} aria-hidden="true" /></span>
+          </a>
+        ) : (
+          <div className="settings-readonly-row">
+            <span><strong>Privacy policy</strong><small>A hosted privacy policy link has not been added yet.</small></span>
+            <span className="settings-value">Not linked yet</span>
+          </div>
+        )}
+        {termsUrl ? (
+          <a className="settings-readonly-row settings-link-row" href={termsUrl} target="_blank" rel="noopener noreferrer">
+            <span><strong>Terms</strong><small>Read the rules for using Project Signal.</small></span>
+            <span className="settings-value">Open <ExternalLink size={13} aria-hidden="true" /></span>
+          </a>
+        ) : (
+          <div className="settings-readonly-row">
+            <span><strong>Terms</strong><small>A hosted terms link has not been added yet.</small></span>
+            <span className="settings-value">Not linked yet</span>
+          </div>
+        )}
       </section>
 
       <section className="settings-destructive" aria-label="Account actions">

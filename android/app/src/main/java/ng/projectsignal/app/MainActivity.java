@@ -16,7 +16,7 @@ public class MainActivity extends BridgeActivity {
     public static final String SCREENSHOT_PREFERENCES = "project_signal_privacy";
     public static final String SCREENSHOTS_ALLOWED_KEY = "signal:screenshots_allowed";
     public static final List<String> ALWAYS_PROTECTED_ROUTES = Collections.unmodifiableList(
-        Arrays.asList("kyc", "kyc-correction", "otp", "password", "payment", "delete-account")
+        Arrays.asList("kyc", "kyc-correction", "otp", "password", "payment", "delete-account", "lock")
     );
 
     private static volatile String activeRouteName;
