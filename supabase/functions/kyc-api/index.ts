@@ -68,7 +68,7 @@ Deno.serve(async req=>{
    const {data,error}=await admin.from('kyc_applications').select('id,user_id,full_name,date_of_birth,category,occupation,state_claim,state_name,lga,status,submitted_at,decision_reason,retain_until').in('status',['submitted','under_review','approved','changes_requested']).order('submitted_at',{ascending:true}).limit(50);if(error)throw new Error('Review queue unavailable');
    const result=[];for(const a of data??[]){
     const [{data:documents,error:e},{data:submission,error:s}] = await Promise.all([
-     admin.from('kyc_documents').select('id,kind,document_type,status,received_at,purged_at').eq('application_id',a.id).eq('active',true),
+     admin.from('kyc_documents').select('id,kind,document_type,status,reviewer_note,received_at,purged_at').eq('application_id',a.id).eq('active',true),
      admin.from('kyc_submissions').select('id').eq('application_id',a.id).maybeSingle()
     ]);
     if(e||s)throw new Error('Documents unavailable');
