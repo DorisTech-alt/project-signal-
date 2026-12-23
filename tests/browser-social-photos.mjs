@@ -35,10 +35,12 @@ try {
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('https://localhost/#account');
  await setupAuth(page,'user');
+ await page.locator('#boot-splash').waitFor({state:'detached'});
  await page.getByRole('heading',{name:'Account / Profile',exact:true}).waitFor();
  await navigateTo(page,'social');
  await page.getByLabel('Share an update',{exact:true}).waitFor();
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5O0AAAAASUVORK5CYII=','base64');
+ await page.waitForFunction(()=>{const input=document.querySelector('#social-post-photo');return Boolean(input&&!input.disabled);});
  await page.locator('#social-post-photo').setInputFiles({name:'community.png',mimeType:'image/png',buffer:png});
  await page.waitForFunction(()=>{const button=document.querySelector('.social-compose button[type="submit"]');return Boolean(button&&!button.disabled);});
  await page.getByLabel('Share an update',{exact:true}).fill('A useful community photo');
