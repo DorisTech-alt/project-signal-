@@ -33,7 +33,7 @@ try{
   await route.fulfill({status,json:data});
  });
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('https://localhost/#account');await page.locator('h2').filter({hasText:'Account overview'}).waitFor();
+ await page.goto('https://localhost/#account');await page.getByRole('heading',{name:'Account / Profile',exact:true}).waitFor();
  await page.getByRole('button',{name:'Open navigation',exact:true}).click();
  await page.locator('.side-nav').getByRole('button',{name:'Social',exact:true}).click();
  await page.getByRole('button',{name:'My profile',exact:true}).click();
