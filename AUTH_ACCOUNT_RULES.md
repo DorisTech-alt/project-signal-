@@ -33,7 +33,8 @@ Applies to AuthAccess.tsx, AccountSecurity.tsx, and SessionGuard.tsx.
 - On success: apply the session guard (see below).
 
 ## Email / phone verification
-- Screen: one line of instruction, the code input (6 or 8 boxes depending on backend), a "Resend code" text action, and a "Verify" primary button.
+- Hosted Supabase Email OTP length: 8.
+- Screen: one line of instruction, eight code boxes, a "Resend code" text action, and a "Verify" primary button.
 - Resend code: enabled after the first send. No countdown timer is shown. If the backend enforces a cooldown, the button shows a disabled state and the label becomes "Resend code" again when available. Never show "Resend in 30s" or any countdown number.
 - Wrong code: inline error "That code didn't work. Check and try again."
 - Expired code: inline error "That code expired. Request a new one." with the resend action highlighted.

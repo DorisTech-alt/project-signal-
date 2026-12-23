@@ -492,7 +492,7 @@ export default function AuthAccess({
         isResending={busy}
         isOffline={offline}
         resendEnabled={remaining === 0}
-        codeLength={6}
+        codeLength={8}
         errorKind={verificationErrorKind}
         errorMessage={error}
         statusMessage={message}

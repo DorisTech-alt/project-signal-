@@ -40,8 +40,7 @@ export default function EmailVerification({
   errorKind,
   errorMessage,
   statusMessage,
-  // Supabase defaults to a 6-digit OTP; verify the hosted Auth setting before release.
-  codeLength = 6,
+  codeLength = 8,
   onVerify,
   onResend,
   onHelp,
@@ -210,11 +209,7 @@ export default function EmailVerification({
                   maxLength={codeLength}
                   value={digits[index] ?? ''}
                   disabled={isSubmitting}
-                  aria-label={
-                    index === 0
-                      ? 'Email code'
-                      : `Email code digit ${index + 1} of ${codeLength}`
-                  }
+                  aria-label={`Digit ${index + 1} of ${codeLength}`}
                   aria-invalid={Boolean(errorText)}
                   aria-describedby={errorText ? errorId : undefined}
                   onChange={(event) =>
