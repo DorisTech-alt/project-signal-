@@ -260,7 +260,13 @@ export async function navigateTo(page, screen) {
     return;
   }
 
-  const isMobile = await page.evaluate(() => window.matchMedia('(max-width: 820px)').matches);
+  // Use the configured Playwright viewport as the source of truth. In headless
+  // Chromium, matchMedia can disagree with the emulated device viewport when
+  // mobile emulation metadata is applied inconsistently.
+  const configuredViewport = page.viewportSize();
+  const isMobile = configuredViewport
+    ? configuredViewport.width <= 820
+    : await page.evaluate(() => window.matchMedia('(max-width: 820px)').matches);
   const sidebar = page.locator('#primary-navigation');
   const mobileNavigation = page.locator('.mobile-nav');
 
