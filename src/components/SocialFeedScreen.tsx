@@ -102,7 +102,7 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
   catch(err){setError(err instanceof Error?err.message:'Follow status could not be updated.');}
   finally{setBusy(false);}
  };
- if(!user)return <section className="panel social-shell"><h2>Social</h2><p>Sign in to see posts and connect with other members.</p><button className="primary-button" onClick={onAccount}>Sign in</button></section>;
+ if(!user)return <section className="panel social-shell"><h2>Social</h2><p>Sign in to see posts.</p><button className="primary-button" onClick={onAccount}>Sign in</button></section>;
  return <section className="social-shell">
   <div className="social-toolbar">
    {!selectedProfile&&<div className="social-feed-tabs"><button type="button" className={!followingFeed?'active':''} onClick={()=>setFollowingFeed(false)}>Discover</button><button type="button" className={followingFeed?'active':''} onClick={()=>setFollowingFeed(true)}>Following</button></div>}
@@ -113,7 +113,7 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
   </div>
   {error&&<div className="product-status-message error social-feedback" role="alert">{error}{!loading&&<button type="button" className="text-button" onClick={()=>void load()}>Retry feed</button>}</div>}
   {message&&<div className="product-status-message" role="status">{message}</div>}
-  {!adultVerified&&<div className="social-notice">Browsing is open. Verify your account to post, like, comment or follow.</div>}
+  {!adultVerified&&<div className="social-notice">Verify your account to post, like, comment or follow.</div>}
   {selectedProfile&&profile&&<section className="social-profile-card">
    <button className="text-button" onClick={()=>{setSelectedProfile('');setConnectionKind('');}}><ArrowLeft size={16}/> Back to feed</button>
    <div className="social-profile-main"><div className="social-avatar">{(profile.display_name||'P').slice(0,1).toUpperCase()}</div><div><h3>{profile.display_name||'Project Signal member'}</h3><p>Member since {new Date(profile.created_at).toLocaleDateString()}</p></div>{selectedProfile!==user.id&&<><button className="primary-button" disabled={busy||!adultVerified} onClick={()=>void toggleFollow()}>{profile.is_following?<><UserCheck size={16}/> Following</>:<><UserPlus size={16}/> Follow</>}</button><button className="outline-button" disabled={busy} onClick={()=>void blockProfile()}>Block</button></>}</div>
@@ -130,6 +130,6 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
    {reportPostId===post.id&&<form className="social-report-form" onSubmit={submitPostReport}><label>Why are you reporting this post?<select value={reportReason} onChange={e=>setReportReason(e.target.value as ReportReasonCode)}><option value="privacy">Privacy concern</option><option value="misleading_terms">Misleading information</option><option value="harassment">Harassment</option><option value="safety">Safety concern</option><option value="spam">Spam</option><option value="other">Other</option></select></label><textarea value={reportDetails} onChange={e=>setReportDetails(e.target.value)} maxLength={2000} placeholder="Add details if helpful (optional)."/><div><button className="primary-button" disabled={busy}>Submit report</button><button type="button" className="text-button" onClick={()=>setReportPostId('')}>Cancel</button></div></form>}
    {commentOpen===post.id&&<div className="social-comments">{(comments[post.id]??[]).map(comment=><div className="social-comment" key={comment.id}><strong>{comment.profiles?.display_name||'Project Signal member'}</strong><p>{comment.body}</p></div>)}<form onSubmit={e=>void submitComment(e,post.id)}><input value={commentDraft} onChange={e=>setCommentDraft(e.target.value)} maxLength={1000} placeholder="Write a respectful comment…" disabled={!adultVerified||busy}/><button className="primary-button" disabled={!adultVerified||busy||!commentDraft.trim()}>Send</button></form></div>}
   </article>)}</div>}
-  <p className="social-footnote">Business owners can share updates here too. Official service listings remain separate and continue through the existing review process.</p>
+  <p className="social-footnote">Business updates are separate from reviewed service listings.</p>
  </section>;
 }

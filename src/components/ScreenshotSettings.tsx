@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import SettingsToggle from './SettingsToggle';
 import {
   getScreenshotsAllowed,
   screenshotSettingsAvailable,
@@ -58,19 +59,18 @@ export default function ScreenshotSettings() {
           <button type="button" className="outline-button" onClick={() => void load()}>Retry</button>
         </>
       ) : (
-        <label className="preference-row">
+        <div className="preference-row">
           <span>
             <b>Allow screenshots</b>
             <small>When off, screenshots and screen recording are blocked, and app previews are hidden in the app switcher.</small>
           </span>
-          <input
-            type="checkbox"
-            role="switch"
+          <SettingsToggle
             checked={allowed}
             disabled={loading || busy}
-            onChange={(event) => void update(event.currentTarget.checked)}
+            label="Allow screenshots"
+            onChange={(next) => void update(next)}
           />
-        </label>
+        </div>
       )}
       {error && (allowed || busy) && <p className="auth-feedback error" role="alert">{error}</p>}
     </section>

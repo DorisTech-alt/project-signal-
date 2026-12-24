@@ -37,7 +37,7 @@ export default function DeleteAccountAction({ email, onProtected, onDeleted }: P
     <>
       <button type="button" className="settings-destructive-button" onClick={() => {
         setTypedEmail(''); setError(''); setProtectionError('');
-        void Promise.resolve(onProtected('delete-account')).then(() => setOpen(true)).catch(() => setProtectionError("Couldn't open secure confirmation. Try again."));
+        void Promise.resolve(onProtected(null)).then(() => setOpen(true)).catch(() => setProtectionError("Couldn't open secure confirmation. Try again."));
       }}>Delete account</button>
       {protectionError && <p className="settings-dialog-message" role="alert">{protectionError}</p>}
       <dialog ref={dialog} className="settings-dialog" aria-labelledby="delete-account-title"

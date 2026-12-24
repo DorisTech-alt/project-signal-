@@ -13,13 +13,13 @@ const slides = [
   { label: 'People & ideas', title: 'Make useful connections.', text: 'Join professional communities, exchange ideas and catch up on reviewed news. Keep conversations in the app.', icon: UsersRound },
   { label: 'Your next step', title: 'Explore. Choose. Take part.', text: 'Browse surveys, testing and campaign opportunities. Check the requirements and reward terms before applying.', icon: Sparkles },
 ];
-export default function Onboarding({ onComplete, onClose }: { onComplete: (choice: 'login' | 'signup' | 'browse') => void; onClose?: () => void }) {
+export default function Onboarding({ onComplete, onClose, replay = false }: { onComplete: (choice: 'login' | 'signup' | 'browse') => void; onClose?: () => void; replay?: boolean }) {
   const [step, setStep] = useState(0);
   const title = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
   useEffect(() => { if (firstRender.current) { firstRender.current = false; return; } title.current?.focus({ preventScroll: true }); }, [step]);
   const slide = slides[step], Icon = slide.icon;
-  return <main className="intro" aria-label="Welcome to Project Signal">
+  return <main className="intro" aria-label={replay ? 'Introduction' : 'Welcome to Project Signal'}>
     <header className="intro-header"><div className="intro-brand"><img src="/signal.svg" width="36" height="36" alt=""/><span>Project <b>Signal</b></span></div><button type="button" className="intro-text-button" onClick={onClose ?? (() => onComplete('login'))}>{onClose ? 'Close introduction' : 'Skip intro'}</button></header>
     <div className="intro-body">
       <div className={`intro-art intro-art-${step}`} key={`art-${step}`} aria-hidden="true">
@@ -34,8 +34,8 @@ export default function Onboarding({ onComplete, onClose }: { onComplete: (choic
       <section className="intro-copy" aria-labelledby="intro-title"><div className="intro-slide-label"><Icon size={15}/>{slide.label}<span>{step + 1} / {slides.length}</span></div><h1 id="intro-title" ref={title} tabIndex={-1}>{slide.title}</h1><p>{slide.text}</p>{step === 2 && <p className="intro-reward-note">Opportunities depend on availability. Rewards are not guaranteed.</p>}</section>
     </div>
     <footer className="intro-footer"><nav className="intro-progress" aria-label="Introduction steps">{slides.map((item, index) => <button type="button" key={item.label} aria-label={`Step ${index + 1}: ${item.label}`} aria-current={step === index ? 'step' : undefined} onClick={() => setStep(index)}><span/></button>)}</nav>
-      <div className="intro-actions">{step > 0 && <button type="button" className="intro-back" onClick={() => setStep(step - 1)} aria-label="Previous introduction step"><ArrowLeft size={20}/></button>}{step < slides.length - 1 ? <button type="button" className="intro-primary" onClick={() => setStep(step + 1)}>Next <ArrowRight size={18}/></button> : <button type="button" className="intro-primary" onClick={() => onComplete('signup')}>Create an account <ArrowRight size={18}/></button>}</div>
-      {step === slides.length - 1 ? <div className="intro-account"><button type="button" onClick={() => onComplete('login')}>Already have an account? <b>Log in</b></button><button type="button" onClick={() => onComplete('browse')}>Browse first</button></div> : <p className="intro-footer-note"><Check size={13}/> Your choices. Your pace.</p>}
+      <div className="intro-actions">{step > 0 && <button type="button" className="intro-back" onClick={() => setStep(step - 1)} aria-label="Previous introduction step"><ArrowLeft size={20}/></button>}{step < slides.length - 1 ? <button type="button" className="intro-primary" onClick={() => setStep(step + 1)}>Next <ArrowRight size={18}/></button> : replay ? <button type="button" className="intro-primary" onClick={onClose ?? (() => onComplete('browse'))}>Done <Check size={18}/></button> : <button type="button" className="intro-primary" onClick={() => onComplete('signup')}>Create an account <ArrowRight size={18}/></button>}</div>
+      {!replay && step === slides.length - 1 ? <div className="intro-account"><button type="button" onClick={() => onComplete('login')}>Already have an account? <b>Log in</b></button><button type="button" onClick={() => onComplete('browse')}>Browse first</button></div> : <p className="intro-footer-note"><Check size={13}/> Your choices. Your pace.</p>}
     </footer>
   </main>;
 }

@@ -303,6 +303,25 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   has_function_privilege('authenticated','public.review_sponsor_request(uuid,uuid,text,text)','EXECUTE') as browser_review_request;`))[0];
  if(!sponsorGrants||['browser_profiles','browser_requests','browser_showcase','browser_save_profile','browser_create_request','browser_review_request'].some(key=>sponsorGrants[key]!==false))throw new Error('Unexpected browser access to sponsor tables or RPCs. Stop and review.');
  log('Sponsor profiles, contribution requests and review entry points remain server-only.');
+ const taxonomySlugs=['developers','frontend-developers','backend-developers','software-engineers','phone-laptop-repair','barbers','hairdressers','wig-sellers','pedicurists','plumbers','electricians','vulcanizers','dispatch-riders','gadget-electronics-sellers','student-groups','food-sellers','catering-services'];
+ const taxonomyStateSql=`select (select count(*)::int from public.communities where status='published' and slug in (${taxonomySlugs.map(s=>`'${s}'`).join(',')})) as subgroup_count,
+  (select count(*)::int from public.communities where status='published') as published_count;`;
+ let taxonomyState=(await query(taxonomyStateSql))[0];
+ const taxonomyRecorded=history.some(m=>m.name==='community_taxonomy');
+ if(taxonomyRecorded){
+  if(!taxonomyState||taxonomyState.subgroup_count!==taxonomySlugs.length)throw new Error('Community taxonomy migration history exists but its Nigerian subgroups are incomplete. Stop and review.');
+  log('Nigerian community taxonomy is already installed; skipping schema changes.');
+ }else{
+  if(taxonomyState&&taxonomyState.subgroup_count>0)throw new Error('Nigerian community subgroups exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('Nigerian community taxonomy migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261224010000_community_taxonomy.sql');
+  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261224010000','community_taxonomy',array[${quote(sql)}]);\ncommit;`);
+  taxonomyState=(await query(taxonomyStateSql))[0];
+  if(!taxonomyState||taxonomyState.subgroup_count!==taxonomySlugs.length)throw new Error('Community taxonomy checks failed. Stop and review deployment before continuing.');
+  log('Nigerian community taxonomy subgroups verified.');
+ }
  return {ready:true};
 }
 if(import.meta.main){try{await prepareBackend({token:Deno.env.get('SUPABASE_ACCESS_TOKEN'),projectRef:Deno.env.get('SUPABASE_PROJECT_REF'),apply:Deno.args.includes('--apply')});}catch(error){console.error(error instanceof Error?error.message:'Backend preparation failed.');Deno.exit(1);}}

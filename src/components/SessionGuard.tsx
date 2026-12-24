@@ -10,8 +10,7 @@ export function forgetSessionLock() { try { localStorage.removeItem(marker); } c
 function wasSignedIn(userId: string) { try { return localStorage.getItem(marker) === userId; } catch { return true; } }
 function routeForCurrentHash() {
   const hash = window.location.hash.replace(/^#/, '');
-  if (!hash) return null;
-  return hash === 'earn' ? 'payment' : hash;
+  return hash || null;
 }
 export default function SessionGuard({ userId, children }: { userId: string; children: ReactNode }) {
   const [locked, setLocked] = useState(() => wasSignedIn(userId));

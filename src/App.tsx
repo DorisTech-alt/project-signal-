@@ -206,7 +206,7 @@ function App() {
         return;
       }
       const next = (event.state?.screen as Screen) ?? 'home';
-      void setProtectedForRoute(next === 'earn' ? 'payment' : next).catch(() => {});
+      void setProtectedForRoute(next).catch(() => {});
       setScreen(next);
       updateMobileMenu(false); setNotice(''); window.setTimeout(() => window.scrollTo({top:0,behavior:'instant'}), 0);
     };
@@ -217,7 +217,7 @@ function App() {
   const setRoute = (next: Screen) => {
     const drawerOpen = mobileMenuOpenRef.current;
     const routeChanged = next !== screen;
-    void setProtectedForRoute(next === 'earn' ? 'payment' : next).catch(() => {});
+    void setProtectedForRoute(next).catch(() => {});
     if (routeChanged) {
       if (drawerOpen && menuHistoryOpenRef.current) {
         // Replace the drawer entry so Back from the new screen returns to the previous screen.
@@ -251,7 +251,7 @@ function App() {
 
   useLayoutEffect(() => {
     // Account sub-flows set their own sensitive route (OTP, password, or KYC).
-    if (screen !== 'account') void setProtectedForRoute(screen === 'earn' ? 'payment' : screen).catch(() => {});
+    if (screen !== 'account') void setProtectedForRoute(screen).catch(() => {});
   }, [screen]);
 
   useEffect(() => { document.getElementById('page-title')?.focus({ preventScroll: true }); }, [screen]);
@@ -277,6 +277,7 @@ function App() {
     setPrivacyRequestType('access');
     closeMobileMenu();
     setHelpOpen(false);
+    setReplayingIntroduction(false);
     setAuthMode('login');
     setRoute('account');
     toast('Your account was deleted.');
@@ -313,19 +314,19 @@ function App() {
     setAccountTab('profile'); navTo('account');
   };
 
-  const openIntroduction = () => { setHelpOpen(false); setReplayingIntroduction(true); setIntroductionOpen(true); };
-  if (!authLoading && introductionOpen && (!currentUser || replayingIntroduction)) {
-    const introduction = <Onboarding onClose={replayingIntroduction ? () => { setIntroductionOpen(false); setReplayingIntroduction(false); } : undefined} onComplete={choice => {
-      rememberIntroduction(); setIntroductionOpen(false); setReplayingIntroduction(false);
+  const openIntroduction = () => { setHelpOpen(false); setReplayingIntroduction(true); };
+  if (!authLoading && introductionOpen && !currentUser) {
+    return <Onboarding onComplete={choice => {
+      rememberIntroduction(); setIntroductionOpen(false);
       setAuthMode(choice === 'signup' ? 'signup' : 'login');
-      setRoute(choice === 'browse' || currentUser ? 'home' : 'account');
+      setRoute(choice === 'browse' ? 'home' : 'account');
     }}/>;
-    return currentUser ? <SessionGuard key={currentUser.id} userId={currentUser.id}>{introduction}</SessionGuard> : introduction;
   }
 
   const content = (
     <div className={`site-shell ${screen==='account'&&!currentUser?'auth-mode':''}`}>
       <HelpDialog topic={helpTopic ?? (['create','explore','proposal'].includes(screen)?'requests':screen==='contact'?'privacy':screen)} open={helpOpen} onClose={()=>setHelpOpen(false)} onIntroduction={openIntroduction}/>
+      {replayingIntroduction && <div className="intro-overlay" role="dialog" aria-modal="true" aria-label="Introduction"><Onboarding replay onClose={() => setReplayingIntroduction(false)} onComplete={() => setReplayingIntroduction(false)}/></div>}
       {!isSupabaseConfigured && <div className="prototype-banner" role="status"><span className="banner-dot"/><strong>SERVICE UNAVAILABLE</strong><span>Online services are unavailable. Please try again later.</span></div>}
       <div className="app-frame">
         <header className="topbar">
@@ -381,7 +382,7 @@ function App() {
             {screen === 'provider' && <ProviderScreen onViewRules={() => navTo('privacy')} backendConfigured={isSupabaseConfigured} signedIn={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to access an approved provider account.'), 0); }} />}
             {screen === 'trust' && <TrustScreen onShowTips={() => setShowTips((value) => !value)} showTips={showTips} />}
             {screen === 'privacy' && <PrivacyScreen key={`privacy-${privacyRequestType}`} initialRequestType={privacyRequestType} onBack={() => navTo('home')} backendConfigured={isSupabaseConfigured} hasAccount={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to submit or review your privacy requests.'), 0); }} />}
-            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<AccountSections email={currentUser.email ?? ''} userId={currentUser.id} fallbackName={String(currentUser.user_metadata?.display_name ?? '')} initialTab={accountTab} onSensitiveRoute={setProtectedForRoute} onSignOut={handleSignOut} onAccountDeleted={handleAccountDeleted} changePassword={<ChangePassword/>} security={<AccountSecurity/>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycEntryScreen/></>} screenshots={<ScreenshotSettings/>} contacts={<ContactSettings/>} interactions={<InteractionSettings/>} staff={<><AdminConsole/><StudentVerificationReview/><KycReview/></>}/>:<AuthAccess initialMode={authMode} onSensitiveRoute={setProtectedForRoute} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
+            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<AccountSections email={currentUser.email ?? ''} userId={currentUser.id} fallbackName={String(currentUser.user_metadata?.display_name ?? '')} initialTab={accountTab} onSensitiveRoute={setProtectedForRoute} onSignOut={handleSignOut} onAccountDeleted={handleAccountDeleted} changePassword={<ChangePassword/>} security={<AccountSecurity/>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycEntryScreen/></>} screenshots={<ScreenshotSettings/>} contacts={<ContactSettings/>} interactions={<InteractionSettings/>} staff={isAndroidDevice() ? null : <><AdminConsole/><StudentVerificationReview/><KycReview/></>}/>:<AuthAccess initialMode={authMode} onSensitiveRoute={setProtectedForRoute} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
             {(['services', 'communities', 'news', 'earn', 'crypto'] as const).includes(screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto') && <ProductAreaScreen key={`${screen}:${currentUser?.id ?? 'guest'}`} area={screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto'} user={currentUser} onAccount={() => navTo('account')} />}
 
 
@@ -536,7 +537,7 @@ function ExploreScreen({ search, setSearch, onProposal, backendConfigured, signe
     `${item.summary_text} ${item.category_key} ${item.broad_area_label}`.toLocaleLowerCase().includes(query));
 
   return <>
-    <div className="explore-intro"><div><div className="eyebrow">APPROVED NEED SUMMARIES</div><h2>Browse approved summaries</h2><p>Only summaries approved for publication appear here. Original requests and individual activity stay private.</p></div><div className="explore-symbol"><Compass size={28} /></div></div>
+    <div className="compact-section-head"><div className="compact-section-head-copy"><span className="eyebrow">NEEDS</span><h2>Approved summaries</h2><p>Reviewed and privacy-checked.</p></div><span className="compact-section-head-icon"><Compass size={20}/></span></div>
     <div className="explore-toolbar"><label className="search-box"><Search size={16} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search approved summaries" aria-label="Search approved summaries" /></label><button type="button" className="filter-button" onClick={() => setSearch('')}><X size={14} /> Clear</button></div>
     {loading ? <div className="empty-state explore-empty" role="status"><div className="empty-illustration"><Activity size={26} /></div><h3>Loading approved summaries</h3><p>Loading approved summaries. If none are available, we will not add sample requests.</p></div>
       : loadFailed ? <div className="empty-state explore-empty" role="alert"><div className="empty-illustration"><Info size={26} /></div><h3>Discovery could not be loaded</h3><p>Check your connection and try again.</p><button type="button" className="outline-button" onClick={() => setReload(value => value + 1)}>Retry discovery</button></div>
@@ -823,7 +824,7 @@ function ProviderScreen({ onViewRules, backendConfigured, signedIn, onRequireSig
 function Disclosure({ title, detail, icon }: { title: string; detail: string; icon: ReactNode }) { return <article className="disclosure-card"><span>{icon}</span><div><b>{title}</b><p>{detail}</p></div></article>; }
 
 function TrustScreen({ onShowTips, showTips }: { onShowTips: () => void; showTips: boolean }) {
-  return <><section className="trust-banner"><div><div className="eyebrow">TRUST & SAFETY</div><h2>Report concerns. Control contact.</h2><p>Use the Report action on a listing, community, post, story or campaign to send a concern to the review team.</p></div><div className="trust-badge-large"><ShieldCheck size={28}/></div></section><section className="panel moderation-panel"><h2>Community standards</h2><p>Harassment, impersonation, misleading offers and requests for passwords or payment codes are prohibited.</p><button type="button" className="text-button" onClick={onShowTips}>{showTips ? 'Hide safety guidance' : 'View safety guidance'} <ChevronDown size={14}/></button>{showTips && <div className="reviewer-checklist"><p>Check service terms and provider details before making arrangements.</p><p>Keep initial communication in the app. Block members who send unwanted messages.</p><p>Never share passwords, recovery phrases or one-time payment codes.</p><p>Report content from its original listing so reviewers can identify it.</p></div>}</section><div className="principle-strip"><ShieldCheck size={20}/><div><b>Reviews and appeals</b><p>Moderation decisions are recorded with reasons. Eligible campaign decisions can be appealed from your application history.</p></div></div></>;
+  return <><section className="compact-section-head"><div className="compact-section-head-copy"><span className="eyebrow">TRUST & SAFETY</span><h2>Report concerns</h2><p>Use Report on a listing, group, post, story or campaign.</p></div><span className="compact-section-head-icon"><ShieldCheck size={20}/></span></section><section className="panel moderation-panel"><h3>Community standards</h3><p>No harassment, impersonation, misleading offers, or requests for passwords or payment codes.</p><button type="button" className="text-button" onClick={onShowTips}>{showTips ? 'Hide safety guidance' : 'View safety guidance'} <ChevronDown size={14}/></button>{showTips && <div className="reviewer-checklist"><p>Check service terms and provider details before making arrangements.</p><p>Keep initial communication in the app. Block members who send unwanted messages.</p><p>Never share passwords, recovery phrases or one-time payment codes.</p><p>Report content from its original listing so reviewers can identify it.</p></div>}</section><div className="principle-strip"><ShieldCheck size={20}/><div><b>Reviews and appeals</b><p>Moderation decisions are recorded with reasons. Eligible campaign decisions can be appealed from your application history.</p></div></div></>;
 }
 
 function PrivacyScreen({ onBack, backendConfigured, hasAccount, onRequireSignIn, initialRequestType = 'access' }: { onBack: () => void; backendConfigured: boolean; hasAccount: boolean; onRequireSignIn: () => void; initialRequestType?: PrivacyRequestType }) {
@@ -875,7 +876,7 @@ function PrivacyScreen({ onBack, backendConfigured, hasAccount, onRequireSignIn,
   };
 
   const statusLabel = (status: PrivacyRequest['status']) => ({ received: 'Received', reviewing: 'Under review', completed: 'Completed', declined_with_reason: 'Declined with reason' } satisfies Record<PrivacyRequest['status'], string>)[status];
-  return <><div className="privacy-hero"><div className="privacy-hero-icon"><LockKeyhole size={25} /></div><div><div className="eyebrow">PRIVACY & ACCOUNT CONTROLS</div><h2>Privacy and account settings</h2><p>{backendConfigured ? 'Manage your contact-sharing permissions and submit privacy requests.' : 'Online privacy services are unavailable. No request will be sent.'}</p></div></div>
+  return <><div className="compact-section-head"><div className="compact-section-head-copy"><span className="eyebrow">PRIVACY</span><h2>Privacy and account settings</h2><p>{backendConfigured ? 'Manage contact sharing and privacy requests.' : 'Online privacy services are unavailable.'}</p></div><span className="compact-section-head-icon"><LockKeyhole size={20}/></span></div>
         <section className="panel privacy-request-panel"><div className="section-title-line"><div><div className="eyebrow">YOUR PRIVACY RIGHTS</div><h2>Submit a privacy request</h2><p className="section-intro">Request access, correction or deletion of your information.</p></div></div>
       {!backendConfigured ? <div className="launch-blocker-note"><Info size={16}/><p>Privacy requests are currently unavailable. Please try again later.</p></div>
         : !hasAccount ? <div className="launch-blocker-note"><Info size={16}/><p>Sign in to create or view your own privacy requests. <button type="button" className="text-button" onClick={onRequireSignIn}>Sign in</button></p></div>

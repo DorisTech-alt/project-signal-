@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { productAction } from '../services/productApi';
+import { isAndroidDevice } from '../lib/deviceNotifications';
 import { kycAction, requestKycResubmission, type KycApplication, type KycDocument } from '../services/kycApi';
 import { formatStatus } from '../lib/presentation';
 
@@ -229,7 +230,7 @@ export default function KycReview() {
     if (!preview && dialog.current?.open) dialog.current.close();
   }, [preview]);
 
-  if (!allowed) return null;
+  if (isAndroidDevice() || !allowed) return null;
 
   return (
     <section className="panel product-workspace-panel">

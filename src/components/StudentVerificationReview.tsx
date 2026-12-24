@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { productAction } from '../services/productApi';
+import { isAndroidDevice } from '../lib/deviceNotifications';
 import { formatStatus } from '../lib/presentation';
 
 type StudentReviewItem = {
@@ -61,7 +62,7 @@ export default function StudentVerificationReview() {
     }catch(error){setMessage(error instanceof Error?error.message:'Student review failed.');}
     finally{setBusy(false);}
   };
-  if(!allowed)return null;
+  if(isAndroidDevice()||!allowed)return null;
   return <section className="panel product-workspace-panel">
     <h3>Student academic review queue</h3>
     <button type="button" className="outline-button" disabled={busy} onClick={()=>void load()}>Refresh student queue</button>

@@ -59,6 +59,12 @@ const feedService = await readFile(new URL('src/services/feedApi.ts', root), 'ut
 const institutionService = await readFile(new URL('src/services/institutionApi.ts', root), 'utf8');
 const denoTasks = await readFile(new URL('deno.json', root), 'utf8');
 const androidCi = await readFile(new URL('.github/workflows/android.yml', root), 'utf8');
+const settingsToggle = await readFile(new URL('src/components/SettingsToggle.tsx', root), 'utf8');
+const onboarding = await readFile(new URL('src/components/Onboarding.tsx', root), 'utf8');
+const sessionGuard = await readFile(new URL('src/components/SessionGuard.tsx', root), 'utf8');
+const mainActivity = await readFile(new URL('android/app/src/main/java/ng/projectsignal/app/MainActivity.java', root), 'utf8');
+const taxonomyMigration = await readFile(new URL('supabase/migrations/20261224010000_community_taxonomy.sql', root), 'utf8');
+const uxPolish = await readFile(new URL('src/styles/ux-polish.css', root), 'utf8');
 
 assert.ok(app.includes('readInitialScreen') && app.includes('restorableScreens'), 'Safe deep links must restore on refresh while transient drafts remain non-restorable.');
 assert.ok(!app.includes("if (_event === 'SIGNED_IN')"), 'Successful sign-in must not unexpectedly redirect users away from Account.');
@@ -66,7 +72,7 @@ for (const obsolete of obsoleteMigrationFiles) assert.ok(!migrationFiles.include
 for (const testFile of [
   'browser-auth.mjs', 'browser-settings.mjs', 'browser-kyc.mjs', 'browser-messaging.mjs', 'browser-social-photos.mjs', 'browser-social-business.mjs',
   'browser-session-lock.mjs', 'browser-screen-guides.mjs', 'browser-product-actions.mjs',
-  'browser-reliability.mjs', 'browser-submissions.mjs', 'browser-sponsor.mjs',
+  'browser-reliability.mjs', 'browser-submissions.mjs', 'browser-sponsor.mjs', 'browser-ui-polish.mjs',
 ]) {
   const testSource = await readFile(new URL(`tests/${testFile}`, root), 'utf8');
   assert.ok(testSource.includes('https://localhost/#account'), `${testFile} must explicitly open the Account route before testing account/authentication UI.`);
@@ -174,7 +180,7 @@ assert.ok(!/grant\s+select\s+on\s+public\.(?:audit_events|moderation_cases|moder
 assert.ok(!/grant\s+insert\s+on\s+public\.needs\s+to\s+authenticated/i.test(migration), 'Needs must be inserted through the server-side submission path.');
 assert.ok(!/grant\s+update\s*\([^)]*\)\s+on\s+public\.needs\s+to\s+authenticated/i.test(migration), 'Need edits must be server-side and audited.');
 assert.ok(envExample.includes('NEVER place the following in this file'), 'Environment example must warn against secret leakage.');
-assert.ok(backendReadme.includes('must not be replayed') && backendReadme.includes('twenty-four migration files') && backendReadme.includes('twenty-one already recorded') && backendReadme.includes('20261104040507_professional_communities.sql') && backendReadme.includes('20261104040517_community_category_revoke.sql'), 'Backend setup must identify the connected deployment and prevent migration replay.');
+assert.ok(backendReadme.includes('must not be replayed') && backendReadme.includes('twenty-five migration files') && backendReadme.includes('twenty-one already recorded') && backendReadme.includes('20261104040507_professional_communities.sql') && backendReadme.includes('20261104040517_community_category_revoke.sql'), 'Backend setup must identify the connected deployment and prevent migration replay.');
 assert.ok(/select\s+plan\(\d+\)/i.test(testSql), 'Database RLS tests should declare their expected assertion count.');
 const declaredPlan = Number(testSql.match(/select\s+plan\((\d+)\)/i)?.[1]);
 const assertionCount = [...testSql.matchAll(/^select\s+(?:is|ok|pass|fail|throws_ok|lives_ok|results_eq|isnt|like|unlike)\s*\(/gim)].length;
@@ -245,5 +251,20 @@ for (const marker of ['Loading approved contributions', 'No published contributi
 assert.ok(sponsorReviewPanel.includes('!isAndroidDevice() && Capacitor.getPlatform() === \'web\'') && sponsorReviewPanel.includes("roles.includes('admin') && aal === 'aal2'") && sponsorReviewPanel.includes('reviewSponsorRequest'), 'Sponsor review must be web-only, administrator/MFA gated and absent from APK routes.');
 assert.ok(databaseScript.includes('sponsor contribution starts awaiting review') && databaseScript.includes('showcase view never exposes private notes or photo paths') && deployScript.includes("name==='sponsor_portal'"), 'Database and deployment guards must cover the Sponsor Portal.');
 assert.ok(denoTasks.includes('tests/browser-sponsor.mjs') && androidCi.includes('tests/browser-sponsor.mjs') && sponsorBrowser.includes('Sponsor Portal'), 'Sponsor Portal browser coverage must run in the local and CI suites.');
+
+// Commit A: mobile switches, APK staff removal, intro replay, screenshot scope, compact layouts and taxonomy.
+assert.ok(settingsToggle.includes('role="switch"') && settingsToggle.includes('aria-checked') && uxPolish.includes('.settings-toggle-track') && uxPolish.includes('var(--teal)') && !uxPolish.slice(uxPolish.indexOf('.settings-toggle {'), uxPolish.indexOf('/* Compact section headers')).includes('#'), 'Notification switches must use accessible roles and shared design tokens.');
+assert.ok(!/input type="checkbox" role="switch"/.test(await readFile(new URL('src/components/AccountSections.tsx', root), 'utf8')), 'Raw square checkboxes must be replaced by mobile switches.');
+for (const marker of ['webStaffTools', "title=\"Staff tools\"", 'isAndroidDevice']) assert.ok(await readFile(new URL('src/components/AccountSections.tsx', root), 'utf8').then(source => source.includes(marker)), 'Staff tools must be hidden from the APK.');
+for (const file of ['src/components/AdminConsole.tsx', 'src/components/KycReview.tsx', 'src/components/StudentVerificationReview.tsx', 'src/components/ProductWorkspace.tsx', 'src/App.tsx']) {
+  assert.ok((await readFile(new URL(file, root), 'utf8')).includes('isAndroidDevice()'), `Staff review gating is missing in ${file}.`);
+}
+assert.ok(app.includes('intro-overlay') && app.includes('replayingIntroduction') && onboarding.includes('replay = false') && onboarding.includes('Done <Check size={18}/>'), 'Introduction replay must be an authenticated dismissible overlay that does not start login/signup.');
+assert.ok(!app.includes("next === 'earn' ? 'payment'") && !sessionGuard.includes("hash === 'earn' ? 'payment'"), 'Earn browsing must not force screenshot protection.');
+assert.ok(mainActivity.includes('Arrays.asList("kyc", "kyc-correction", "otp", "password", "payment", "lock")') && !mainActivity.includes('delete-account'), 'Only KYC, OTP, password and payment/payout secret entry routes force protection.');
+assert.ok(!app.includes('className="privacy-hero"') && !app.includes('className="trust-banner"') && app.includes('compact-section-head'), 'Privacy and Trust must use compact headers instead of promo hero cards.');
+assert.ok(communityWorkspace.includes('community-category-chips') && communityWorkspace.includes('aria-label="Filter groups by category"') && !communityWorkspace.includes('aria-label="Filter groups by category" value='), 'Communities category picker must use light-theme filter chips instead of a native dark select.');
+for (const slug of ['developers','frontend-developers','backend-developers','software-engineers','phone-laptop-repair','barbers','hairdressers','wig-sellers','pedicurists','plumbers','electricians','vulcanizers','dispatch-riders','gadget-electronics-sellers','student-groups','food-sellers','catering-services']) assert.ok(taxonomyMigration.includes(`'${slug}'`), `Missing Nigerian community taxonomy subgroup: ${slug}`);
+assert.ok(databaseScript.includes('Nigerian community taxonomy') && deployScript.includes("name==='community_taxonomy'"), 'Database and deployment checks must cover the expanded taxonomy.');
 
 console.log(`Static verification passed: ${svgFiles.length} Figma import screens, Capacitor Android configuration and no-PWA checks, ${configuredFunctions.length} configured Edge Functions, safe public feeds, proposal interest/report forms, requester consent UI, provider-owned proposal listing and audited contact access, idempotent privacy-rights intake, Sponsor Portal showcase/review separation, Supabase client guardrails, SQL/RLS/idempotency/audit markers.`);

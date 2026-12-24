@@ -379,5 +379,9 @@ try {
   await rejects(`select public.review_sponsor_request('${moderator}','${sponsorRequest}','decline','Browser decision')`,'42501','browser cannot call sponsor review RPC');
   await rejects(`select public.read_app_feed('sponsor_showcase_feed',null,50)`,'42501','browser cannot bypass feed endpoint');
   await db.exec('reset role;');
+  await equal(`select count(*)::int from public.communities where status='published' and slug in ('developers','frontend-developers','backend-developers','software-engineers','phone-laptop-repair','barbers','hairdressers','wig-sellers','pedicurists','plumbers','electricians','vulcanizers','dispatch-riders','gadget-electronics-sellers','student-groups','food-sellers','catering-services')`,17,'Nigerian community taxonomy subgroups are published');
+  await equal(`select count(*)::int from public.community_directory`,28,'community directory exposes the original groups, expanded taxonomy and test fixtures');
+  await equal(`select access_type from public.communities where slug='student-groups'`,'open','student groups are open to students');
+  await equal(`select access_type from public.communities where slug='vulcanizers'`,'occupation_verified','trade subgroups retain checked-work access');
   console.log(`Database regression checks passed: ${checks}. Embedded PostgreSQL; Supabase Auth contract stubbed. Hosted integration and concurrent sessions require staging.`);
 } finally { await db.close(); }

@@ -5,8 +5,9 @@ import { ArrowLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import packageMetadata from '../../package.json';
 import { productAction } from '../services/productApi';
 import { supabase } from '../lib/supabase';
-import { enableDeviceNotifications } from '../lib/deviceNotifications';
+import { enableDeviceNotifications, isAndroidDevice } from '../lib/deviceNotifications';
 import DeleteAccountAction from './DeleteAccountAction';
+import SettingsToggle from './SettingsToggle';
 
 type InitialTab = 'profile' | 'security' | 'verification' | 'staff';
 type View = 'home' | 'profile' | 'password' | 'verification' | 'security' | 'staff';
@@ -239,10 +240,10 @@ function NotificationCategorySettings() {
       <div className="settings-notification-controls">
         <p className="settings-capability-copy">Category controls are available in the Android app.</p>
         {notificationCategories.map(item => (
-          <label className="preference-row" key={item.key}>
+          <div className="preference-row" key={item.key}>
             <span><b>{item.label}</b><small>{item.detail}</small></span>
-            <input type="checkbox" role="switch" checked={false} disabled aria-label={`${item.label} notifications on Android`} />
-          </label>
+            <SettingsToggle checked={false} disabled label={`${item.label} notifications on Android`} onChange={() => {}} />
+          </div>
         ))}
       </div>
     );
@@ -258,11 +259,11 @@ function NotificationCategorySettings() {
         const enabled = Boolean(status[item.key]);
         return (
           <div className="settings-notification-category" key={item.key}>
-            <label className="preference-row">
+            <div className="preference-row">
               <span><b>{item.label}</b><small>{item.detail}</small></span>
-              <input type="checkbox" role="switch" checked={enabled} disabled={loading || busy}
-                onChange={event => void changeCategory(item.channelId, event.currentTarget.checked, item.label)} />
-            </label>
+              <SettingsToggle checked={enabled} disabled={loading || busy} label={`${item.label} notifications`}
+                onChange={next => void changeCategory(item.channelId, next, item.label)} />
+            </div>
             {!enabled && (
               <button type="button" className="settings-system-settings" disabled={busy}
                 onClick={() => void openSettings(item.channelId).catch(() => setError('Android notification settings could not be opened. Try again.'))}>
@@ -342,14 +343,17 @@ export default function AccountSections({
     window.dispatchEvent(new CustomEvent('signal:guide-context', { detail: view === 'home' ? 'account' : view }));
   }, [view]);
 
+  const webStaffTools = !isAndroidDevice();
+
   useEffect(() => {
+    if (!webStaffTools) { setCanStaff(false); return; }
     let active = true;
     void productAction<{data:{roles:string[]}}>({ action: 'get_account_access' }).then(result => {
       if (active) setCanStaff(Array.isArray(result.data?.roles) && result.data.roles.some(role =>
         ['admin','moderator','support','editor','community_moderator','campaign_reviewer','finance_reviewer'].includes(role)));
     }).catch(() => { if (active) setCanStaff(false); });
     return () => { active = false; };
-  }, []);
+  }, [webStaffTools]);
 
   useEffect(() => {
     if (signOutOpen && !signOutDialog.current?.open) signOutDialog.current?.showModal();
@@ -412,7 +416,7 @@ export default function AccountSections({
           <SettingsRow title="Change password" detail="Choose a new password for your account." onClick={() => navigate('password')} />
           <SettingsRow title="Verification" detail="View your identity and student verification." onClick={() => navigate('verification')} />
           <SettingsRow title="Security" detail="Manage two-step verification and device access." onClick={() => navigate('security')} />
-          {canStaff && <SettingsRow title="Staff tools" detail="Open the staff review area." onClick={() => navigate('staff')} />}
+          {webStaffTools && canStaff && <SettingsRow title="Staff tools" detail="Open the staff review area." onClick={() => navigate('staff')} />}
         </div>
       </section>
 
