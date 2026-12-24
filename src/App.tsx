@@ -26,6 +26,7 @@ import AccountSecurity from './components/AccountSecurity';
 import AdminConsole from './components/AdminConsole';
 import ProductAreaScreen from './components/ProductWorkspace';
 import SocialFeedScreen from './components/SocialFeedScreen';
+import SponsorPortalScreen from './components/SponsorPortalScreen';
 import { flushSync } from 'react-dom';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
@@ -41,17 +42,17 @@ import {
   Bell, MessageCircle, Activity, ArrowLeft, ArrowRight, BadgeCheck, Flag,
   BriefcaseBusiness, ChevronDown, CircleHelp, ClipboardCheck,
   Clock3, Compass, FileText, Home, Info, LockKeyhole,
-  MapPin, Menu, Plus, Search, ShieldCheck, Settings, UserRound, Users, X, Store, UsersRound, Newspaper, HandCoins, Link2,
+  MapPin, Menu, Plus, Search, ShieldCheck, Settings, UserRound, Users, X, Store, UsersRound, Newspaper, HandCoins, Link2, GraduationCap,
 } from 'lucide-react';
 
-type Screen = 'home' | 'create' | 'explore' | 'proposal' | 'contact' | 'provider' | 'trust' | 'privacy' | 'account' | 'services' | 'communities' | 'news' | 'earn' | 'crypto' | 'messages' | 'notifications' | 'social';
+type Screen = 'home' | 'create' | 'explore' | 'proposal' | 'contact' | 'provider' | 'trust' | 'privacy' | 'account' | 'services' | 'communities' | 'news' | 'earn' | 'crypto' | 'messages' | 'notifications' | 'social' | 'sponsor';
 
 // Only screens whose state is safe to restore from a URL are deep-linkable.
 // Draft/review/confirmation screens intentionally return to Home because their
 // in-memory form data is not persisted across reloads.
 const restorableScreens = new Set<Screen>([
   'home', 'create', 'explore', 'provider', 'trust', 'privacy', 'account',
-  'services', 'communities', 'news', 'earn', 'crypto', 'messages', 'notifications', 'social',
+  'services', 'communities', 'news', 'earn', 'crypto', 'messages', 'notifications', 'social', 'sponsor',
 ]);
 
 function readInitialScreen(): Screen {
@@ -69,6 +70,7 @@ const navItems: { key: Screen; label: string; icon: typeof Home }[] = [
   { key: 'news', label: 'News', icon: Newspaper },
   { key: 'earn', label: 'Earn', icon: HandCoins },
   { key: 'crypto', label: 'Crypto Earn', icon: Link2 },
+  { key: 'sponsor', label: 'Sponsor Portal', icon: GraduationCap },
   { key: 'messages', label: 'Messages', icon: MessageCircle },
   { key: 'notifications', label: 'Notifications', icon: Bell },
   { key: 'trust', label: 'Trust & safety', icon: ShieldCheck },
@@ -77,7 +79,7 @@ const navItems: { key: Screen; label: string; icon: typeof Home }[] = [
 ];
 const navGroups: { label: string; keys: Screen[]; help?: boolean }[] = [
   { label: 'Primary', keys: ['home', 'social', 'services', 'communities'] },
-  { label: 'Create & explore', keys: ['explore', 'create', 'provider'] },
+  { label: 'Create & explore', keys: ['explore', 'create', 'provider', 'sponsor'] },
   { label: 'Work & content', keys: ['news', 'messages', 'notifications'] },
   { label: 'Account', keys: ['earn', 'crypto', 'account', 'trust', 'privacy'], help: true },
 ];
@@ -244,7 +246,7 @@ function App() {
 
   const title = useMemo(() => ({
     home: 'Home', create: 'Describe a need',
-    explore: 'Explore needs', proposal: 'Proposal details', contact: 'Contact-sharing choice', provider: 'My services', trust: 'Trust & safety', privacy: 'Privacy & account controls', account: 'Settings', services: 'Local services', communities: 'Communities', news: 'News and updates', earn: 'Paid surveys and testing', crypto: 'Official crypto campaigns', messages: 'Messages', notifications: 'Notifications', social: 'Social',
+    explore: 'Explore needs', proposal: 'Proposal details', contact: 'Contact-sharing choice', provider: 'My services', trust: 'Trust & safety', privacy: 'Privacy & account controls', account: 'Settings', services: 'Local services', communities: 'Communities', news: 'News and updates', earn: 'Paid surveys and testing', crypto: 'Official crypto campaigns', messages: 'Messages', notifications: 'Notifications', social: 'Social', sponsor: 'Sponsor Portal',
   } satisfies Record<Screen, string>)[screen], [screen]);
 
   useLayoutEffect(() => {
@@ -300,6 +302,7 @@ function App() {
     const content = `${item.title} ${item.body}`.toLocaleLowerCase();
     const kind = item.kind.toLocaleLowerCase();
     if (kind === 'chat' || content.includes('private message') || content.includes('conversation')) { navTo('messages'); return; }
+    if (content.includes('sponsor portal') || content.includes('sponsored contribution')) { navTo('sponsor'); return; }
     if (content.includes('verification') || content.includes('identity check')) { flushSync(() => setAccountTab('verification')); navTo('account'); return; }
     if (content.includes('withdrawal') || content.includes('payout') || content.includes('reward')) { navTo('earn'); return; }
     if (content.includes('service listing') || content.includes('service approval')) { navTo('services'); return; }
@@ -369,7 +372,8 @@ function App() {
             {screen === 'messages' && <MessagingPanel key={currentUser?.id ?? 'guest'} user={currentUser} onAccount={()=>navTo('account')}/>}
             {screen === 'notifications' && <NotificationInbox key={currentUser?.id ?? 'guest'} user={currentUser} onAccount={()=>navTo('account')} onOpenNotice={openNotificationDestination}/>}
             {screen === 'social' && <SocialFeedScreen key={currentUser?.id ?? 'guest'} user={currentUser} noticeTarget={socialTarget} onAccount={()=>navTo('account')}/>}
-            {screen === 'home' && <HomeScreen onHelp={() => setHelpOpen(true)} onArea={navTo} onCreate={() => navTo('create')} onExplore={() => navTo('explore')} onProvider={() => navTo('provider')} onTrust={() => navTo('trust')} />}
+            {screen === 'sponsor' && <SponsorPortalScreen key={currentUser?.id ?? 'guest'} user={currentUser} onAccount={()=>navTo('account')}/>}
+            {screen === 'home' && <HomeScreen onHelp={() => setHelpOpen(true)} onArea={navTo} onSponsor={() => navTo('sponsor')} onCreate={() => navTo('create')} onExplore={() => navTo('explore')} onProvider={() => navTo('provider')} onTrust={() => navTo('trust')} />}
             {screen === 'create' && <NeedCreateFlow signedIn={Boolean(currentUser)} onBack={() => navTo('home')} onRequireSignIn={() => navTo('account')} onSaveDraft={() => { toast('Draft saved.'); navTo('home'); }} />}
             {screen === 'explore' && <ExploreScreen search={exploreSearch} setSearch={setExploreSearch} onProposal={(proposal) => { setSelectedProposal(proposal ?? null); setInterest(''); navTo('proposal'); }} backendConfigured={isSupabaseConfigured} signedIn={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in before reporting a concern.'), 0); }} />}
             {screen === 'proposal' && <ProposalScreen interest={interest} setInterest={setInterest} onContinue={() => navTo('contact')} onBack={() => navTo('explore')} proposal={selectedProposal} backendConfigured={isSupabaseConfigured} signedIn={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in before saving proposal interest.'), 0); }} />}
@@ -398,7 +402,7 @@ function App() {
   return currentUser ? <SessionGuard key={currentUser.id} userId={currentUser.id}>{content}</SessionGuard> : content;
 }
 
-function HomeScreen({ onCreate, onExplore, onProvider, onTrust, onHelp, onArea }: { onCreate: () => void; onExplore: () => void; onProvider: () => void; onTrust: () => void; onHelp: () => void; onArea: (area: ProductArea) => void }) {
+function HomeScreen({ onCreate, onExplore, onProvider, onTrust, onHelp, onArea, onSponsor }: { onCreate: () => void; onExplore: () => void; onProvider: () => void; onTrust: () => void; onHelp: () => void; onArea: (area: ProductArea) => void; onSponsor: () => void }) {
   const [services, setServices] = useState<ServiceListing[] | null>(null);
   const [news, setNews] = useState<NewsArticle[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -443,6 +447,7 @@ function HomeScreen({ onCreate, onExplore, onProvider, onTrust, onHelp, onArea }
     <section className="home-utility-links" aria-label="More destinations">
       <span className="eyebrow">MORE ON PROJECT SIGNAL</span>
       <button type="button" className="home-utility-link" onClick={onProvider}>My services</button>
+      <button type="button" className="home-utility-link" onClick={onSponsor}><GraduationCap size={14}/> Sponsor Portal</button>
       <button type="button" className="home-utility-link" onClick={onTrust}><ShieldCheck size={14}/> Trust & safety</button>
       <button type="button" className="home-utility-link" onClick={onHelp}><CircleHelp size={14}/> Help</button>
     </section>

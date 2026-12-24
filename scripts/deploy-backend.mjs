@@ -268,6 +268,41 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   has_function_privilege('authenticated','public.create_social_post(uuid,text,uuid)','EXECUTE') as browser_photo_write;`))[0];
  if(!socialGrants||['browser_posts','browser_likes','browser_comments','browser_follows','browser_feed','browser_write','browser_media','browser_photo_write'].some(key=>socialGrants[key]!==false))throw new Error('Unexpected browser access to social tables or functions. Stop and review.');
  log('Social base tables and privileged RPCs remain server-only.');
+ const sponsorStateSql = `select
+  to_regclass('public.sponsor_profiles') is not null as profile_table,
+  to_regclass('public.sponsor_requests') is not null as request_table,
+  to_regclass('public.sponsor_showcase_feed') is not null as showcase_view,
+  to_regprocedure('public.save_sponsor_profile(uuid,text)') is not null as save_profile,
+  to_regprocedure('public.create_sponsor_request(uuid,text,text,uuid,text,text,text,bigint,text,uuid)') is not null as create_request,
+  to_regprocedure('public.review_sponsor_request(uuid,uuid,text,text)') is not null as review_request,
+  exists(select 1 from pg_constraint where conrelid='public.app_media'::regclass and conname='app_media_purpose_check' and pg_get_constraintdef(oid) like '%sponsor%') as sponsor_media_purpose,
+  (select count(*)::int from pg_policies where schemaname='public' and tablename in ('sponsor_profiles','sponsor_requests') and policyname='verified_device_required' and permissive='RESTRICTIVE')=2 as device_gate;`;
+ let sponsorState=(await query(sponsorStateSql))[0];
+ const sponsorRecorded=history.some(m=>m.name==='sponsor_portal');
+ const sponsorObjects=['profile_table','request_table','showcase_view','save_profile','create_request','review_request','sponsor_media_purpose','device_gate'];
+ if(sponsorRecorded){
+  if(!sponsorState||!sponsorObjects.every(key=>sponsorState[key]===true))throw new Error('Sponsor portal migration history exists but its schema or access controls are incomplete. Stop and review.');
+  log('Sponsor portal migration is already installed; skipping schema changes.');
+ }else{
+  if(sponsorState&&sponsorObjects.some(key=>sponsorState[key]===true))throw new Error('Sponsor portal objects exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('Sponsor portal migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261223010000_sponsor_portal.sql');
+  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261223010000','sponsor_portal',array[${quote(sql)}]);\ncommit;`);
+  sponsorState=(await query(sponsorStateSql))[0];
+  if(!sponsorState||!sponsorObjects.every(key=>sponsorState[key]===true))throw new Error('Sponsor portal schema checks failed. Stop and review deployment before continuing.');
+  log('Sponsor profiles, private requests, review RPCs and public showcase view verified.');
+ }
+ const sponsorGrants=(await query(`select
+  has_table_privilege('authenticated','public.sponsor_profiles','SELECT') as browser_profiles,
+  has_table_privilege('authenticated','public.sponsor_requests','SELECT') as browser_requests,
+  has_table_privilege('authenticated','public.sponsor_showcase_feed','SELECT') as browser_showcase,
+  has_function_privilege('authenticated','public.save_sponsor_profile(uuid,text)','EXECUTE') as browser_save_profile,
+  has_function_privilege('authenticated','public.create_sponsor_request(uuid,text,text,uuid,text,text,text,bigint,text,uuid)','EXECUTE') as browser_create_request,
+  has_function_privilege('authenticated','public.review_sponsor_request(uuid,uuid,text,text)','EXECUTE') as browser_review_request;`))[0];
+ if(!sponsorGrants||['browser_profiles','browser_requests','browser_showcase','browser_save_profile','browser_create_request','browser_review_request'].some(key=>sponsorGrants[key]!==false))throw new Error('Unexpected browser access to sponsor tables or RPCs. Stop and review.');
+ log('Sponsor profiles, contribution requests and review entry points remain server-only.');
  return {ready:true};
 }
 if(import.meta.main){try{await prepareBackend({token:Deno.env.get('SUPABASE_ACCESS_TOKEN'),projectRef:Deno.env.get('SUPABASE_PROJECT_REF'),apply:Deno.args.includes('--apply')});}catch(error){console.error(error instanceof Error?error.message:'Backend preparation failed.');Deno.exit(1);}}

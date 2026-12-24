@@ -1,0 +1,25 @@
+/* Sponsor Portal layout reuses the shared design tokens and component classes. */
+.sponsor-shell { display: grid; gap: var(--radius); max-width: 860px; }
+.sponsor-filters { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--radius); align-items: end; }
+.sponsor-filters .filter-button { white-space: nowrap; }
+.sponsor-cover { height: calc(var(--radius) * 10); border-radius: var(--radius); margin-bottom: var(--radius); }
+.sponsor-showcase-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--radius); }
+.sponsor-showcase-card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--radius); }
+.sponsor-showcase-card .sponsor-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--radius); width: 100%; }
+.sponsor-value { font-family: Manrope, sans-serif; font-size: 22px; font-weight: 800; letter-spacing: -0.03em; color: var(--teal); }
+.sponsor-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--radius); width: 100%; font-size: 12px; color: var(--muted); }
+.sponsor-status { display: inline-flex; align-items: center; gap: var(--radius); border-radius: 999px; padding: 4px 9px; background: var(--teal-soft); color: var(--teal-dark); font-size: 10px; font-weight: 800; }
+.sponsor-status.fulfilled { background: var(--teal); color: var(--surface); }
+.sponsor-workspace { display: grid; gap: var(--radius); }
+.sponsor-request-row { display: grid; gap: var(--radius); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--radius); background: var(--surface); }
+.sponsor-request-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--radius); }
+.sponsor-request-status { border-radius: 999px; padding: 4px 9px; background: var(--amber); color: var(--amber-ink); font-size: 10px; font-weight: 800; }
+.sponsor-request-status.approved, .sponsor-request-status.fulfilled { background: var(--teal-soft); color: var(--teal-dark); }
+.sponsor-request-status.declined { background: var(--red); color: var(--ink); }
+.sponsor-photo-field { display: grid; gap: var(--radius); }
+.sponsor-photo-field input { width: 100%; max-width: 100%; }
+.sponsor-upload-name { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .sponsor-filters, .sponsor-showcase-grid { grid-template-columns: minmax(0, 1fr); }
+  .sponsor-cover { height: calc(var(--radius) * 8); }
+}

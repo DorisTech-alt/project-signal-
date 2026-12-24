@@ -15,7 +15,7 @@ Deno.serve(async req=>{
   const maintenance=req.headers.get('x-messaging-maintenance-token');
   if(maintenance){if(req.method!=='POST'||maintenance.length!==64)throw new HttpError(401,'Invalid worker request.');const {admin}=getSupabaseClients('');const check=await admin.rpc('authorize_messaging_maintenance',{p_token:maintenance});if(check.error||check.data!==true)throw new HttpError(401,'Invalid worker request.');return jsonResponse({data:await runMaintenance(admin)},200,req);}
   requirePost(req);const {user,admin,roles,aal}=await authenticateRequest(req);const body=await parseJsonObject(req);const action=text(body.action,2,35);
-  if(!['inbox','request_chat','respond_chat','messages','send','reserve_media','complete_media','read_media','notifications','read_notice','admin_notice','hide_message','register_device','disable_device','push_status','news_photo','read_social_media'].includes(action))throw new HttpError(400,'Unknown action.');
+  if(!['inbox','request_chat','respond_chat','messages','send','reserve_media','complete_media','read_media','notifications','read_notice','admin_notice','hide_message','register_device','disable_device','push_status','news_photo','read_social_media','read_sponsor_media'].includes(action))throw new HttpError(400,'Unknown action.');
   if(action==='admin_notice'||action==='hide_message'&&body.moderate===true){requireStaffSession(roles,aal);if(action==='admin_notice'&&!roles.includes('admin'))throw new HttpError(403,'Administrator access is required.');}
   for(const key of ['threadId','communityId','id','userId','mediaId','clientId','beforeId'])if(body[key]!=null&&body[key]!=='')body[key]=uuid(body[key]);
   if(body.before!=null){if(typeof body.before!=='string'||!Number.isFinite(Date.parse(body.before)))throw new HttpError(400,'Invalid page cursor.');body.before=new Date(body.before).toISOString();}
@@ -36,7 +36,7 @@ Deno.serve(async req=>{
    if(row.data.sender_id!==user.id){requireStaffSession(roles,aal);if(!roles.some(r=>['admin','community_moderator'].includes(r)))throw new HttpError(403,'Community moderator access is required.');}
   }
   if(action==='reserve_media'){
-   if(!['chat','news','social'].includes(String(body.purpose)))throw new HttpError(400,'Choose a photo destination.');
+   if(!['chat','news','social','sponsor'].includes(String(body.purpose)))throw new HttpError(400,'Choose a photo destination.');
    if(!['image/jpeg','image/png','image/webp'].includes(String(body.mimeType))||!Number.isInteger(body.size)||Number(body.size)<1||Number(body.size)>2097152)throw new HttpError(400,'Choose a JPEG, PNG or WebP image up to 2 MB.');
    await consumeLimit(admin,`user:${user.id}`,'media:reserve');await consumeLimit(admin,`user:${user.id}`,'media:day');
    const doc=await rpc(admin,user.id,action,body);const signed=await admin.storage.from(bucket).createSignedUploadUrl(doc.object_path,{upsert:false});if(signed.error)throw new HttpError(503,'Photo upload is unavailable.');return jsonResponse({data:{id:doc.id,path:doc.object_path,token:signed.data.token}},200,req);
@@ -55,6 +55,28 @@ Deno.serve(async req=>{
    if(photo.error||!photo.data)throw new HttpError(404,'Photo unavailable.');
    const blocked=await admin.from('user_blocks').select('blocker_id').or(`and(blocker_id.eq.${user.id},blocked_id.eq.${post.data.author_id}),and(blocker_id.eq.${post.data.author_id},blocked_id.eq.${user.id})`).limit(1);
    if(blocked.error||blocked.data?.length)throw new HttpError(404,'Photo unavailable.');
+   const signed=await admin.storage.from(bucket).createSignedUrl(photo.data.object_path,120);
+   if(signed.error)throw new HttpError(404,'Photo expired or unavailable.');
+   return jsonResponse({data:{url:signed.data.signedUrl}},200,req);
+  }
+  if(action==='read_sponsor_media'){
+   await consumeLimit(admin,`user:${user.id}`,'media:read');
+   const request=await admin.from('sponsor_requests').select('id,sponsor_id,status,published_at,photo_id').eq('id',uuid(body.id)).maybeSingle();
+   if(request.error||!request.data||!request.data.photo_id)throw new HttpError(404,'Photo unavailable.');
+   const isPublic=['approved','fulfilled'].includes(request.data.status)&&Boolean(request.data.published_at);
+   const isOwner=request.data.sponsor_id===user.id;
+   let isReview=false;
+   if(!isPublic&&!isOwner){
+    requireStaffSession(roles,aal);
+    if(!roles.includes('admin'))throw new HttpError(403,'Photo unavailable.');
+    isReview=true;
+   }else if(!isOwner){
+    const blocked=await admin.from('user_blocks').select('blocker_id').or(`and(blocker_id.eq.${user.id},blocked_id.eq.${request.data.sponsor_id}),and(blocker_id.eq.${request.data.sponsor_id},blocked_id.eq.${user.id})`).limit(1);
+    if(blocked.error||blocked.data?.length)throw new HttpError(404,'Photo unavailable.');
+   }
+   const photo=await admin.from('app_media').select('object_path').eq('id',request.data.photo_id).eq('owner_id',request.data.sponsor_id).eq('purpose','sponsor').not('received_at','is',null).is('purged_at',null).maybeSingle();
+   if(photo.error||!photo.data)throw new HttpError(404,'Photo unavailable.');
+   if(isReview)await admin.from('audit_events').insert({actor_user_id:user.id,action:'sponsor_photo_viewed',target_type:'sponsor_request',target_id:request.data.id});
    const signed=await admin.storage.from(bucket).createSignedUrl(photo.data.object_path,120);
    if(signed.error)throw new HttpError(404,'Photo expired or unavailable.');
    return jsonResponse({data:{url:signed.data.signedUrl}},200,req);

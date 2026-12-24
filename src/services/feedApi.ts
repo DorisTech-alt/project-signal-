@@ -5,7 +5,7 @@ export async function readAppFeed<T>(feed: string, limit = 50): Promise<T[]> {
   let { data, error } = await supabase.functions.invoke('public-feed', { timeout: 20000, body });
   // Expired/unverified saved sessions must not prevent guest access to public content.
   // Member-only feeds never fall back and still require a verified session.
-  const publicFeeds = ['need_summary_feed','public_proposal_feed','service_listing_feed','service_review_feed','community_directory','news_feed','crypto_campaign_feed'];
+  const publicFeeds = ['need_summary_feed','public_proposal_feed','service_listing_feed','service_review_feed','community_directory','news_feed','crypto_campaign_feed','sponsor_showcase_feed'];
   if (error?.context instanceof Response && error.context.status === 401 && publicFeeds.includes(feed)) {
     ({ data, error } = await supabase.functions.invoke('public-feed', { timeout: 20000, body, headers: { Authorization: `Bearer ${publishableKey}` } }));
   }

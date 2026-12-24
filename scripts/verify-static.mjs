@@ -50,6 +50,15 @@ const studentVerificationPanel = await readFile(new URL('src/components/StudentV
 const studentVerificationReview = await readFile(new URL('src/components/StudentVerificationReview.tsx', root), 'utf8');
 const studentVerificationService = await readFile(new URL('src/services/studentVerificationApi.ts', root), 'utf8');
 const productFunction = await readFile(new URL('supabase/functions/product-api/index.ts', root), 'utf8');
+const sponsorMigration = await readFile(new URL('supabase/migrations/20261223010000_sponsor_portal.sql', root), 'utf8');
+const messagingFunction = await readFile(new URL('supabase/functions/messaging-api/index.ts', root), 'utf8');
+const sponsorScreen = await readFile(new URL('src/components/SponsorPortalScreen.tsx', root), 'utf8');
+const sponsorReviewPanel = await readFile(new URL('src/components/SponsorReviewPanel.tsx', root), 'utf8');
+const sponsorBrowser = await readFile(new URL('tests/browser-sponsor.mjs', root), 'utf8');
+const feedService = await readFile(new URL('src/services/feedApi.ts', root), 'utf8');
+const institutionService = await readFile(new URL('src/services/institutionApi.ts', root), 'utf8');
+const denoTasks = await readFile(new URL('deno.json', root), 'utf8');
+const androidCi = await readFile(new URL('.github/workflows/android.yml', root), 'utf8');
 
 assert.ok(app.includes('readInitialScreen') && app.includes('restorableScreens'), 'Safe deep links must restore on refresh while transient drafts remain non-restorable.');
 assert.ok(!app.includes("if (_event === 'SIGNED_IN')"), 'Successful sign-in must not unexpectedly redirect users away from Account.');
@@ -57,13 +66,13 @@ for (const obsolete of obsoleteMigrationFiles) assert.ok(!migrationFiles.include
 for (const testFile of [
   'browser-auth.mjs', 'browser-settings.mjs', 'browser-kyc.mjs', 'browser-messaging.mjs', 'browser-social-photos.mjs', 'browser-social-business.mjs',
   'browser-session-lock.mjs', 'browser-screen-guides.mjs', 'browser-product-actions.mjs',
-  'browser-reliability.mjs', 'browser-submissions.mjs',
+  'browser-reliability.mjs', 'browser-submissions.mjs', 'browser-sponsor.mjs',
 ]) {
   const testSource = await readFile(new URL(`tests/${testFile}`, root), 'utf8');
   assert.ok(testSource.includes('https://localhost/#account'), `${testFile} must explicitly open the Account route before testing account/authentication UI.`);
 }
 
-for (const route of ["'home'", "'create'", "'review'", "'submitted'", "'explore'", "'proposal'", "'contact'", "'provider'", "'trust'", "'privacy'", "'account'", "'services'", "'communities'", "'news'", "'earn'", "'crypto'"]) {
+for (const route of ["'home'", "'create'", "'review'", "'submitted'", "'explore'", "'proposal'", "'contact'", "'provider'", "'trust'", "'privacy'", "'account'", "'services'", "'communities'", "'news'", "'earn'", "'crypto'", "'sponsor'"]) {
   assert.ok(app.includes(route), `Missing screen route ${route}`);
 }
 for (const guardrail of [
@@ -165,7 +174,7 @@ assert.ok(!/grant\s+select\s+on\s+public\.(?:audit_events|moderation_cases|moder
 assert.ok(!/grant\s+insert\s+on\s+public\.needs\s+to\s+authenticated/i.test(migration), 'Needs must be inserted through the server-side submission path.');
 assert.ok(!/grant\s+update\s*\([^)]*\)\s+on\s+public\.needs\s+to\s+authenticated/i.test(migration), 'Need edits must be server-side and audited.');
 assert.ok(envExample.includes('NEVER place the following in this file'), 'Environment example must warn against secret leakage.');
-assert.ok(backendReadme.includes('must not be replayed') && backendReadme.includes('twenty-three migration files') && backendReadme.includes('twenty-one already recorded') && backendReadme.includes('20261104040507_professional_communities.sql') && backendReadme.includes('20261104040517_community_category_revoke.sql'), 'Backend setup must identify the connected deployment and prevent migration replay.');
+assert.ok(backendReadme.includes('must not be replayed') && backendReadme.includes('twenty-four migration files') && backendReadme.includes('twenty-one already recorded') && backendReadme.includes('20261104040507_professional_communities.sql') && backendReadme.includes('20261104040517_community_category_revoke.sql'), 'Backend setup must identify the connected deployment and prevent migration replay.');
 assert.ok(/select\s+plan\(\d+\)/i.test(testSql), 'Database RLS tests should declare their expected assertion count.');
 const declaredPlan = Number(testSql.match(/select\s+plan\((\d+)\)/i)?.[1]);
 const assertionCount = [...testSql.matchAll(/^select\s+(?:is|ok|pass|fail|throws_ok|lives_ok|results_eq|isnt|like|unlike)\s*\(/gim)].length;
@@ -214,4 +223,27 @@ assert.ok(socialMessaging.includes('read_social_media') && socialMessaging.inclu
 assert.ok(socialPhotoBrowser.includes('reserve_media') && socialPhotoBrowser.includes('read_social_media') && socialPhotoBrowser.includes('uploadToSignedUrl')===false, 'Social photo browser test must exercise the reservation, completion and read API flow.');
 assert.ok(socialApi.includes(".eq('status', 'approved')") && socialApi.includes('.limit(3)') && socialApi.includes('businesses: businesses ?? []') && socialComponent.includes('profile.businesses') && socialBusinessBrowser.includes('Yaba Repairs'), 'Social profiles must expose only a small set of approved business listings with browser coverage.');
 
-console.log(`Static verification passed: ${svgFiles.length} Figma import screens, Capacitor Android configuration and no-PWA checks, ${configuredFunctions.length} configured Edge Functions, safe public feeds, proposal interest/report forms, requester consent UI, provider-owned proposal listing and audited contact access, idempotent privacy-rights intake, Supabase client guardrails, SQL/RLS/idempotency/audit markers.`);
+for (const marker of [
+  'create table public.sponsor_profiles', 'create table public.sponsor_requests',
+  'create view public.sponsor_showcase_feed with (security_barrier=true,security_invoker=true)',
+  'purpose in (\'chat\',\'news\',\'social\',\'sponsor\')',
+  'create policy verified_device_required on public.sponsor_profiles',
+  'create policy verified_device_required on public.sponsor_requests',
+  'save_sponsor_profile', 'create_sponsor_request', 'review_sponsor_request',
+  'institution_unavailable', 'nigerian_state_required', 'sponsor_photo_unavailable',
+  'when \'sponsor_showcase_feed\' then v_order:=\'published_at\'',
+  'grant all on public.sponsor_profiles, public.sponsor_requests to service_role',
+]) assert.ok(sponsorMigration.includes(marker), `Missing Sponsor Portal database security marker: ${marker}`);
+assert.ok(!/note,|photo_id,|object_path/.test(sponsorMigration.slice(sponsorMigration.indexOf('create view public.sponsor_showcase_feed'), sponsorMigration.indexOf('create or replace function public.read_app_feed'))), 'The sponsor showcase view must never expose private notes or photo paths.');
+for (const marker of ['get_sponsor_workspace','save_sponsor_profile','create_sponsor_request','get_sponsor_review_queue','review_sponsor_request']) assert.ok(productFunction.includes(`'${marker}'`), `Missing Sponsor Portal product API action: ${marker}`);
+assert.ok(productFunction.includes("!roles.includes('admin') || aal !== 'aal2'"), 'Sponsor review must require an administrator with two-step verification.');
+assert.ok(messagingFunction.includes("'chat','news','social','sponsor'") && messagingFunction.includes('read_sponsor_media') && messagingFunction.includes("eq('purpose','sponsor')"), 'Sponsor photos must use the private media flow with purpose and ownership checks.');
+assert.ok(feedService.includes("'sponsor_showcase_feed'") && productService.includes('fetchSponsorShowcase') && institutionService.includes('state_name: string | null'), 'Public showcase, sponsor API and institution state directory must be connected.');
+assert.ok(app.includes("label: 'Sponsor Portal'") && app.includes("sponsor: 'Sponsor Portal'") && app.includes("content.includes('sponsor portal')"), 'Sponsor Portal navigation, title and notification routing must be connected.');
+assert.ok(app.includes('onSponsor') && app.includes('Sponsor Portal') && sponsorScreen.includes('fetchSponsorShowcase') && sponsorScreen.includes('createSponsorRequest') && sponsorScreen.includes('getSponsorWorkspace') && sponsorScreen.includes('saveSponsorProfile'), 'Sponsor Portal UI must connect the public showcase and signed-in sponsor workspace.');
+for (const marker of ['Loading approved contributions', 'No published contributions yet', 'Retry contributions', 'You are offline', 'Clear filters', 'Filter contributions by state', 'Filter contributions by category', 'onError={() => setFailed(true)}', 'community-cover-fallback', 'Verified & fulfilled']) assert.ok(sponsorScreen.includes(marker), `Missing Sponsor Portal UI marker: ${marker}`);
+assert.ok(sponsorReviewPanel.includes('!isAndroidDevice() && Capacitor.getPlatform() === \'web\'') && sponsorReviewPanel.includes("roles.includes('admin') && aal === 'aal2'") && sponsorReviewPanel.includes('reviewSponsorRequest'), 'Sponsor review must be web-only, administrator/MFA gated and absent from APK routes.');
+assert.ok(databaseScript.includes('sponsor contribution starts awaiting review') && databaseScript.includes('showcase view never exposes private notes or photo paths') && deployScript.includes("name==='sponsor_portal'"), 'Database and deployment guards must cover the Sponsor Portal.');
+assert.ok(denoTasks.includes('tests/browser-sponsor.mjs') && androidCi.includes('tests/browser-sponsor.mjs') && sponsorBrowser.includes('Sponsor Portal'), 'Sponsor Portal browser coverage must run in the local and CI suites.');
+
+console.log(`Static verification passed: ${svgFiles.length} Figma import screens, Capacitor Android configuration and no-PWA checks, ${configuredFunctions.length} configured Edge Functions, safe public feeds, proposal interest/report forms, requester consent UI, provider-owned proposal listing and audited contact access, idempotent privacy-rights intake, Sponsor Portal showcase/review separation, Supabase client guardrails, SQL/RLS/idempotency/audit markers.`);

@@ -3,6 +3,7 @@ import { authenticateRequest, consumeLimit, requireStaffSession, requireStudentR
 const serviceCategories = new Set(['Home repairs','Learning','Events','Transport','Food','Technology','Personal services','Other']);
 const campaignTypes = new Set(['survey','app_test','website_test','game_test']);
 const newsCategories = new Set(['Community','Education','Business','Public services','Technology','Other']);
+const sponsorCategories = new Set(['Books and supplies','Technology','School infrastructure','Learning support','Sports and arts','Other']);
 
 type Role = 'admin' | 'moderator' | 'editor' | 'community_moderator' | 'campaign_reviewer' | 'finance_reviewer' | 'provider';
 function text(value: unknown, min: number, max: number, label: string): string {
@@ -55,9 +56,9 @@ async function handleProductRequest(req: Request): Promise<Response> {
     const body = await parseJsonObject(req);
     const action = text(body.action, 2, 60, 'Action');
     const caller = admin as any;
-    const supportedActions = new Set(["get_account_access", "get_operations_queue", "review_privacy_request", "manage_account_access", "record_account_verification", "create_service_listing", "manage_owned_service_listing", "create_service_inquiry", "get_my_service_inquiries", "send_service_message", "update_service_inquiry_status", "submit_service_review", "review_service_review", "review_service_listing", "create_community", "publish_community", "join_community", "leave_community", "request_community_occupation_access", "get_my_community_occupation_access", "review_community_occupation_request", "moderate_community_post", "moderate_community_member", "create_community_post", "submit_news", "resubmit_news_submission", "review_news_submission", "revise_news_article", "create_campaign", "review_earning_campaign", "get_my_age_status", "apply_campaign", "submit_campaign_evidence", "submit_campaign_appeal", "review_campaign_appeal", "review_campaign_application", "review_campaign_evidence", "confirm_campaign_funding", "get_reward_balance", "request_payout", "review_payout", "create_crypto_campaign", "set_crypto_campaign_status", "get_product_review_queue", "unblock_user", "block_user_from_post", "block_user", "create_social_post", "set_social_post_like", "create_social_comment", "set_user_follow", "get_social_profile", "get_social_comments", "get_social_connections", "get_student_verification", "start_student_verification", "reserve_student_verification_document", "complete_student_verification_document", "submit_student_verification", "withdraw_student_verification", "get_student_verification_queue", "read_student_verification_document", "review_student_verification"]);
+    const supportedActions = new Set(["get_account_access", "get_operations_queue", "review_privacy_request", "manage_account_access", "record_account_verification", "create_service_listing", "manage_owned_service_listing", "create_service_inquiry", "get_my_service_inquiries", "send_service_message", "update_service_inquiry_status", "submit_service_review", "review_service_review", "review_service_listing", "create_community", "publish_community", "join_community", "leave_community", "request_community_occupation_access", "get_my_community_occupation_access", "review_community_occupation_request", "moderate_community_post", "moderate_community_member", "create_community_post", "submit_news", "resubmit_news_submission", "review_news_submission", "revise_news_article", "create_campaign", "review_earning_campaign", "get_my_age_status", "apply_campaign", "submit_campaign_evidence", "submit_campaign_appeal", "review_campaign_appeal", "review_campaign_application", "review_campaign_evidence", "confirm_campaign_funding", "get_reward_balance", "request_payout", "review_payout", "create_crypto_campaign", "set_crypto_campaign_status", "get_product_review_queue", "unblock_user", "block_user_from_post", "block_user", "create_social_post", "set_social_post_like", "create_social_comment", "set_user_follow", "get_social_profile", "get_social_comments", "get_social_connections", "get_student_verification", "start_student_verification", "reserve_student_verification_document", "complete_student_verification_document", "submit_student_verification", "withdraw_student_verification", "get_student_verification_queue", "read_student_verification_document", "review_student_verification", "get_sponsor_workspace", "save_sponsor_profile", "create_sponsor_request", "get_sponsor_review_queue", "review_sponsor_request"]);
     if (!supportedActions.has(action)) throw new HttpError(400, 'That action is not available.');
-    const staffActions = new Set(['get_product_review_queue','get_operations_queue','record_account_verification','review_privacy_request','manage_account_access','review_service_review','review_service_listing','create_community','publish_community','review_community_occupation_request','moderate_community_post','moderate_community_member','review_news_submission','revise_news_article','review_earning_campaign','review_campaign_appeal','review_campaign_application','review_campaign_evidence','confirm_campaign_funding','review_payout','create_crypto_campaign','set_crypto_campaign_status','get_student_verification_queue','read_student_verification_document','review_student_verification']);
+    const staffActions = new Set(['get_product_review_queue','get_operations_queue','record_account_verification','review_privacy_request','manage_account_access','review_service_review','review_service_listing','create_community','publish_community','review_community_occupation_request','moderate_community_post','moderate_community_member','review_news_submission','revise_news_article','review_earning_campaign','review_campaign_appeal','review_campaign_application','review_campaign_evidence','confirm_campaign_funding','review_payout','create_crypto_campaign','set_crypto_campaign_status','get_student_verification_queue','read_student_verification_document','review_student_verification','get_sponsor_review_queue','review_sponsor_request']);
     if (staffActions.has(action)) { requireStaffSession(roles, aal); await consumeLimit(admin, `user:${user.id}`, 'api:admin'); }
     else if (!action.startsWith('get_')) { await consumeLimit(admin, `user:${user.id}`, 'api:write'); await consumeLimit(admin, `user:${user.id}`, `product:${action}`); }
 
@@ -802,6 +803,78 @@ async function handleProductRequest(req: Request): Promise<Response> {
       if (profileRows.error) throw new Error('Connection profiles could not be loaded.');
       const names = new Map((profileRows.data ?? []).map((x: any) => [x.id, x.display_name]));
       return jsonResponse({ data: visibleIds.map((id: string) => ({ id, display_name: names.get(id) ?? 'Project Signal member' })) }, 200, req);
+    }
+
+    if (action === 'get_sponsor_workspace') {
+      const { data: profileRow, error: profileError } = await caller.from('profiles').select('adult_verified_at').eq('id', user.id).maybeSingle();
+      if (profileError) throw new Error('Sponsor eligibility could not be checked.');
+      const { data: profile, error: sponsorError } = await caller.from('sponsor_profiles').select('organisation_name,created_at,updated_at').eq('user_id', user.id).maybeSingle();
+      if (sponsorError) throw new Error('Your sponsor profile could not be loaded.');
+      const { data: requests, error: requestsError } = await caller.from('sponsor_requests')
+        .select('id,item_title,quantity,institution_id,institution_name,state_name,category,estimated_value_kobo,note,photo_id,status,review_reason,reviewed_at,fulfilled_at,published_at,created_at,updated_at')
+        .eq('sponsor_id', user.id).order('created_at', { ascending: false }).limit(100);
+      if (requestsError) throw new Error('Your sponsored contributions could not be loaded.');
+      return jsonResponse({ data: { adultVerified: Boolean(profileRow?.adult_verified_at), profile: profile ?? null, requests: requests ?? [] } }, 200, req);
+    }
+
+    if (action === 'save_sponsor_profile') {
+      const organisationName = text(body.organisationName, 2, 120, 'Organisation name');
+      const { data, error } = await caller.rpc('save_sponsor_profile', { p_user_id: user.id, p_organisation_name: organisationName });
+      if (error) throw new HttpError(error.code === '42501' ? 403 : error.code === '22023' ? 400 : 409, 'Your sponsor profile could not be saved. Complete account verification and enter an organisation name.');
+      return jsonResponse({ data }, 200, req);
+    }
+
+    if (action === 'create_sponsor_request') {
+      const itemTitle = text(body.itemTitle, 2, 120, 'Item');
+      const quantity = text(body.quantity, 1, 60, 'Quantity');
+      const institutionId = body.institutionId == null || body.institutionId === '' ? null : uuid(body.institutionId, 'Institution');
+      const institutionName = body.institutionName == null || body.institutionName === '' ? null : text(body.institutionName, 2, 160, 'Institution name');
+      const stateName = body.stateName == null || body.stateName === '' ? null : text(body.stateName, 2, 60, 'State');
+      const category = text(body.category, 2, 40, 'Category');
+      if (!sponsorCategories.has(category)) throw new HttpError(400, 'Choose a listed contribution category.');
+      const estimatedValueNaira = Number(body.estimatedValueNaira);
+      const estimatedValueKobo = Math.round(estimatedValueNaira * 100);
+      if (!Number.isSafeInteger(estimatedValueKobo) || estimatedValueKobo < 100 || estimatedValueKobo > 100000000000) throw new HttpError(400, 'Enter an estimated value in naira from ₦1 to ₦1,000,000,000.');
+      const note = body.note == null || body.note === '' ? null : text(body.note, 1, 1000, 'Private note');
+      const photoId = body.photoId == null || body.photoId === '' ? null : uuid(body.photoId, 'Photo');
+      const { data, error } = await caller.rpc('create_sponsor_request', {
+        p_user_id: user.id, p_item_title: itemTitle, p_quantity: quantity,
+        p_institution_id: institutionId, p_institution_name: institutionName,
+        p_state_name: stateName, p_category: category,
+        p_estimated_value_kobo: estimatedValueKobo, p_note: note, p_photo_id: photoId,
+      });
+      if (error) throw new HttpError(error.code === '42501' ? 403 : error.code === '22023' ? 400 : error.code === 'P0001' ? 429 : 409, 'Your contribution could not be submitted. Save your sponsor profile, choose an approved institution and try again.');
+      return jsonResponse({ data, message: 'Your contribution was sent for review. It will appear publicly only after approval.' }, 201, req);
+    }
+
+    if (action === 'get_sponsor_review_queue') {
+      if (!roles.includes('admin') || aal !== 'aal2') throw new HttpError(403, 'Administrator access with two-step verification is required to review sponsor contributions.');
+      const { data: requests, error } = await caller.from('sponsor_requests')
+        .select('id,sponsor_id,item_title,quantity,institution_name,state_name,category,estimated_value_kobo,note,photo_id,status,review_reason,created_at,reviewed_at,fulfilled_at,published_at')
+        .order('created_at', { ascending: true }).limit(100);
+      if (error) throw new Error('Sponsor review queue could not be loaded.');
+      const sponsorIds = [...new Set((requests ?? []).map((row: any) => row.sponsor_id))];
+      const names = new Map<string, string>();
+      if (sponsorIds.length) {
+        const { data: profiles, error: profileError } = await admin.from('sponsor_profiles').select('user_id,organisation_name').in('user_id', sponsorIds);
+        if (profileError) throw new Error('Sponsor names could not be loaded.');
+        for (const row of profiles ?? []) names.set(row.user_id, row.organisation_name);
+      }
+      return jsonResponse({ data: { requests: (requests ?? []).map((row: any) => ({
+        ...row, sponsor_name: names.get(row.sponsor_id) ?? 'Sponsor',
+        note: undefined, photo_id: undefined, has_photo: Boolean(row.photo_id),
+      })) } }, 200, req);
+    }
+
+    if (action === 'review_sponsor_request') {
+      if (!roles.includes('admin') || aal !== 'aal2') throw new HttpError(403, 'Administrator access with two-step verification is required to review sponsor contributions.');
+      const id = uuid(body.id, 'Sponsor contribution');
+      const decision = text(body.decision, 5, 10, 'Decision');
+      const reason = text(body.reason, 5, 1000, 'Review reason');
+      if (!['approve', 'decline', 'fulfill'].includes(decision)) throw new HttpError(400, 'Choose approve, decline or mark fulfilled.');
+      const { data, error } = await caller.rpc('review_sponsor_request', { p_actor_id: user.id, p_request_id: id, p_decision: decision, p_reason: reason });
+      if (error) throw new HttpError(error.code === '42501' ? 403 : error.code === 'P0002' ? 404 : error.code === '22023' ? 400 : 409, 'This sponsor contribution could not be reviewed. Check its current status and try again.');
+      return jsonResponse({ data }, 200, req);
     }
 
     throw new HttpError(400, 'That action is not available.');

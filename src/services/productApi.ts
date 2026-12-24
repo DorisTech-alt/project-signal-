@@ -28,6 +28,50 @@ export type CampaignApplication = { id: string; campaign_id: string; status: str
 export type RewardEntry = { id: string; entry_type: string; amount_kobo: number; currency: string; reference: string; note: string | null; created_at: string };
 export type PayoutRequest = { id: string; amount_kobo: number; status: string; review_reason: string | null; created_at: string };
 export type NewsSubmission = { id: string; proposed_title: string; body: string; category_key: string; source_url: string | null; status: string; reviewer_reason: string | null; created_at: string };
+export type SponsorShowcaseItem = {
+  id: string; sponsor_name: string; item_title: string; quantity: string;
+  institution_name: string; state_name: string; category: string;
+  estimated_value_kobo: number; status: 'approved' | 'fulfilled';
+  published_at: string; fulfilled_at: string | null; has_photo: boolean;
+};
+export type SponsorProfile = { organisation_name: string; created_at: string; updated_at: string };
+export type SponsorRequestStatus = 'pending_review' | 'approved' | 'fulfilled' | 'declined';
+export type SponsorRequest = {
+  id: string; item_title: string; quantity: string; institution_id: string | null;
+  institution_name: string; state_name: string; category: string;
+  estimated_value_kobo: number; note: string | null; photo_id: string | null;
+  status: SponsorRequestStatus; review_reason: string | null;
+  reviewed_at: string | null; fulfilled_at: string | null; published_at: string | null;
+  created_at: string; updated_at: string;
+};
+export type SponsorWorkspace = { adultVerified: boolean; profile: SponsorProfile | null; requests: SponsorRequest[] };
+export type SponsorReviewRequest = SponsorRequest & { sponsor_id: string; sponsor_name: string; has_photo: boolean };
+export const sponsorCategories = ['Books and supplies','Technology','School infrastructure','Learning support','Sports and arts','Other'];
+export const fetchSponsorShowcase = () => list<SponsorShowcaseItem>('sponsor_showcase_feed', 'id,sponsor_name,item_title,quantity,institution_name,state_name,category,estimated_value_kobo,status,published_at,fulfilled_at,has_photo', 50);
+export async function getSponsorWorkspace(): Promise<SponsorWorkspace> {
+  const result = await productAction<{data: SponsorWorkspace}>({action:'get_sponsor_workspace'});
+  return result.data;
+}
+export async function saveSponsorProfile(organisationName: string) {
+  const result = await productAction<{data:{organisation_name:string;updated_at:string}}>({action:'save_sponsor_profile',organisationName});
+  return result.data;
+}
+export async function createSponsorRequest(payload: {
+  itemTitle: string; quantity: string; institutionId?: string | null;
+  institutionName?: string | null; stateName: string; category: string;
+  estimatedValueNaira: string | number; note?: string | null; photoId?: string | null;
+}) {
+  const result = await productAction<{data:{id:string;status:SponsorRequestStatus};message?:string}>({action:'create_sponsor_request',...payload});
+  return result;
+}
+export async function getSponsorReviewQueue(): Promise<SponsorReviewRequest[]> {
+  const result = await productAction<{data:{requests?:SponsorReviewRequest[]}}>({action:'get_sponsor_review_queue'});
+  return result.data?.requests ?? [];
+}
+export async function reviewSponsorRequest(id: string, decision: 'approve' | 'decline' | 'fulfill', reason: string) {
+  const result = await productAction<{data:{id:string;status:SponsorRequestStatus}}>({action:'review_sponsor_request',id,decision,reason});
+  return result.data;
+}
 
 async function requireClient() {
   if (!supabase) throw new Error('Online services are unavailable. Please try again later.');
@@ -38,9 +82,10 @@ async function requireClient() {
 async function list<T>(view: string, columns = '*', limit = 50, authRequired = false): Promise<T[]> {
   if (!supabase) throw new Error('Online services are unavailable. Please try again later.');
   const client = supabase;
-  if (['service_listing_feed','service_review_feed','community_directory','community_post_feed','social_post_feed','social_following_post_feed','news_feed','funded_campaign_feed','crypto_campaign_feed'].includes(view)) return readAppFeed<T>(view, limit);
+  if (['service_listing_feed','service_review_feed','community_directory','community_post_feed','social_post_feed','social_following_post_feed','news_feed','funded_campaign_feed','crypto_campaign_feed','sponsor_showcase_feed'].includes(view)) return readAppFeed<T>(view, limit);
   if (authRequired) { const { data } = await client.auth.getSession(); if (!data.session) throw new Error('Sign in to use this feature.'); }
-  const { data, error } = await client.from(view).select(columns).order(view === 'community_memberships' ? 'joined_at' : 'created_at', { ascending: false }).limit(limit);
+  const orderColumn = view === 'community_memberships' ? 'joined_at' : view === 'sponsor_showcase_feed' ? 'published_at' : 'created_at';
+  const { data, error } = await client.from(view).select(columns).order(orderColumn, { ascending: false }).limit(limit);
   if (error) throw new Error('This list could not be loaded. Please try again.');
   return (data ?? []) as T[];
 }

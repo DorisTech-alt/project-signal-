@@ -29,6 +29,7 @@ const SCREEN_TARGETS = {
   news: { label: 'News', heading: 'News and updates', selector: '#page-title' },
   earn: { label: 'Earn', heading: 'Paid surveys and testing', selector: '#page-title' },
   crypto: { label: 'Crypto Earn', heading: 'Official crypto campaigns', selector: '#page-title' },
+  sponsor: { label: 'Sponsor Portal', selector: '#page-title' },
   messages: { label: 'Messages', selector: '.messaging-panel' },
   notifications: { label: 'Notifications', selector: '#page-title' },
   account: { account: true, selector: '#settings-account-title' },

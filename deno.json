@@ -9,13 +9,13 @@
     "test:website": "deno run -A scripts/test-website-release.mjs",
     "test:http": "deno run -A scripts/test-http.mjs",
     "test:database": "deno run -A scripts/test-database.mjs",
-    "test": "deno task test:static && deno task test:website && deno task test:http && deno task test:auth && deno task test:client && deno task test:database && deno task test:student && deno task check:edge && deno task test:kyc && deno task test:push && deno task test:deployment && deno task test:device && deno task test:notification",
+    "test": "deno task test:static && deno task test:website && deno task test:http && deno task test:auth && deno task test:client && deno task test:database && deno task test:student && deno task check:edge && deno task test:kyc && deno task test:push && deno task test:deployment && deno task test:device && deno task test:notification && deno task test:sponsor",
     "android:sync": "deno task build && deno run --allow-read=android/app/src/main/assets/public --allow-write=android/app/src/main/assets/public scripts/clean-android-assets.mjs && deno run -A node_modules/@capacitor/cli/bin/capacitor sync android",
     "android:open": "deno run -A node_modules/@capacitor/cli/bin/capacitor open android",
     "preview": "deno run -A node_modules/vite/bin/vite.js preview --port 4173",
     "test:live": "deno run --allow-env --allow-net --allow-read=src/lib/backendConfig.ts,node_modules scripts/test-live.mjs",
     "test:browser:install": "deno run -A --node-modules-dir=auto npm:playwright@1.62.1 install --with-deps chromium",
-    "test:browser": "deno run -A --node-modules-dir=auto tests/browser-onboarding.mjs && deno run -A --node-modules-dir=auto tests/browser-auth.mjs && deno run -A --node-modules-dir=auto tests/browser-admin.mjs && deno run -A --node-modules-dir=auto tests/browser-settings.mjs && deno run -A --node-modules-dir=auto tests/browser-kyc.mjs && deno run -A --node-modules-dir=auto tests/browser-messaging.mjs && deno run -A --node-modules-dir=auto tests/browser-social-photos.mjs && deno run -A --node-modules-dir=auto tests/browser-social-business.mjs && deno run -A --node-modules-dir=auto tests/browser-product.mjs && deno run -A --node-modules-dir=auto tests/browser-submissions.mjs && deno run -A --node-modules-dir=auto tests/browser-product-actions.mjs && deno run -A --node-modules-dir=auto tests/browser-reliability.mjs && deno run -A --node-modules-dir=auto tests/browser-screen-guides.mjs && deno run -A --node-modules-dir=auto tests/browser-session-lock.mjs",
+    "test:browser": "deno run -A --node-modules-dir=auto tests/browser-onboarding.mjs && deno run -A --node-modules-dir=auto tests/browser-auth.mjs && deno run -A --node-modules-dir=auto tests/browser-admin.mjs && deno run -A --node-modules-dir=auto tests/browser-settings.mjs && deno run -A --node-modules-dir=auto tests/browser-kyc.mjs && deno run -A --node-modules-dir=auto tests/browser-messaging.mjs && deno run -A --node-modules-dir=auto tests/browser-social-photos.mjs && deno run -A --node-modules-dir=auto tests/browser-social-business.mjs && deno run -A --node-modules-dir=auto tests/browser-product.mjs && deno run -A --node-modules-dir=auto tests/browser-submissions.mjs && deno run -A --node-modules-dir=auto tests/browser-product-actions.mjs && deno run -A --node-modules-dir=auto tests/browser-reliability.mjs && deno run -A --node-modules-dir=auto tests/browser-screen-guides.mjs && deno run -A --node-modules-dir=auto tests/browser-session-lock.mjs && deno run -A --node-modules-dir=auto tests/browser-sponsor.mjs",
     "android:debug": "deno task android:sync && cd android && ./gradlew assembleDebug",
     "android:apk": "deno task android:sync && cd android && ./gradlew assembleRelease",
     "test:kyc": "deno run -A scripts/test-kyc.mjs",
@@ -24,7 +24,8 @@
     "test:device": "deno run -A scripts/test-device-notifications.mjs",
     "test:client": "deno run -A scripts/test-client-responses.mjs",
     "test:auth": "deno run -A scripts/test-auth-security.mjs",
-    "test:notification": "deno run -A scripts/test-social-notification-routing.mjs"
+    "test:notification": "deno run -A scripts/test-social-notification-routing.mjs",
+    "test:sponsor": "deno run -A scripts/test-sponsor-portal.mjs"
     ,"test:student": "deno run -A scripts/test-student-verification.mjs"
   }
 }

@@ -334,5 +334,50 @@ try {
   await equal(`select count(*)::int from public.app_notifications where title='News review update' and user_id='${author}'`,1,'editorial status change notifies author');
   await db.exec(`update public.app_media set created_at=now()-interval '91 days' where id='${newsPhoto}';`);
   await equal(`select count(*)::int from public.app_media_cleanup_candidates() where id='${newsPhoto}'`,1,'old bound photos become cleanup candidates');
+
+  // Sponsor Portal: private profiles/requests, server-only review and public showcase gating.
+  const approvedInstitution='20000000-0000-4000-8000-000000000010', pendingInstitution='20000000-0000-4000-8000-000000000011';
+  const unverifiedSponsor='10000000-0000-4000-8000-000000000006';
+  await db.exec(`insert into public.institutions(id,name,institution_type,ownership,state_name,status,approval_status)
+    values('${approvedInstitution}','Fixture Federal College','polytechnic','federal','Lagos','active','approved'),
+           ('${pendingInstitution}','Unreviewed Academy','university','private','Oyo','active','provisional');
+    insert into auth.users(id,email_confirmed_at) values('${unverifiedSponsor}',now());`);
+  await rejects(`select public.save_sponsor_profile('${unverifiedSponsor}','Unverified Sponsor')`,'42501','adult verification is required to save a sponsor profile');
+  await rejects(`select public.save_sponsor_profile('${member}','A')`,'22023','short sponsor organisation names are denied');
+  await equal(`select public.save_sponsor_profile('${member}','Fixture Sponsors')->>'organisation_name'`,'Fixture Sponsors','verified sponsor can save an organisation profile');
+  const sponsorPhoto=await scalar(`select public.messaging_action('${member}','reserve_media','{"purpose":"sponsor","mimeType":"image/png","size":200}')->>'id'`);
+  await db.exec(`select public.messaging_action('${member}','complete_media','{"id":"${sponsorPhoto}"}');`);
+  await rejects(`select public.messaging_action('${member}','reserve_media','{"purpose":"unknown","mimeType":"image/png","size":100}')`,'23514','unsupported media purpose is denied in database');
+  await rejects(`select public.create_sponsor_request('${member}','Textbooks','40 packs','${pendingInstitution}','Unreviewed Academy','Oyo','Books and supplies',1500000,null,null)`,'42501','unapproved institution cannot be targeted');
+  await rejects(`select public.create_sponsor_request('${member}','Textbooks','40 packs',null,'Community School','Atlantis','Books and supplies',1500000,null,null)`,'22023','manual institution requires a Nigerian state');
+  await rejects(`select public.create_sponsor_request('${member}','Textbooks','40 packs','${approvedInstitution}',null,'Lagos','Books and supplies',99,null,'${sponsorPhoto}')`,'22023','invalid estimated value is denied');
+  await rejects(`select public.create_sponsor_request('${author}','Textbooks','40 packs','${approvedInstitution}',null,'Lagos','Books and supplies',1500000,null,'${sponsorPhoto}')`,'42501','another sponsor photo cannot be attached');
+  const sponsorRequest=await scalar(`select public.create_sponsor_request('${member}','Mathematics textbooks','40 packs','${approvedInstitution}',null,'Lagos','Books and supplies',1500000,'Private delivery note','${sponsorPhoto}')->>'id'`);
+  await equal(`select status from public.sponsor_requests where id='${sponsorRequest}'`,'pending_review','sponsor contribution starts awaiting review');
+  await equal(`select institution_name||' · '||state_name from public.sponsor_requests where id='${sponsorRequest}'`,'Fixture Federal College · Lagos','directory institution name and state are snapshotted');
+  await equal(`select (bound_at is not null)::text from public.app_media where id='${sponsorPhoto}'`,'true','contribution photo is bound to one request');
+  await equal(`select jsonb_array_length(public.read_app_feed('sponsor_showcase_feed',null,50))`,0,'pending sponsor contribution is not public');
+  await rejects(`select public.review_sponsor_request('${member}','${sponsorRequest}','approve','Self approval attempt')`,'42501','sponsor cannot review own contribution');
+  await rejects(`select public.review_sponsor_request('${author}','${sponsorRequest}','approve','Non administrator review')`,'42501','non-admin cannot review sponsor contributions');
+  await equal(`select public.review_sponsor_request('${moderator}','${sponsorRequest}','approve','Catalogue and value checked')->>'status'`,'approved','admin can approve a sponsor contribution');
+  await equal(`select (select count(*)::int from public.sponsor_showcase_feed where id='${sponsorRequest}')`,1,'approved contribution appears in the showcase view');
+  await equal(`select has_photo from public.sponsor_showcase_feed where id='${sponsorRequest}'`,true,'showcase indicates a bound photo without exposing its path');
+  await equal(`select (select count(*)::int from information_schema.columns where table_schema='public' and table_name='sponsor_showcase_feed' and column_name in ('note','photo_id','object_path'))`,0,'showcase view never exposes private notes or photo paths');
+  await equal(`select count(*)::int from public.app_notifications where user_id='${member}' and kind='review' and body like '%Sponsor Portal%'`,1,'approval notifies the sponsor with a Sponsor Portal destination');
+  await equal(`select count(*)::int from public.audit_events where action='sponsor_request_reviewed' and target_id='${sponsorRequest}'`,1,'sponsor review is audited');
+  await equal(`select public.review_sponsor_request('${moderator}','${sponsorRequest}','fulfill','Delivery confirmed')->>'status'`,'fulfilled','admin can mark an approved contribution fulfilled');
+  await equal(`select status from public.sponsor_showcase_feed where id='${sponsorRequest}'`,'fulfilled','fulfilled contribution remains visible with its updated badge');
+  const manualRequest=await scalar(`select public.create_sponsor_request('${member}','Science kits','12 boxes',null,'Community Secondary School','Oyo','Technology',800000,null,null)->>'id'`);
+  await equal(`select institution_name||' · '||state_name from public.sponsor_requests where id='${manualRequest}'`,'Community Secondary School · Oyo','manual institution name and state are stored');
+  await equal(`select public.review_sponsor_request('${moderator}','${manualRequest}','decline','Unable to verify school')->>'status'`,'declined','admin can decline a sponsor contribution');
+  await equal(`select jsonb_array_length(public.read_app_feed('sponsor_showcase_feed',null,50))`,1,'declined contribution is absent from the public showcase');
+  await db.exec(`set role authenticated;`);
+  await rejects(`select * from public.sponsor_profiles`,'42501','browser cannot read sponsor profiles directly');
+  await rejects(`select * from public.sponsor_requests`,'42501','browser cannot read sponsor requests directly');
+  await rejects(`select * from public.sponsor_showcase_feed`,'42501','browser cannot read showcase view directly');
+  await rejects(`select public.save_sponsor_profile('${member}','Browser Sponsor')`,'42501','browser cannot call sponsor profile RPC');
+  await rejects(`select public.review_sponsor_request('${moderator}','${sponsorRequest}','decline','Browser decision')`,'42501','browser cannot call sponsor review RPC');
+  await rejects(`select public.read_app_feed('sponsor_showcase_feed',null,50)`,'42501','browser cannot bypass feed endpoint');
+  await db.exec('reset role;');
   console.log(`Database regression checks passed: ${checks}. Embedded PostgreSQL; Supabase Auth contract stubbed. Hosted integration and concurrent sessions require staging.`);
 } finally { await db.close(); }
