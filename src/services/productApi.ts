@@ -31,17 +31,27 @@ export type CampaignApplication = { id: string; campaign_id: string; status: str
 export type RewardEntry = { id: string; entry_type: string; amount_kobo: number; currency: string; reference: string; note: string | null; created_at: string };
 export type PayoutRequest = { id: string; amount_kobo: number; status: string; review_reason: string | null; created_at: string };
 export type NewsSubmission = { id: string; proposed_title: string; body: string; category_key: string; source_url: string | null; status: string; reviewer_reason: string | null; created_at: string };
+export type SponsorBenefactorType = 'Company' | 'Church' | 'Mosque' | 'Traditional Ruler' | 'Individual';
+export type SponsorSupportType = 'Textbooks' | 'Scholarship' | 'Fees' | 'Equipment' | 'Community program';
+export type SponsorCurrency = 'NGN' | 'USD' | 'GBP' | 'EUR';
 export type SponsorShowcaseItem = {
-  id: string; sponsor_name: string; item_title: string; quantity: string;
+  id: string; sponsor_name: string; benefactor_type: SponsorBenefactorType;
+  item_title: string; quantity: string;
   institution_name: string; state_name: string; category: string;
+  support_type: SponsorSupportType; target_country: string; currency: SponsorCurrency;
   estimated_value_kobo: number; status: 'approved' | 'fulfilled';
   published_at: string; fulfilled_at: string | null; has_photo: boolean;
 };
-export type SponsorProfile = { organisation_name: string; created_at: string; updated_at: string };
+export type SponsorProfile = {
+  organisation_name: string; benefactor_type: SponsorBenefactorType;
+  title_role: string | null; country: string; state_town: string;
+  created_at: string; updated_at: string;
+};
 export type SponsorRequestStatus = 'pending_review' | 'approved' | 'fulfilled' | 'declined';
 export type SponsorRequest = {
   id: string; item_title: string; quantity: string; institution_id: string | null;
   institution_name: string; state_name: string; category: string;
+  support_type: SponsorSupportType; target_country: string; currency: SponsorCurrency;
   estimated_value_kobo: number; note: string | null; photo_id: string | null;
   status: SponsorRequestStatus; review_reason: string | null;
   reviewed_at: string | null; fulfilled_at: string | null; published_at: string | null;
@@ -49,20 +59,32 @@ export type SponsorRequest = {
 };
 export type SponsorWorkspace = { adultVerified: boolean; profile: SponsorProfile | null; requests: SponsorRequest[] };
 export type SponsorReviewRequest = SponsorRequest & { sponsor_id: string; sponsor_name: string; has_photo: boolean };
-export const sponsorCategories = ['Books and supplies','Technology','School infrastructure','Learning support','Sports and arts','Other'];
-export const fetchSponsorShowcase = () => list<SponsorShowcaseItem>('sponsor_showcase_feed', 'id,sponsor_name,item_title,quantity,institution_name,state_name,category,estimated_value_kobo,status,published_at,fulfilled_at,has_photo', 50);
+export const sponsorBenefactorTypes: SponsorBenefactorType[] = ['Company','Church','Mosque','Traditional Ruler','Individual'];
+export const sponsorSupportTypes: SponsorSupportType[] = ['Textbooks','Scholarship','Fees','Equipment','Community program'];
+export const sponsorCurrencies: { value: SponsorCurrency; label: string }[] = [
+  { value: 'NGN', label: 'NGN · Nigerian naira' },
+  { value: 'USD', label: 'USD · US dollar' },
+  { value: 'GBP', label: 'GBP · British pound' },
+  { value: 'EUR', label: 'EUR · Euro' },
+];
+export const sponsorProfileCountries = ['Nigeria','Ghana','Kenya','South Africa','United Kingdom','United States','Canada','Other'];
+export const fetchSponsorShowcase = () => list<SponsorShowcaseItem>('sponsor_showcase_feed', 'id,sponsor_name,benefactor_type,item_title,quantity,institution_name,state_name,category,support_type,target_country,currency,estimated_value_kobo,status,published_at,fulfilled_at,has_photo', 50);
 export async function getSponsorWorkspace(): Promise<SponsorWorkspace> {
   const result = await productAction<{data: SponsorWorkspace}>({action:'get_sponsor_workspace'});
   return result.data;
 }
-export async function saveSponsorProfile(organisationName: string) {
-  const result = await productAction<{data:{organisation_name:string;updated_at:string}}>({action:'save_sponsor_profile',organisationName});
+export async function saveSponsorProfile(payload: {
+  organisationName: string; benefactorType: SponsorBenefactorType;
+  country: string; stateTown: string; titleRole?: string | null;
+}) {
+  const result = await productAction<{data: SponsorProfile}>({action:'save_sponsor_profile',...payload});
   return result.data;
 }
 export async function createSponsorRequest(payload: {
   itemTitle: string; quantity: string; institutionId?: string | null;
-  institutionName?: string | null; stateName: string; category: string;
-  estimatedValueNaira: string | number; note?: string | null; photoId?: string | null;
+  institutionName?: string | null; stateName: string;
+  supportType: SponsorSupportType; targetCountry: string; currency: SponsorCurrency;
+  amount: string | number; note?: string | null; photoId?: string | null;
 }) {
   const result = await productAction<{data:{id:string;status:SponsorRequestStatus};message?:string}>({action:'create_sponsor_request',...payload});
   return result;

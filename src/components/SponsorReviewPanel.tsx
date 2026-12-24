@@ -49,7 +49,7 @@ export default function SponsorReviewPanel({ roles, aal }: { roles: string[]; aa
     } finally { setBusy(false); }
   };
 
-  const naira = (kobo: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 2 }).format(kobo / 100);
+  const amount = (minorUnits: number, currency: string) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: currency || 'NGN', maximumFractionDigits: 2 }).format(minorUnits / 100);
 
   return <section className="panel product-workspace-panel" aria-label="Sponsor contribution review">
     <div className="section-title-line"><div><span className="eyebrow">WEB ADMINISTRATION</span><h3>Sponsor contribution review</h3><p>Verify submissions before they appear in the public showcase. Approve, decline or mark a contribution fulfilled with a recorded reason.</p></div><button type="button" className="outline-button" disabled={loading || busy} onClick={() => setRevision((value) => value + 1)}><RefreshCw size={15}/> Refresh queue</button></div>
@@ -58,8 +58,8 @@ export default function SponsorReviewPanel({ roles, aal }: { roles: string[]; aa
     {loading ? <div className="product-empty" role="status">Loading sponsor contributions…</div>
       : requests.length === 0 ? <div className="empty-state compact-empty" role="status"><div className="empty-illustration"><ShieldCheck size={22}/></div><h4>No sponsor contributions to review</h4><p>Submitted contributions will appear here for administrator verification.</p></div>
       : <div className="product-list-stack">{requests.map((item) => <article className="product-data-card sponsor-request-row" key={item.id}>
-        <div className="sponsor-request-top"><div><h4>{item.item_title} · {item.quantity}</h4><p className="settings-help">{item.sponsor_name} · {item.institution_name} · {item.state_name} · {item.category}</p></div><span className={`sponsor-request-status ${item.status}`}>{formatStatus(item.status)}</span></div>
-        <p className="settings-help">Estimated value {naira(item.estimated_value_kobo)} · Submitted {new Date(item.created_at).toLocaleDateString()}</p>
+        <div className="sponsor-request-top"><div><h4>{item.item_title} · {item.quantity}</h4><p className="settings-help">{item.sponsor_name} · {item.institution_name} · {item.state_name} · {item.support_type} · {item.target_country}</p></div><span className={`sponsor-request-status ${item.status}`}>{formatStatus(item.status)}</span></div>
+        <p className="settings-help">Worth {amount(item.estimated_value_kobo, item.currency)} · Submitted {new Date(item.created_at).toLocaleDateString()}</p>
         {item.review_reason && <p className="settings-help">Latest review note: {item.review_reason}</p>}
         {item.has_photo && <PrivatePhoto id={item.id} sponsor review/>}
         <form className="product-workspace-form" onSubmit={(event) => void decide(event, item.id)}>

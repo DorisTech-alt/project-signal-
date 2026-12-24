@@ -49,17 +49,47 @@ assert.equal(await page.getByText('Unavailable',{exact:true}).count(),0,'Setting
 await page.locator('.settings-row').filter({hasText:'Notifications'}).click();await page.getByRole('heading',{name:'Notifications',exact:true}).waitFor();await page.locator('.page-heading').waitFor({state:'detached'});assert.equal(await page.locator('.settings-detail-heading').count(),1);assert.equal(await page.getByRole('button',{name:'Back to Settings',exact:true}).count(),1);
 assert.equal(await page.locator('.settings-notification-controls button[role="switch"]').count(),4);assert.equal(await page.locator('.settings-notification-controls button[role="switch"]:disabled').count(),4);
 await page.getByRole('button',{name:'Back to Settings',exact:true}).click();await page.getByRole('heading',{name:'Account / Profile',exact:true}).waitFor();
-await page.locator('.settings-row').filter({hasText:'Edit profile'}).click();await page.getByLabel('Display name',{exact:true}).waitFor();
+await page.locator('.settings-row').filter({hasText:'Edit profile'}).click();await page.getByLabel('Full name',{exact:true}).waitFor();
+const profileText=await page.locator('.profile-editor').innerText();for(const retired of ['Retry','Choose a photo destination.','Upload photo','Display name'])assert.equal(profileText.includes(retired),false,`Retired profile copy must not appear: ${retired}`);
 await page.locator('.profile-editor-avatar').getByText('TE',{exact:true}).waitFor();assert.equal(await page.locator('.profile-editor-avatar img').count(),0,'Initials fallback is shown before a profile photo is uploaded');
+await page.locator('.profile-editor-file').getByText('Change photo',{exact:true}).waitFor();
 await page.locator('input[type="file"]').setInputFiles({name:'avatar.png',mimeType:'image/png',buffer:Buffer.from(photoUrl.split(',')[1],'base64')});
 await page.getByText('Profile photo saved.',{exact:true}).waitFor();await page.locator('.profile-editor-avatar img').waitFor();assert.equal(uploadedPhoto,true,'Profile photo uses the private signed upload flow');
-assert.equal(await page.getByLabel('Username (optional)',{exact:true}).inputValue(),'test_member');assert.equal(await page.getByLabel('Bio',{exact:true}).inputValue(),'Original bio');assert.equal(await page.getByLabel('School attended (optional)',{exact:true}).inputValue(),'Original College');assert.equal(await page.getByLabel('Relationship status',{exact:true}).inputValue(),'single');assert.equal(await page.getByLabel('City / area',{exact:true}).inputValue(),'Ikeja');assert.equal(await page.getByLabel('State',{exact:true}).inputValue(),'Lagos');assert.equal(await page.getByLabel('Country',{exact:true}).inputValue(),'Nigeria');
+assert.equal(await page.locator('#profile-username').inputValue(),'test_member');assert.equal(await page.locator('#profile-bio').inputValue(),'Original bio');assert.equal(await page.locator('#profile-school').inputValue(),'Original College');assert.equal(await page.locator('#profile-relationship').inputValue(),'single');assert.equal(await page.locator('#profile-city').inputValue(),'Ikeja');assert.equal(await page.locator('#profile-state').inputValue(),'Lagos');assert.equal(await page.locator('#profile-country').inputValue(),'Nigeria');
+assert.deepEqual(await page.locator('.profile-visibility-row label').allTextContents(),['About','School attended','Relationship status','City / Area','State','Profile photo']);
 assert.deepEqual(await page.locator('.profile-visibility select').first().locator('option').allTextContents(),['Public','Community','Only me']);
-await page.getByLabel('Display name',{exact:true}).fill('Updated Test Member');await page.getByLabel('Username (optional)',{exact:true}).fill('updated_member');await page.getByLabel('Bio',{exact:true}).fill('Updated fixture bio');await page.getByLabel('School attended (optional)',{exact:true}).fill('Updated College');await page.getByLabel('Relationship status',{exact:true}).selectOption('in_a_relationship');await page.getByLabel('City / area',{exact:true}).fill('Ikeja');await page.getByLabel('State',{exact:true}).fill('Lagos');await page.getByLabel('Country',{exact:true}).fill('Nigeria');
-await page.locator('.profile-visibility').getByLabel('About visibility',{exact:true}).selectOption('only_me');
+assert.equal(await page.locator('.profile-visibility select').count(),6,'Every profile visibility field has its own select');
+await page.getByText('Coordinates stay private. Your public profile shows city or area only.',{exact:true}).waitFor();
+await page.locator('#profile-display-name').fill('Updated Test Member');await page.locator('#profile-username').fill('updated_member');await page.locator('#profile-bio').fill('Updated fixture bio');await page.locator('#profile-school').fill('Updated College');await page.locator('#profile-relationship').selectOption('in_a_relationship');await page.locator('#profile-city').fill('Ikeja');await page.locator('#profile-state').fill('Lagos');await page.locator('#profile-country').fill('Nigeria');
+await page.locator('#profile-visibility-bio').selectOption('only_me');
 await page.getByRole('switch',{name:'Allow Project Signal to use your location',exact:true}).click();await page.getByText('Location enabled. Your public profile shows only your city or area.',{exact:true}).waitFor();await page.getByRole('switch',{name:'Allow Project Signal to use your location',exact:true}).waitFor({state:'visible'});assert.equal(await page.getByRole('switch',{name:'Allow Project Signal to use your location',exact:true}).getAttribute('aria-checked'),'true');
-await page.getByRole('button',{name:'Save changes',exact:true}).click();await page.getByText('Profile saved.',{exact:true}).waitFor();
+await page.getByRole('button',{name:'Save changes',exact:true}).click();await page.getByText('Profile saved.',{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Retry',exact:true}).count(),0,'Edit Profile must not show a floating retry control');
 assert.equal(lastProfileSave.username,'updated_member');assert.equal(lastProfileSave.relationshipStatus,'in_a_relationship');assert.equal(lastProfileSave.visibility.bio,'only_me');assert.equal(lastProfileSave.locationPermission,true);assert.equal(lastProfileSave.latitude,6.6018);assert.equal(lastProfileSave.longitude,3.3515);
+for(const width of [320,360,390,412,1440]){
+ await page.setViewportSize({width,height:900});
+ const layout=await page.evaluate(()=>{
+  const form=document.querySelector('.profile-editor-form');
+  const offenders=[...document.querySelectorAll('.profile-editor-form, .profile-editor-field, .profile-location-row, .profile-visibility-row, .profile-editor-save')]
+   .filter(element=>element.getBoundingClientRect().right>innerWidth+1||element.getBoundingClientRect().left<-1)
+   .map(element=>element.className);
+  const labelsAbove=[...document.querySelectorAll('.profile-editor-field')].every(field=>{
+   const label=field.querySelector('label'),input=field.querySelector('input,select,textarea');
+   return !label||!input||label.getBoundingClientRect().bottom<=input.getBoundingClientRect().top+1;
+  });
+  const selectsUniform=[...document.querySelectorAll('.profile-visibility select')].every(select=>{
+   const height=select.getBoundingClientRect().height;
+   return Math.abs(height-44)<=1;
+  });
+  return {
+   documentFits:document.documentElement.scrollWidth<=innerWidth,
+   bodyFits:document.body.scrollWidth<=innerWidth,
+   formFits:Boolean(form)&&form.getBoundingClientRect().right<=innerWidth+1&&form.getBoundingClientRect().left>=-1,
+   offenders,labelsAbove,selectsUniform,
+  };
+ });
+ assert.ok(layout.documentFits&&layout.bodyFits&&layout.formFits&&layout.offenders.length===0&&layout.labelsAbove&&layout.selectsUniform,`Profile editor layout break at ${width}px: ${JSON.stringify(layout)}`);
+}
+await page.setViewportSize({width:390,height:844});
 await page.getByRole('button',{name:'Back to Settings',exact:true}).click();await page.getByRole('heading',{name:'Account / Profile',exact:true}).waitFor();
 await page.locator('.settings-row').filter({hasText:'Privacy & account controls'}).click();await page.getByRole('heading',{name:'Privacy & account controls',exact:true}).waitFor();
 await page.getByLabel('Phone / WhatsApp number (optional)',{exact:true}).fill('-------');await page.getByRole('button',{name:'Save contact details',exact:true}).click();await page.getByText('Enter a valid contact phone number or leave it blank.',{exact:true}).waitFor();assert.equal(writes,0);

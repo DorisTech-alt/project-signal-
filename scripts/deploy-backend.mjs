@@ -272,8 +272,10 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   to_regclass('public.sponsor_profiles') is not null as profile_table,
   to_regclass('public.sponsor_requests') is not null as request_table,
   to_regclass('public.sponsor_showcase_feed') is not null as showcase_view,
-  to_regprocedure('public.save_sponsor_profile(uuid,text)') is not null as save_profile,
-  to_regprocedure('public.create_sponsor_request(uuid,text,text,uuid,text,text,text,bigint,text,uuid)') is not null as create_request,
+  (to_regprocedure('public.save_sponsor_profile(uuid,text)') is not null
+   or to_regprocedure('public.save_sponsor_profile(uuid,text,text,text,text,text)') is not null) as save_profile,
+  (to_regprocedure('public.create_sponsor_request(uuid,text,text,uuid,text,text,text,bigint,text,uuid)') is not null
+   or to_regprocedure('public.create_sponsor_request(uuid,text,text,uuid,text,text,text,text,text,bigint,text,uuid)') is not null) as create_request,
   to_regprocedure('public.review_sponsor_request(uuid,uuid,text,text)') is not null as review_request,
   exists(select 1 from pg_constraint where conrelid='public.app_media'::regclass and conname='app_media_purpose_check' and pg_get_constraintdef(oid) like '%sponsor%') as sponsor_media_purpose,
   (select count(*)::int from pg_policies where schemaname='public' and tablename in ('sponsor_profiles','sponsor_requests') and policyname='verified_device_required' and permissive='RESTRICTIVE')=2 as device_gate;`;
@@ -287,19 +289,52 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   if(sponsorState&&sponsorObjects.some(key=>sponsorState[key]===true))throw new Error('Sponsor portal objects exist without a matching migration record. Automatic replay is blocked.');
   if(!apply)throw new Error('Sponsor portal migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
   const sql=await readFile('supabase/migrations/20261223010000_sponsor_portal.sql');
-  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
+  const schema=sql.replace(/^(?:--[^\n]*\n)*begin;\s*/,'').replace(/commit;\s*$/,'');
   const quote=value=>"'"+value.replace(/'/g,"''")+"'";
   await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261223010000','sponsor_portal',array[${quote(sql)}]);\ncommit;`);
   sponsorState=(await query(sponsorStateSql))[0];
   if(!sponsorState||!sponsorObjects.every(key=>sponsorState[key]===true))throw new Error('Sponsor portal schema checks failed. Stop and review deployment before continuing.');
   log('Sponsor profiles, private requests, review RPCs and public showcase view verified.');
  }
+ const sponsorExpansionStateSql = `select
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='sponsor_profiles' and column_name='benefactor_type') as benefactor_type,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='sponsor_profiles' and column_name='title_role') as title_role,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='sponsor_profiles' and column_name='country') as profile_country,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='sponsor_profiles' and column_name='state_town') as state_town,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='sponsor_requests' and column_name='support_type') as support_type,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='sponsor_requests' and column_name='target_country') as target_country,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='sponsor_requests' and column_name='currency') as currency,
+  exists(select 1 from pg_constraint where conrelid='public.sponsor_profiles'::regclass and conname='sponsor_profiles_benefactor_type_check') as benefactor_check,
+  exists(select 1 from pg_constraint where conrelid='public.sponsor_requests'::regclass and conname='sponsor_requests_support_type_check') as support_check,
+  exists(select 1 from pg_constraint where conrelid='public.sponsor_requests'::regclass and conname='sponsor_requests_currency_check') as currency_check,
+  to_regprocedure('public.save_sponsor_profile(uuid,text,text,text,text,text)') is not null as expanded_save_profile,
+  to_regprocedure('public.create_sponsor_request(uuid,text,text,uuid,text,text,text,text,text,bigint,text,uuid)') is not null as expanded_create_request,
+  to_regprocedure('public.save_sponsor_profile(uuid,text)') is null as legacy_save_removed,
+  to_regprocedure('public.create_sponsor_request(uuid,text,text,uuid,text,text,text,bigint,text,uuid)') is null as legacy_create_removed,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='sponsor_showcase_feed' and column_name='support_type') as showcase_expansion;`;
+ let sponsorExpansionState=(await query(sponsorExpansionStateSql))[0];
+ const sponsorExpansionRecorded=history.some(m=>m.name==='sponsor_portal_expansion');
+ const sponsorExpansionObjects=['benefactor_type','title_role','profile_country','state_town','support_type','target_country','currency','benefactor_check','support_check','currency_check','expanded_save_profile','expanded_create_request','legacy_save_removed','legacy_create_removed','showcase_expansion'];
+ if(sponsorExpansionRecorded){
+  if(!sponsorExpansionState||!sponsorExpansionObjects.every(key=>sponsorExpansionState[key]===true))throw new Error('Sponsor Portal expansion migration history exists but its schema or access controls are incomplete. Stop and review.');
+  log('Sponsor Portal expansion migration is already installed; skipping schema changes.');
+ }else{
+  if(sponsorExpansionState&&sponsorExpansionObjects.some(key=>sponsorExpansionState[key]===true))throw new Error('Sponsor Portal expansion objects exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('Sponsor Portal expansion migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261224050000_sponsor_portal_expansion.sql');
+  const schema=sql.replace(/^(?:--[^\n]*\n)*begin;\s*/,'').replace(/commit;\s*$/,'');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261224050000','sponsor_portal_expansion',array[${quote(sql)}]);\ncommit;`);
+  sponsorExpansionState=(await query(sponsorExpansionStateSql))[0];
+  if(!sponsorExpansionState||!sponsorExpansionObjects.every(key=>sponsorExpansionState[key]===true))throw new Error('Sponsor Portal expansion checks failed. Stop and review deployment before continuing.');
+  log('Sponsor Portal benefactor, support type, country and currency expansion verified.');
+ }
  const sponsorGrants=(await query(`select
   has_table_privilege('authenticated','public.sponsor_profiles','SELECT') as browser_profiles,
   has_table_privilege('authenticated','public.sponsor_requests','SELECT') as browser_requests,
   has_table_privilege('authenticated','public.sponsor_showcase_feed','SELECT') as browser_showcase,
-  has_function_privilege('authenticated','public.save_sponsor_profile(uuid,text)','EXECUTE') as browser_save_profile,
-  has_function_privilege('authenticated','public.create_sponsor_request(uuid,text,text,uuid,text,text,text,bigint,text,uuid)','EXECUTE') as browser_create_request,
+  has_function_privilege('authenticated','public.save_sponsor_profile(uuid,text,text,text,text,text)','EXECUTE') as browser_save_profile,
+  has_function_privilege('authenticated','public.create_sponsor_request(uuid,text,text,uuid,text,text,text,text,text,bigint,text,uuid)','EXECUTE') as browser_create_request,
   has_function_privilege('authenticated','public.review_sponsor_request(uuid,uuid,text,text)','EXECUTE') as browser_review_request;`))[0];
  if(!sponsorGrants||['browser_profiles','browser_requests','browser_showcase','browser_save_profile','browser_create_request','browser_review_request'].some(key=>sponsorGrants[key]!==false))throw new Error('Unexpected browser access to sponsor tables or RPCs. Stop and review.');
  log('Sponsor profiles, contribution requests and review entry points remain server-only.');

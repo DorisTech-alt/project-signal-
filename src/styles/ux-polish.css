@@ -26,13 +26,47 @@
 html,
 body,
 #root {
-  min-width: 320px;
+  min-width: 0;
   max-width: 100%;
+  overflow-x: hidden;
+}
+
+:where(#root *) {
+  min-width: 0;
+}
+
+:where(#root) input,
+:where(#root) select,
+:where(#root) textarea,
+:where(#root) button,
+:where(#root) img,
+:where(#root) video,
+:where(#root) canvas {
+  max-width: 100%;
+}
+
+.account-tabs,
+.social-feed-tabs,
+.sponsor-tabs,
+.sponsor-country-tabs {
+  flex-wrap: nowrap;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.account-tabs button,
+.social-feed-tabs button,
+.sponsor-tabs button,
+.sponsor-country-tabs button {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 body {
   min-height: 100svh;
-  overflow-x: clip;
+  overflow-x: hidden;
   color: var(--ux-ink);
   font-family: inherit;
 }
@@ -1148,9 +1182,19 @@ summary:focus-visible,
 /* Light-theme category chips replace the native dark select on Android. */
 .community-category-chips {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: calc(var(--radius) * 0.5);
   grid-column: 1 / -1;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  white-space: nowrap;
+}
+
+.community-category-chip {
+  flex: 0 0 auto;
 }
 
 .community-category-chip {
@@ -1189,24 +1233,41 @@ summary:focus-visible,
 }
 
 /* Expanded profile editor uses shared tokens only. */
-.profile-editor-avatar-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+.profile-editor {
   gap: var(--radius);
+}
+
+.profile-editor-loading {
+  margin: 0;
+  color: var(--muted);
+  font: 500 var(--ux-mobile-caption)/1.5 Manrope, sans-serif;
+}
+
+.profile-editor-form {
+  display: grid;
+  gap: calc(var(--radius) * 0.875);
+  width: 100%;
+  min-width: 0;
+}
+
+.profile-editor-avatar-row {
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--radius) * 0.75);
+  width: 100%;
+  min-width: 0;
 }
 
 .profile-editor-avatar {
   display: grid;
   place-items: center;
-  flex: 0 0 auto;
-  width: calc(var(--radius) * 4.5);
-  height: calc(var(--radius) * 4.5);
+  width: calc(var(--radius) * 5);
+  height: calc(var(--radius) * 5);
   border: 1px solid var(--border);
   border-radius: 50%;
   background: var(--teal-soft);
   color: var(--teal-dark);
-  font: 800 calc(var(--radius) * 1.25)/1 Manrope, sans-serif;
+  font: 800 calc(var(--radius) * 1.375)/1 Manrope, sans-serif;
   overflow: hidden;
 }
 
@@ -1217,9 +1278,17 @@ summary:focus-visible,
 }
 
 .profile-editor-photo-actions {
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--radius) * 0.5);
+  width: 100%;
+  min-width: 0;
+}
+
+.profile-editor-photo-menu {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  justify-content: center;
   gap: calc(var(--radius) * 0.5);
 }
 
@@ -1234,12 +1303,90 @@ summary:focus-visible,
   inset: 0;
   opacity: 0;
   width: 100%;
+  height: 100%;
   cursor: pointer;
+}
+
+.profile-editor-file:focus-within {
+  outline: 2px solid var(--ux-focus);
+  outline-offset: 2px;
+}
+
+.profile-editor-field {
+  display: grid;
+  gap: calc(var(--radius) * 0.375);
+  width: 100%;
+  min-width: 0;
+}
+
+.profile-editor-field label,
+.profile-visibility-row label {
+  color: var(--ink);
+  font: 700 var(--ux-mobile-caption)/1.4 Manrope, sans-serif;
+}
+
+.profile-editor-form input,
+.profile-editor-form textarea,
+.profile-editor-form select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 0.625);
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 13px/1.5 Manrope, sans-serif;
+}
+
+.profile-editor-form input,
+.profile-editor-form select {
+  min-height: calc(var(--radius) * 2.75);
+}
+
+.profile-editor-form textarea {
+  min-height: calc(var(--radius) * 5.25);
+  padding: calc(var(--radius) * 0.5) calc(var(--radius) * 0.75);
+  resize: vertical;
+}
+
+.profile-location-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--radius);
+  width: 100%;
+  min-width: 0;
+  padding: var(--radius);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.profile-location-row > span {
+  display: grid;
+  gap: calc(var(--radius) * 0.25);
+  min-width: 0;
+}
+
+.profile-location-row b {
+  color: var(--ink);
+  font: 700 var(--ux-mobile-caption)/1.45 Manrope, sans-serif;
+}
+
+.profile-location-row small {
+  color: var(--muted);
+  font: 400 11px/1.5 Manrope, sans-serif;
+}
+
+.profile-location-row .settings-toggle {
+  flex: 0 0 auto;
 }
 
 .profile-visibility {
   display: grid;
   gap: calc(var(--radius) * 0.75);
+  width: 100%;
+  min-width: 0;
   padding: var(--radius);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -1247,37 +1394,50 @@ summary:focus-visible,
 }
 
 .profile-visibility legend {
-  font: 750 var(--ux-mobile-caption)/1.4 Manrope, sans-serif;
-  color: var(--ink);
   padding: 0 calc(var(--radius) * 0.375);
-}
-
-.profile-editor-field {
-  display: grid;
-  gap: calc(var(--radius) * 0.5);
-}
-
-.profile-editor-field label,
-.profile-visibility-row label {
-  font: 700 var(--ux-mobile-caption)/1.4 Manrope, sans-serif;
   color: var(--ink);
+  font: 750 var(--ux-mobile-caption)/1.4 Manrope, sans-serif;
 }
 
 .profile-visibility-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--radius);
+  display: grid;
+  gap: calc(var(--radius) * 0.375);
+  width: 100%;
+  min-width: 0;
 }
 
 .profile-visibility select {
-  min-height: calc(var(--radius) * 2.5);
-  padding: 0 calc(var(--radius) * 0.5);
+  width: 100%;
+  max-width: 100%;
+  height: calc(var(--radius) * 2.75);
+  min-height: calc(var(--radius) * 2.75);
+  padding: 0 calc(var(--radius) * 0.625);
   border: 1px solid var(--border);
   border-radius: calc(var(--radius) * 0.625);
   background: var(--surface);
   color: var(--ink);
-  font: inherit;
+  font: 500 13px/1.4 Manrope, sans-serif;
+}
+
+.profile-editor-feedback {
+  margin: 0;
+  padding: calc(var(--radius) * 0.5) calc(var(--radius) * 0.75);
+  border-radius: calc(var(--radius) * 0.625);
+  background: var(--teal-soft);
+  color: var(--teal-dark);
+  font: 600 var(--ux-mobile-caption)/1.5 Manrope, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.profile-editor-feedback.error {
+  background: var(--red);
+  color: var(--ink);
+}
+
+.profile-editor-save {
+  width: 100%;
+  min-height: calc(var(--radius) * 2.75);
+  justify-content: center;
 }
 
 .settings-permission-card {

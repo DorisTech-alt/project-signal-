@@ -10,12 +10,12 @@ import {
 } from '../services/profileApi';
 
 const visibilityFields: { key: string; label: string }[] = [
-  { key: 'bio', label: 'About visibility' },
-  { key: 'school_attended', label: 'School attended visibility' },
-  { key: 'relationship_status', label: 'Relationship status visibility' },
-  { key: 'city', label: 'City / area visibility' },
-  { key: 'state_name', label: 'State visibility' },
-  { key: 'photo', label: 'Profile photo visibility' },
+  { key: 'bio', label: 'About' },
+  { key: 'school_attended', label: 'School attended' },
+  { key: 'relationship_status', label: 'Relationship status' },
+  { key: 'city', label: 'City / Area' },
+  { key: 'state_name', label: 'State' },
+  { key: 'photo', label: 'Profile photo' },
 ];
 const relationshipOptions: { value: RelationshipStatus; label: string }[] = [
   { value: 'single', label: 'Single' },
@@ -44,6 +44,7 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
   const [visibility, setVisibility] = useState<Record<string, ProfileVisibility>>({});
   const [locationPermission, setLocationPermission] = useState(false);
   const [coordinates, setCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [photoMenuOpen, setPhotoMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -87,9 +88,10 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
   };
 
   const chooseNativePhoto = async (source: 'gallery' | 'camera') => {
+    setPhotoMenuOpen(false);
     const file = await pickProfilePhoto(source);
     if (file) await handlePhoto(file);
-    else setError('No photo was selected. Try choosing a JPEG, PNG or WebP image up to 2 MB.');
+    else { setError(''); setMessage(''); }
   };
   const nativePhotoPicker = Capacitor.getPlatform() !== 'web';
 
@@ -113,7 +115,7 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
       const cleanName = displayName.trim();
       if (cleanName && cleanName !== (details?.displayName ?? fallbackName)) {
         const { error: nameError } = await supabase.from('profiles').update({ display_name: cleanName }).eq('id', userId).select('id').maybeSingle();
-        if (nameError) throw new Error('Your display name could not be saved. Try again.');
+        if (nameError) throw new Error('Your full name could not be saved. Try again.');
       }
       const saved = await saveProfileDetails({
         username: username.trim() || null,
@@ -138,33 +140,39 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
   const initials = (displayName || fallbackName || 'P').slice(0, 2).toUpperCase();
 
   return <section className="settings-detail-card profile-editor">
-    {loading ? <p role="status">Loading your profile…</p> : <form className="product-workspace-form" onSubmit={event => void save(event)}>
+    {loading ? <p className="profile-editor-loading" role="status">Loading your profile…</p> : <form className="product-workspace-form profile-editor-form" onSubmit={event => void save(event)}>
       <div className="profile-editor-avatar-row">
         <span className="profile-editor-avatar" aria-hidden="true">{photoUrl ? <img src={photoUrl} alt="" loading="lazy"/> : initials}</span>
         <div className="profile-editor-photo-actions">
-          {nativePhotoPicker && <>
-            <button type="button" className="outline-button" disabled={busy} onClick={() => void chooseNativePhoto('gallery')}>Choose from gallery</button>
-            <button type="button" className="outline-button" disabled={busy} onClick={() => void chooseNativePhoto('camera')}>Take photo</button>
-          </>}
-          <label className="text-button profile-editor-file">Upload photo<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event => void handlePhoto(event.target.files?.[0] ?? null)}/></label>
+          {nativePhotoPicker ? <>
+            <button type="button" className="outline-button profile-editor-change-photo" disabled={busy}
+              aria-expanded={photoMenuOpen} onClick={() => setPhotoMenuOpen(open => !open)}>Change photo</button>
+            {photoMenuOpen && <div className="profile-editor-photo-menu" role="group" aria-label="Photo source">
+              <button type="button" className="outline-button" disabled={busy} onClick={() => void chooseNativePhoto('gallery')}>Choose from gallery</button>
+              <button type="button" className="outline-button" disabled={busy} onClick={() => void chooseNativePhoto('camera')}>Take photo</button>
+            </div>}
+          </> : <label className="outline-button profile-editor-file">Change photo
+            <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Change photo" disabled={busy}
+              onChange={event => void handlePhoto(event.target.files?.[0] ?? null)}/>
+          </label>}
         </div>
       </div>
-      <div className="profile-editor-field"><label htmlFor="profile-display-name">Display name</label><input id="profile-display-name" type="text" autoComplete="name" maxLength={80} required value={displayName} disabled={busy} onChange={event => setDisplayName(event.target.value)}/></div>
-      <div className="profile-editor-field"><label htmlFor="profile-username">Username (optional)</label><input id="profile-username" type="text" autoComplete="username" minLength={3} maxLength={30} pattern="[a-zA-Z0-9_]{3,30}" value={username} disabled={busy} onChange={event => setUsername(event.target.value)} placeholder="letters, numbers or underscores"/></div>
-      <div className="profile-editor-field"><label htmlFor="profile-bio">Bio</label><textarea id="profile-bio" maxLength={300} rows={3} value={bio} disabled={busy} onChange={event => setBio(event.target.value)} placeholder="A short introduction"/></div>
+      <div className="profile-editor-field"><label htmlFor="profile-display-name">Full name</label><input id="profile-display-name" type="text" autoComplete="name" maxLength={80} required value={displayName} disabled={busy} onChange={event => setDisplayName(event.target.value)}/></div>
+      <div className="profile-editor-field"><label htmlFor="profile-username">Username or handle (optional)</label><input id="profile-username" type="text" autoComplete="username" minLength={3} maxLength={30} pattern="[a-zA-Z0-9_]{3,30}" value={username} disabled={busy} onChange={event => setUsername(event.target.value)} placeholder="letters, numbers or underscores"/></div>
+      <div className="profile-editor-field"><label htmlFor="profile-bio">Bio / About (optional)</label><textarea id="profile-bio" maxLength={300} rows={3} value={bio} disabled={busy} onChange={event => setBio(event.target.value)} placeholder="A short introduction"/></div>
       <div className="profile-editor-field"><label htmlFor="profile-school">School attended (optional)</label><input id="profile-school" type="text" maxLength={160} value={schoolAttended} disabled={busy} onChange={event => setSchoolAttended(event.target.value)} placeholder="Secondary school, college or university"/></div>
       <div className="profile-editor-field"><label htmlFor="profile-relationship">Relationship status</label><select id="profile-relationship" value={relationshipStatus} disabled={busy} onChange={event => setRelationshipStatus(event.target.value)}><option value="">Choose an option</option>{relationshipOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
-      <div className="profile-editor-field"><label htmlFor="profile-city">City / area</label><input id="profile-city" type="text" maxLength={80} value={city} disabled={busy} onChange={event => setCity(event.target.value)} placeholder="e.g. Ikeja"/></div>
+      <div className="profile-editor-field"><label htmlFor="profile-city">City / Area</label><input id="profile-city" type="text" maxLength={80} value={city} disabled={busy} onChange={event => setCity(event.target.value)} placeholder="e.g. Ikeja"/></div>
       <div className="profile-editor-field"><label htmlFor="profile-state">State</label><input id="profile-state" type="text" maxLength={60} value={stateName} disabled={busy} onChange={event => setStateName(event.target.value)} placeholder="e.g. Lagos"/></div>
       <div className="profile-editor-field"><label htmlFor="profile-country">Country</label><input id="profile-country" type="text" maxLength={80} required value={country} disabled={busy} onChange={event => setCountry(event.target.value)}/></div>
-      <div className="preference-row">
+      <div className="preference-row profile-location-row">
         <span><b>Allow Project Signal to use your location</b><small>Coordinates stay private. Your public profile shows city or area only.</small></span>
         <SettingsToggle checked={locationPermission} disabled={busy} label="Allow Project Signal to use your location" onChange={next => void handleLocationToggle(next)}/>
       </div>
       <fieldset className="profile-visibility"><legend>Who can see these details?</legend>{visibilityFields.map(field => <div className="profile-visibility-row" key={field.key}><label htmlFor={`profile-visibility-${field.key}`}>{field.label}</label><select id={`profile-visibility-${field.key}`} value={visibility[field.key] ?? 'public'} disabled={busy} onChange={event => setVisibility(current => ({ ...current, [field.key]: event.target.value as ProfileVisibility }))}>{visibilityOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>)}</fieldset>
-      <button type="submit" className="primary-button" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
+      {error && <p className="profile-editor-feedback error" role="alert">{error}</p>}
+      {message && <p className="profile-editor-feedback success" role="status">{message}</p>}
+      <button type="submit" className="primary-button profile-editor-save" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
     </form>}
-    {error && <p className="settings-form-error" role="alert">{error} <button type="button" className="text-button" onClick={() => void load()}>Retry</button></p>}
-    {message && <p role="status">{message}</p>}
   </section>;
 }
