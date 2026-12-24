@@ -56,7 +56,7 @@ async function handleProductRequest(req: Request): Promise<Response> {
     const body = await parseJsonObject(req);
     const action = text(body.action, 2, 60, 'Action');
     const caller = admin as any;
-    const supportedActions = new Set(["get_account_access", "get_operations_queue", "review_privacy_request", "manage_account_access", "record_account_verification", "create_service_listing", "manage_owned_service_listing", "create_service_inquiry", "get_my_service_inquiries", "send_service_message", "update_service_inquiry_status", "submit_service_review", "review_service_review", "review_service_listing", "create_community", "publish_community", "join_community", "leave_community", "request_community_occupation_access", "get_my_community_occupation_access", "review_community_occupation_request", "moderate_community_post", "moderate_community_member", "create_community_post", "submit_news", "resubmit_news_submission", "review_news_submission", "revise_news_article", "create_campaign", "review_earning_campaign", "get_my_age_status", "apply_campaign", "submit_campaign_evidence", "submit_campaign_appeal", "review_campaign_appeal", "review_campaign_application", "review_campaign_evidence", "confirm_campaign_funding", "get_reward_balance", "request_payout", "review_payout", "create_crypto_campaign", "set_crypto_campaign_status", "get_product_review_queue", "unblock_user", "block_user_from_post", "block_user", "create_social_post", "set_social_post_like", "create_social_comment", "set_user_follow", "get_social_profile", "get_social_comments", "get_social_connections", "get_student_verification", "start_student_verification", "reserve_student_verification_document", "complete_student_verification_document", "submit_student_verification", "withdraw_student_verification", "get_student_verification_queue", "read_student_verification_document", "review_student_verification", "get_sponsor_workspace", "save_sponsor_profile", "create_sponsor_request", "get_sponsor_review_queue", "review_sponsor_request", "get_news_reporter_status", "apply_news_reporter", "get_news_reporter_queue", "review_news_reporter"]);
+    const supportedActions = new Set(["get_account_access", "get_operations_queue", "review_privacy_request", "manage_account_access", "record_account_verification", "create_service_listing", "manage_owned_service_listing", "create_service_inquiry", "get_my_service_inquiries", "send_service_message", "update_service_inquiry_status", "submit_service_review", "review_service_review", "review_service_listing", "create_community", "publish_community", "join_community", "leave_community", "request_community_occupation_access", "get_my_community_occupation_access", "review_community_occupation_request", "moderate_community_post", "moderate_community_member", "create_community_post", "submit_news", "resubmit_news_submission", "review_news_submission", "revise_news_article", "create_campaign", "review_earning_campaign", "get_my_age_status", "apply_campaign", "submit_campaign_evidence", "submit_campaign_appeal", "review_campaign_appeal", "review_campaign_application", "review_campaign_evidence", "confirm_campaign_funding", "get_reward_balance", "request_payout", "review_payout", "create_crypto_campaign", "set_crypto_campaign_status", "get_product_review_queue", "unblock_user", "block_user_from_post", "block_user", "create_social_post", "set_social_post_like", "create_social_comment", "set_user_follow", "get_social_profile", "get_social_comments", "get_social_connections", "get_student_verification", "start_student_verification", "reserve_student_verification_document", "complete_student_verification_document", "submit_student_verification", "withdraw_student_verification", "get_student_verification_queue", "read_student_verification_document", "review_student_verification", "get_sponsor_workspace", "save_sponsor_profile", "create_sponsor_request", "get_sponsor_review_queue", "review_sponsor_request", "get_news_reporter_status", "apply_news_reporter", "get_news_reporter_queue", "review_news_reporter", "get_profile_details", "save_profile_details", "save_profile_photo", "get_profile_photo"]);
     if (!supportedActions.has(action)) throw new HttpError(400, 'That action is not available.');
     const staffActions = new Set(['get_product_review_queue','get_operations_queue','record_account_verification','review_privacy_request','manage_account_access','review_service_review','review_service_listing','create_community','publish_community','review_community_occupation_request','moderate_community_post','moderate_community_member','review_news_submission','revise_news_article','review_earning_campaign','review_campaign_appeal','review_campaign_application','review_campaign_evidence','confirm_campaign_funding','review_payout','create_crypto_campaign','set_crypto_campaign_status','get_student_verification_queue','read_student_verification_document','review_student_verification','get_sponsor_review_queue','review_sponsor_request','get_news_reporter_queue','review_news_reporter']);
     if (staffActions.has(action)) { requireStaffSession(roles, aal); await consumeLimit(admin, `user:${user.id}`, 'api:admin'); }
@@ -754,7 +754,9 @@ async function handleProductRequest(req: Request): Promise<Response> {
 
     if (action === 'get_social_profile') {
       const profileId = uuid(body.userId, 'Profile');
-      const { data: profile, error: profileError } = await caller.from('profiles').select('id,display_name,created_at').eq('id', profileId).maybeSingle();
+      const { data: profile, error: profileError } = await admin.from('profiles')
+        .select('id,display_name,created_at,username,bio,school_attended,relationship_status,city,state_name,country,visibility,photo_object_path')
+        .eq('id', profileId).maybeSingle();
       if (profileError || !profile) throw new HttpError(404, 'This profile is unavailable.');
       const [{ count: followers, error: followersError }, { count: following, error: followingError }, { count: posts, error: postsError }, { data: relation, error: relationError }] = await Promise.all([
         caller.from('social_follows').select('follower_id', { count: 'exact', head: true }).eq('followed_id', profileId),
@@ -771,7 +773,27 @@ async function handleProductRequest(req: Request): Promise<Response> {
         .eq('owner_id', profileId).eq('status', 'approved')
         .order('created_at', { ascending: false }).limit(3);
       if (businessError) throw new Error('Business profile details could not be loaded.');
-      return jsonResponse({ data: { ...profile, followers_count: followers ?? 0, following_count: following ?? 0, posts_count: posts ?? 0, is_following: Boolean(relation), businesses: businesses ?? [] } }, 200, req);
+      const visibility = profile.visibility && typeof profile.visibility === 'object' ? profile.visibility as Record<string, string> : {};
+      const canSee = (key: string) => profileId === user.id || visibility[key] === 'public' || visibility[key] === 'community';
+      const city = canSee('city') ? profile.city : null;
+      const stateName = canSee('state_name') ? profile.state_name : null;
+      let photoUrl: string | null = null;
+      if (profile.photo_object_path && canSee('photo')) {
+        const signed = await admin.storage.from('app-photos').createSignedUrl(profile.photo_object_path, 120);
+        if (!signed.error) photoUrl = signed.data.signedUrl;
+      }
+      const visibleProfile = {
+        id: profile.id,
+        display_name: profile.display_name,
+        created_at: profile.created_at,
+        username: profile.username ?? null,
+        bio: canSee('bio') ? profile.bio : null,
+        school_attended: canSee('school_attended') ? profile.school_attended : null,
+        relationship_status: canSee('relationship_status') ? profile.relationship_status : null,
+        location_label: city || stateName ? [city, stateName].filter(Boolean).join(', ') : null,
+        photo_url: photoUrl,
+      };
+      return jsonResponse({ data: { ...visibleProfile, followers_count: followers ?? 0, following_count: following ?? 0, posts_count: posts ?? 0, is_following: Boolean(relation), businesses: businesses ?? [] } }, 200, req);
     }
 
     if (action === 'get_social_comments') {
@@ -926,7 +948,55 @@ async function handleProductRequest(req: Request): Promise<Response> {
       return jsonResponse({ data }, 200, req);
     }
 
-    throw new HttpError(400, 'That action is not available.');
+    if (action === 'get_profile_details') {
+      const { data, error } = await caller.rpc('get_profile_details', { p_user_id: user.id });
+      if (error) throw new Error('Your profile could not be loaded.');
+      return jsonResponse({ data }, 200, req);
+    }
+
+    if (action === 'save_profile_details') {
+      const username = body.username == null || body.username === '' ? null : text(body.username, 3, 30, 'Username');
+      if (username && !/^[a-zA-Z0-9_]{3,30}$/.test(username)) throw new HttpError(400, 'Use 3–30 letters, numbers or underscores for your username.');
+      const bio = body.bio == null || body.bio === '' ? null : text(body.bio, 1, 300, 'About');
+      const schoolAttended = body.schoolAttended == null || body.schoolAttended === '' ? null : text(body.schoolAttended, 2, 160, 'School attended');
+      const relationshipStatus = body.relationshipStatus == null || body.relationshipStatus === '' ? null : text(body.relationshipStatus, 5, 20, 'Relationship status');
+      const city = body.city == null || body.city === '' ? null : text(body.city, 2, 80, 'City');
+      const stateName = body.stateName == null || body.stateName === '' ? null : text(body.stateName, 2, 60, 'State');
+      const country = body.country == null || body.country === '' ? 'Nigeria' : text(body.country, 2, 80, 'Country');
+      const visibility = body.visibility && typeof body.visibility === 'object' && !Array.isArray(body.visibility) ? body.visibility : {};
+      const locationPermission = body.locationPermission === true;
+      const latitude = body.latitude == null || body.latitude === '' ? null : Number(body.latitude);
+      const longitude = body.longitude == null || body.longitude === '' ? null : Number(body.longitude);
+      if (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)) throw new HttpError(400, 'Check your location details.');
+      if (longitude !== null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180)) throw new HttpError(400, 'Check your location details.');
+      const { data, error } = await caller.rpc('save_profile_details', {
+        p_user_id: user.id, p_username: username, p_bio: bio,
+        p_school_attended: schoolAttended, p_relationship_status: relationshipStatus,
+        p_city: city, p_state_name: stateName, p_country: country,
+        p_visibility: visibility, p_location_permission: locationPermission,
+        p_latitude: latitude, p_longitude: longitude,
+      });
+      if (error) throw new HttpError(error.code === '42501' ? 403 : error.code === '22023' ? 400 : 409, 'Your profile could not be saved. Check the field lengths and try again.');
+      return jsonResponse({ data, message: 'Profile saved.' }, 200, req);
+    }
+
+    if (action === 'save_profile_photo') {
+      const photoId = uuid(body.photoId, 'Photo');
+      const { data, error } = await caller.rpc('save_profile_photo', { p_user_id: user.id, p_media_id: photoId });
+      if (error) throw new HttpError(error.code === '42501' ? 403 : 409, 'Your profile photo could not be saved. Upload the photo again.');
+      return jsonResponse({ data }, 200, req);
+    }
+
+    if (action === 'get_profile_photo') {
+      const { data: profile, error } = await caller.from('profiles').select('photo_object_path').eq('id', user.id).maybeSingle();
+      if (error) throw new Error('Your profile photo could not be loaded.');
+      if (!profile?.photo_object_path) return jsonResponse({ data: null }, 200, req);
+      const signed = await admin.storage.from('app-photos').createSignedUrl(profile.photo_object_path, 120);
+      if (signed.error) throw new HttpError(404, 'Profile photo unavailable.');
+      return jsonResponse({ data: { url: signed.data.signedUrl } }, 200, req);
+    }
+
+    throw new HttpError(400, 'That option is not available right now.');
   } catch (error) { return handleError(error, req); }
 }
 

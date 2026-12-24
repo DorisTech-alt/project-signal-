@@ -61,7 +61,7 @@ export const operationGuides: OperationGuide[] = [
     "title": "Notifications and phone alerts",
     "paragraphs": [
       "In-app updates work without device permission. Android push requires Firebase, notification permission and Google Play services. Delivery may be delayed by battery or network settings.",
-      "Open Notifications to read updates or mark them as read. Use Refresh inbox or Retry when needed. Older notifications opens the next page. In the Android app, open Device notifications, enable them and allow system permission. The inbox remains available when phone notifications are disabled."
+      "Open Notifications to read updates or mark them as read. Use Refresh inbox or Retry when needed. Older notifications opens the next page. In the Android app, manage permissions and categories in Settings, then Notifications. The inbox remains available when phone notifications are disabled."
     ]
   },
   {

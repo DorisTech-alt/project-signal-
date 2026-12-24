@@ -63,9 +63,16 @@ const settingsToggle = await readFile(new URL('src/components/SettingsToggle.tsx
 const onboarding = await readFile(new URL('src/components/Onboarding.tsx', root), 'utf8');
 const sessionGuard = await readFile(new URL('src/components/SessionGuard.tsx', root), 'utf8');
 const mainActivity = await readFile(new URL('android/app/src/main/java/ng/projectsignal/app/MainActivity.java', root), 'utf8');
+const androidManifest = await readFile(new URL('android/app/src/main/AndroidManifest.xml', root), 'utf8');
 const taxonomyMigration = await readFile(new URL('supabase/migrations/20261224010000_community_taxonomy.sql', root), 'utf8');
 const uxPolish = await readFile(new URL('src/styles/ux-polish.css', root), 'utf8');
 const reporterMigration = await readFile(new URL('supabase/migrations/20261224020000_news_reporter_group.sql', root), 'utf8');
+const profileMigration = await readFile(new URL('supabase/migrations/20261224030000_profile_expansion.sql', root), 'utf8');
+const profileEditor = await readFile(new URL('src/components/ProfileEditor.tsx', root), 'utf8');
+const notificationInbox = await readFile(new URL('src/components/NotificationInbox.tsx', root), 'utf8');
+const interactionSettings = await readFile(new URL('src/components/InteractionSettings.tsx', root), 'utf8');
+const accountSections = await readFile(new URL('src/components/AccountSections.tsx', root), 'utf8');
+const profileApi = await readFile(new URL('src/services/profileApi.ts', root), 'utf8');
 const newsReporterPanel = await readFile(new URL('src/components/NewsReporterReviewPanel.tsx', root), 'utf8');
 const newsReporterBrowser = await readFile(new URL('tests/browser-news-reporter.mjs', root), 'utf8');
 
@@ -183,7 +190,7 @@ assert.ok(!/grant\s+select\s+on\s+public\.(?:audit_events|moderation_cases|moder
 assert.ok(!/grant\s+insert\s+on\s+public\.needs\s+to\s+authenticated/i.test(migration), 'Needs must be inserted through the server-side submission path.');
 assert.ok(!/grant\s+update\s*\([^)]*\)\s+on\s+public\.needs\s+to\s+authenticated/i.test(migration), 'Need edits must be server-side and audited.');
 assert.ok(envExample.includes('NEVER place the following in this file'), 'Environment example must warn against secret leakage.');
-assert.ok(backendReadme.includes('must not be replayed') && backendReadme.includes('twenty-six migration files') && backendReadme.includes('twenty-one already recorded') && backendReadme.includes('20261104040507_professional_communities.sql') && backendReadme.includes('20261104040517_community_category_revoke.sql'), 'Backend setup must identify the connected deployment and prevent migration replay.');
+assert.ok(backendReadme.includes('must not be replayed') && backendReadme.includes('twenty-seven migration files') && backendReadme.includes('twenty-one already recorded') && backendReadme.includes('20261104040507_professional_communities.sql') && backendReadme.includes('20261104040517_community_category_revoke.sql'), 'Backend setup must identify the connected deployment and prevent migration replay.');
 assert.ok(/select\s+plan\(\d+\)/i.test(testSql), 'Database RLS tests should declare their expected assertion count.');
 const declaredPlan = Number(testSql.match(/select\s+plan\((\d+)\)/i)?.[1]);
 const assertionCount = [...testSql.matchAll(/^select\s+(?:is|ok|pass|fail|throws_ok|lives_ok|results_eq|isnt|like|unlike)\s*\(/gim)].length;
@@ -250,7 +257,11 @@ assert.ok(messagingFunction.includes("'chat','news','social','sponsor'") && mess
 assert.ok(feedService.includes("'sponsor_showcase_feed'") && productService.includes('fetchSponsorShowcase') && institutionService.includes('state_name: string | null'), 'Public showcase, sponsor API and institution state directory must be connected.');
 assert.ok(app.includes("label: 'Sponsor Portal'") && app.includes("sponsor: 'Sponsor Portal'") && app.includes("content.includes('sponsor portal')"), 'Sponsor Portal navigation, title and notification routing must be connected.');
 assert.ok(app.includes('onSponsor') && app.includes('Sponsor Portal') && sponsorScreen.includes('fetchSponsorShowcase') && sponsorScreen.includes('createSponsorRequest') && sponsorScreen.includes('getSponsorWorkspace') && sponsorScreen.includes('saveSponsorProfile'), 'Sponsor Portal UI must connect the public showcase and signed-in sponsor workspace.');
-for (const marker of ['Loading approved contributions', 'No published contributions yet', 'Retry contributions', 'You are offline', 'Clear filters', 'Filter contributions by state', 'Filter contributions by category', 'onError={() => setFailed(true)}', 'community-cover-fallback', 'Verified & fulfilled']) assert.ok(sponsorScreen.includes(marker), `Missing Sponsor Portal UI marker: ${marker}`);
+for (const marker of ['Loading contributions…', 'Couldn\'t load contributions. Try again.', 'No contributions yet.', 'Reload contributions', 'You are offline', 'Clear filters', 'Filter contributions by state', 'Filter contributions by category', 'onError={() => setFailed(true)}', 'community-cover-fallback', 'Verified & fulfilled', 'Refresh contributions', 'Nigeria', 'Coming soon']) assert.ok(sponsorScreen.includes(marker), `Missing Sponsor Portal UI marker: ${marker}`);
+for (const retired of ['Retry workspace', 'That action is not available', 'Showing 0 of 0 contributions', 'No published contributions yet', 'Retry contributions']) {
+  assert.ok(!sponsorScreen.includes(retired), `Retired Sponsor Portal copy must be removed: ${retired}`);
+}
+assert.ok(sponsorScreen.includes("role=\"tablist\"") && sponsorScreen.includes('Ghana · Coming soon') && sponsorScreen.includes('Kenya · Coming soon') && sponsorScreen.includes('South Africa · Coming soon'), 'Sponsor Portal country tabs must keep Nigeria active and show coming-soon markets.');
 assert.ok(sponsorReviewPanel.includes('!isAndroidDevice() && Capacitor.getPlatform() === \'web\'') && sponsorReviewPanel.includes("roles.includes('admin') && aal === 'aal2'") && sponsorReviewPanel.includes('reviewSponsorRequest'), 'Sponsor review must be web-only, administrator/MFA gated and absent from APK routes.');
 assert.ok(databaseScript.includes('sponsor contribution starts awaiting review') && databaseScript.includes('showcase view never exposes private notes or photo paths') && deployScript.includes("name==='sponsor_portal'"), 'Database and deployment guards must cover the Sponsor Portal.');
 assert.ok(denoTasks.includes('tests/browser-sponsor.mjs') && androidCi.includes('tests/browser-sponsor.mjs') && sponsorBrowser.includes('Sponsor Portal'), 'Sponsor Portal browser coverage must run in the local and CI suites.');
@@ -269,6 +280,27 @@ assert.ok(!app.includes('className="privacy-hero"') && !app.includes('className=
 assert.ok(communityWorkspace.includes('community-category-chips') && communityWorkspace.includes('aria-label="Filter groups by category"') && !communityWorkspace.includes('aria-label="Filter groups by category" value='), 'Communities category picker must use light-theme filter chips instead of a native dark select.');
 for (const slug of ['developers','frontend-developers','backend-developers','software-engineers','phone-laptop-repair','barbers','hairdressers','wig-sellers','pedicurists','plumbers','electricians','vulcanizers','dispatch-riders','gadget-electronics-sellers','student-groups','food-sellers','catering-services']) assert.ok(taxonomyMigration.includes(`'${slug}'`), `Missing Nigerian community taxonomy subgroup: ${slug}`);
 assert.ok(databaseScript.includes('Nigerian community taxonomy') && deployScript.includes("name==='community_taxonomy'"), 'Database and deployment checks must cover the expanded taxonomy.');
+
+// Expanded profile and Settings subpages.
+assert.ok(app.includes("onAuthenticated={()=>setRoute('home')}") && app.includes('navTo(\'notifications\')') && !app.includes("currentRoute === 'account' ? 'home'"), 'Successful authentication must land on Home and the notification bell must open Notifications directly.');
+assert.ok(accountSections.includes('Notifications') && accountSections.includes('Appearance & interaction') && accountSections.includes('About & Legal') && accountSections.includes('Privacy & account controls') && accountSections.includes('Open system settings') && accountSections.includes('Device notifications are off') && accountSections.includes('Notification settings could not be loaded.'), 'Settings must expose dedicated notification controls, permission refresh and About/Legal links.');
+assert.ok((accountSections.match(/Open system settings\s*<\/button>/g)||[]).length===1 && accountSections.includes('notificationCategories') && !accountSections.includes('settings-bottom-notice'), 'Notification settings must show one permission card and no repeated system notice.');
+assert.ok(interactionSettings.includes('SettingsToggle') && !interactionSettings.includes('type="checkbox"'), 'Touch feedback must use the shared pill switch.');
+assert.ok(!notificationInbox.includes('enableDeviceNotifications') && !notificationInbox.includes('Device notifications'), 'Notification inbox must not duplicate device notification controls.');
+assert.ok(profileEditor.includes('Choose from gallery') && profileEditor.includes('Take photo') && profileEditor.includes('Upload photo') && profileEditor.includes('Display name') && profileEditor.includes('Username') && profileEditor.includes('Bio') && profileEditor.includes('School attended') && profileEditor.includes('Relationship status') && profileEditor.includes('Allow Project Signal to use your location') && profileEditor.includes('Coordinates stay private') && profileEditor.includes('Only me'), 'Edit Profile must cover photo upload, expanded fields, precise location consent and visibility controls.');
+for (const marker of [
+  'create table public.private_profile_locations',
+  'revoke all on public.private_profile_locations from public,anon,authenticated',
+  "add column if not exists username text",
+  "add column if not exists visibility jsonb",
+  "purpose in ('chat','news','social','sponsor','profile')",
+  'get_profile_details', 'save_profile_details', 'save_profile_photo',
+  'profile_photo_unavailable', 'invalid_visibility', 'profile_details_saved',
+]) assert.ok(profileMigration.includes(marker), `Missing profile expansion security marker: ${marker}`);
+for (const action of ['get_profile_details','save_profile_details','save_profile_photo']) assert.ok(productFunction.includes(`'${action}'`), `Missing profile API action: ${action}`);
+assert.ok(productFunction.includes("visibility[key] === 'community'") && !productFunction.includes("private_profile_locations") && profileApi.includes('saveProfileDetails') && profileApi.includes('save_profile_photo') && profileApi.includes('uploadAppPhoto'), 'Profile visibility must be server-enforced without exposing private coordinates.');
+assert.ok(databaseScript.includes('precise profile location is stored privately') && databaseScript.includes('browser cannot read precise profile coordinates') && databaseScript.includes('browser cannot call profile save RPC'), 'Database checks must cover profile visibility and private location access.');
+assert.ok(androidManifest.includes('android.permission.CAMERA') && androidManifest.includes('android.permission.ACCESS_FINE_LOCATION') && androidManifest.includes('android.permission.ACCESS_COARSE_LOCATION'), 'Android manifest must declare camera and location permission for profile features.');
 
 // Commit B: free base account types, optional verified reporter group, audience-gated news and server-side submission gate.
 assert.ok(studentDirectoryMigration.includes("check (account_type in ('regular', 'student'))"), 'Base account types must stay free regular/student without paid tiers.');

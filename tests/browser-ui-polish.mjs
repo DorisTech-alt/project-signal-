@@ -16,8 +16,12 @@ try {
     window.androidBridge = {};
     window.__screenshotRoutes = [];
     window.__screenshotsAllowed = true;
+    window.__notificationPermission = 'denied';
+    window.__notificationAppEnabled = false;
+    window.__notificationOpens = 0;
     const headers = [
       { name: 'Screenshot', methods: [{ name: 'isAllowed', rtype: 'promise' }, { name: 'setAllowed', rtype: 'promise' }, { name: 'setProtectedForRoute', rtype: 'promise' }] },
+      { name: 'PushNotifications', methods: [{ name: 'checkPermissions', rtype: 'promise' }, { name: 'requestPermissions', rtype: 'promise' }, { name: 'addListener', rtype: 'promise' }, { name: 'removeAllListeners', rtype: 'promise' }, { name: 'createChannel', rtype: 'promise' }, { name: 'register', rtype: 'promise' }, { name: 'unregister', rtype: 'promise' }] },
       { name: 'NotificationSettings', methods: [{ name: 'getSettings', rtype: 'promise' }, { name: 'openSettings', rtype: 'promise' }] },
       { name: 'SignalUnlock', methods: [{ name: 'authenticate', rtype: 'promise' }] },
       { name: 'SignalFeedback', methods: [{ name: 'pulse', rtype: 'promise' }] },
@@ -37,7 +41,18 @@ try {
           }
         }
         if (plugin === 'NotificationSettings') {
-          if (method === 'getSettings') return { appEnabled: true, account: true, activity: false, messages: true, reminders: false };
+          if (method === 'getSettings') return { appEnabled: window.__notificationAppEnabled, account: true, activity: false, messages: true, reminders: false };
+          if (method === 'openSettings') {
+            window.__notificationOpens++;
+            window.__notificationPermission = 'granted';
+            window.__notificationAppEnabled = true;
+            return {};
+          }
+          return {};
+        }
+        if (plugin === 'PushNotifications') {
+          if (method === 'checkPermissions' || method === 'requestPermissions') return { receive: window.__notificationPermission };
+          if (method === 'addListener') return { remove: async () => {} };
           return {};
         }
         return {};
@@ -84,9 +99,25 @@ try {
   const staffButtons = await page.getByRole('button', { name: /Staff tools/ }).allTextContents();
   assert.equal(staffButtons.length, 0, `Admin staff tools must not appear in the APK: ${JSON.stringify(staffButtons)}`);
   assert.equal(await page.getByRole('heading', { name: 'Administration', exact: true }).count(), 0);
+  await page.locator('.settings-row').filter({ hasText: /^Notifications/ }).click();
+  await page.getByRole('heading', { name: 'Notifications', exact: true }).waitFor();
+  await page.getByText('Device notifications are off', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Open system settings', exact: true }).count(), 1, 'Only one system settings button appears');
   assert.equal(await page.locator('.settings-notification-controls button[role="switch"]').count(), 4, 'Notification categories render mobile switches');
   assert.equal(await page.locator('.settings-notification-controls .settings-toggle-track').count(), 4);
   assert.equal(await page.locator('.settings-notification-controls input[type="checkbox"]').count(), 0, 'Raw checkboxes are replaced');
+  await button('Open system settings').click();
+  await page.waitForFunction(() => window.__notificationOpens === 1);
+  await page.locator('.settings-permission-card').waitFor({ state: 'detached' });
+  assert.equal(await page.getByText('Device notifications are off', { exact: true }).count(), 0, 'Choosing permission updates the permission card immediately');
+  await button('Back to Settings').click();
+  await page.getByRole('heading', { name: 'Account / Profile', exact: true }).waitFor();
+  await page.locator('.settings-row').filter({ hasText: /^Appearance & interaction/ }).click();
+  await page.getByRole('heading', { name: 'Appearance & interaction', exact: true }).waitFor();
+  assert.equal(await page.getByRole('switch', { name: 'Touch feedback', exact: true }).count(), 1, 'Touch feedback uses the shared pill switch');
+  assert.equal(await page.locator('.settings-detail-page input[type="checkbox"]').count(), 0);
+  await button('Back to Settings').click();
+  await page.getByRole('heading', { name: 'Account / Profile', exact: true }).waitFor();
 
   await button('Open navigation').click();
   await page.locator('#primary-navigation').getByRole('button', { name: 'Help', exact: true }).click();

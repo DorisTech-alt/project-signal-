@@ -353,6 +353,36 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   has_function_privilege('authenticated','public.apply_news_reporter(uuid,text)','EXECUTE') as browser_apply,
   has_function_privilege('authenticated','public.review_news_reporter(uuid,uuid,text,text)','EXECUTE') as browser_review;`))[0];
  if(!reporterGrants||['browser_applications','browser_apply','browser_review'].some(key=>reporterGrants[key]!==false))throw new Error('Unexpected browser access to news reporter tables or RPCs. Stop and review.');
+ const profileStateSql = `select
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='username') as expanded_profile,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='visibility') as visibility_controls,
+  to_regclass('public.private_profile_locations') is not null as private_location,
+  to_regprocedure('public.get_profile_details(uuid)') is not null as get_profile,
+  to_regprocedure('public.save_profile_details(uuid,text,text,text,text,text,text,text,jsonb,boolean,double precision,double precision)') is not null as save_profile,
+  to_regprocedure('public.save_profile_photo(uuid,uuid)') is not null as save_photo,
+  exists(select 1 from pg_policies where schemaname='public' and tablename='private_profile_locations' and policyname='verified_device_required' and permissive='RESTRICTIVE') as location_device_gate;`;
+ let profileState=(await query(profileStateSql))[0];
+ const profileRecorded=history.some(m=>m.name==='profile_expansion');
+ const profileObjects=['expanded_profile','visibility_controls','private_location','get_profile','save_profile','save_photo','location_device_gate'];
+ if(profileRecorded){
+  if(!profileState||!profileObjects.every(key=>profileState[key]===true))throw new Error('Profile expansion migration history exists but its schema or access controls are incomplete. Stop and review.');
+  log('Profile expansion migration is already installed; skipping schema changes.');
+ }else{
+  if(profileState&&profileObjects.some(key=>profileState[key]===true))throw new Error('Profile expansion objects exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('Profile expansion migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261224030000_profile_expansion.sql');
+  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261224030000','profile_expansion',array[${quote(sql)}]);\ncommit;`);
+  profileState=(await query(profileStateSql))[0];
+  if(!profileState||!profileObjects.every(key=>profileState[key]===true))throw new Error('Profile expansion migration checks failed. Stop and review deployment before continuing.');
+  log('Expanded profiles, visibility controls and private location storage verified.');
+ }
+ const profileGrants=(await query(`select
+  has_table_privilege('authenticated','public.private_profile_locations','SELECT') as browser_location,
+  has_function_privilege('authenticated','public.save_profile_details(uuid,text,text,text,text,text,text,text,jsonb,boolean,double precision,double precision)','EXECUTE') as browser_save,
+  has_column_privilege('authenticated','public.profiles','photo_object_path','SELECT') as browser_photo_path;`))[0];
+ if(!profileGrants||['browser_location','browser_save','browser_photo_path'].some(key=>profileGrants[key]!==false))throw new Error('Unexpected browser access to private profile location or profile RPCs. Stop and review.');
  return {ready:true};
 }
 if(import.meta.main){try{await prepareBackend({token:Deno.env.get('SUPABASE_ACCESS_TOKEN'),projectRef:Deno.env.get('SUPABASE_PROJECT_REF'),apply:Deno.args.includes('--apply')});}catch(error){console.error(error instanceof Error?error.message:'Backend preparation failed.');Deno.exit(1);}}

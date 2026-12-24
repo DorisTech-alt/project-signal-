@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 
 export type SocialPost = { id:string; author_id:string; author_name:string; body:string; media_id:string|null; created_at:string; like_count:number; comment_count:number; liked_by_me:boolean };
 export type SocialBusinessListing = { id:string; business_name:string; category_key:string; description:string; broad_area:string; price_note:string|null };
-export type SocialProfile = { id:string; display_name:string|null; created_at:string; followers_count:number; following_count:number; posts_count:number; is_following:boolean; businesses:SocialBusinessListing[] };
+export type SocialProfile = { id:string; display_name:string|null; created_at:string; username?:string|null; bio?:string|null; school_attended?:string|null; relationship_status?:string|null; location_label?:string|null; photo_url?:string|null; followers_count:number; following_count:number; posts_count:number; is_following:boolean; businesses:SocialBusinessListing[] };
 export const fetchSocialPosts = (followingOnly=false) => list<SocialPost>(followingOnly?'social_following_post_feed':'social_post_feed','id,author_id,author_name,body,media_id,created_at,like_count,comment_count,liked_by_me',50,true);
 export async function fetchSocialProfile(userId:string):Promise<SocialProfile>{const result=await productAction<{data:SocialProfile}>({action:'get_social_profile',userId});return result.data;}
 export async function fetchSocialComments(postId:string){const result=await productAction<{data:{id:string;author_id:string;body:string;created_at:string;profiles:{display_name:string|null}|null}[]}>({action:'get_social_comments',postId});return result.data??[];}

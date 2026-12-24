@@ -202,23 +202,19 @@ export default function SponsorPortalScreen({ user, onAccount }: { user: User | 
     </div>
     {offline && <div className="product-status-message error" role="status"><Info size={15}/> You are offline. Published contributions may be out of date until you reconnect.</div>}
 
-    <section className="explore-intro sponsor-showcase-banner">
-      <div><span className="eyebrow">SPONSORED IMPACT</span><h2>Verified contributions to Nigerian schools.</h2><p>Browse approved and fulfilled contributions from sponsors. Each card shows the sponsor, item and quantity, target school and state, estimated naira value and date. Estimates are sponsor-provided, not verified receipts.</p></div>
-      <div className="explore-symbol"><GraduationCap size={28}/></div>
-    </section>
-
     <section className="panel product-workspace-panel" aria-label="Sponsored contributions">
-      <div className="section-title-line"><div><span className="eyebrow">PUBLIC SHOWCASE</span><h2>Approved contributions</h2><p>Only reviewed and published contributions appear here. Private notes and photos are never shown as contact details.</p></div><button type="button" className="outline-button" disabled={showcaseLoading} onClick={() => setShowcaseRevision((value) => value + 1)}><RefreshCw size={15}/> Refresh</button></div>
+      <div className="compact-section-head"><div className="compact-section-head-copy"><span className="eyebrow">SHOWCASE</span><h2>Contributions</h2><p>Reviewed contributions to Nigerian schools.</p></div><div className="compact-section-head-actions"><button type="button" className="icon-button" aria-label="Refresh contributions" title="Refresh contributions" disabled={showcaseLoading} onClick={() => setShowcaseRevision((value) => value + 1)}><RefreshCw size={17}/></button><span className="compact-section-head-icon"><GraduationCap size={20}/></span></div></div>
+      <div className="sponsor-country-tabs" role="tablist" aria-label="Country"><button type="button" role="tab" aria-selected="true">Nigeria</button><button type="button" role="tab" aria-selected="false" disabled>Ghana · Coming soon</button><button type="button" role="tab" aria-selected="false" disabled>Kenya · Coming soon</button><button type="button" role="tab" aria-selected="false" disabled>South Africa · Coming soon</button></div>
       <div className="sponsor-filters community-discovery-controls" role="search" aria-label="Filter contributions">
         <label className="community-filter-field"><span>School or sponsor</span><span className="community-search-box"><Search size={15} aria-hidden="true"/><input type="search" aria-label="Search by school or sponsor" placeholder="Search a school or sponsor" value={schoolFilter} onChange={(event) => setSchoolFilter(event.target.value)}/></span></label>
         <label className="community-filter-field"><span>State</span><span className="community-select-box"><select aria-label="Filter contributions by state" value={stateFilter} onChange={(event) => setStateFilter(event.target.value)}><option value="all">All states</option>{showcaseStates.map((entry) => <option key={entry} value={entry}>{entry}</option>)}</select></span></label>
         <label className="community-filter-field"><span>Category</span><span className="community-select-box"><select aria-label="Filter contributions by category" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option value="all">All categories</option>{showcaseCategories.map((entry) => <option key={entry} value={entry}>{entry}</option>)}</select></span></label>
         <button type="button" className="filter-button" onClick={clearFilters} disabled={!schoolFilter && stateFilter === 'all' && categoryFilter === 'all'}>Clear filters</button>
       </div>
-      <p className="community-discovery-count" role="status">Showing {filteredShowcase.length} of {showcase.length} contributions</p>
-      {showcaseLoading ? <div className="product-empty" role="status">Loading approved contributions…</div>
-        : showcaseError ? <div className="product-status-message error" role="alert">{showcaseError}<button type="button" className="outline-button" onClick={() => setShowcaseRevision((value) => value + 1)}>Retry contributions</button></div>
-        : showcase.length === 0 ? <div className="empty-state compact-empty" role="status"><div className="empty-illustration"><GraduationCap size={23}/></div><h3>No published contributions yet</h3><p>Approved and fulfilled sponsored contributions will appear here after review.</p></div>
+      {!showcaseLoading && !showcaseError && showcase.length > 0 && <p className="community-discovery-count" role="status">Showing {filteredShowcase.length} of {showcase.length} contributions</p>}
+      {showcaseLoading ? <div className="product-empty" role="status">Loading contributions…</div>
+        : showcaseError ? <div className="product-status-message error" role="alert"><span>Couldn't load contributions. Try again.</span><button type="button" className="outline-button" onClick={() => setShowcaseRevision((value) => value + 1)}>Reload contributions</button></div>
+        : showcase.length === 0 ? <div className="empty-state compact-empty" role="status"><div className="empty-illustration"><GraduationCap size={23}/></div><h3>No contributions yet.</h3><p>Approved contributions appear here after review.</p></div>
         : filteredShowcase.length === 0 ? <div className="empty-state compact-empty" role="status"><div className="empty-illustration"><Info size={23}/></div><h3>No contributions match these filters</h3><p>Try another school, state or category.</p><button type="button" className="text-button" onClick={clearFilters}>Clear filters</button></div>
         : <div className="sponsor-showcase-grid">{filteredShowcase.map((item) => <article className="product-data-card sponsor-showcase-card" key={item.id}>
           <SponsorCover id={item.id} description={`Contribution to ${item.institution_name} in ${item.state_name}`}/>
@@ -226,16 +222,16 @@ export default function SponsorPortalScreen({ user, onAccount }: { user: User | 
           <h3>{item.item_title} · {item.quantity}</h3>
           <p className="sponsor-meta"><MapPin size={14}/> {item.institution_name} · {item.state_name}</p>
           <p className="sponsor-meta"><span className="product-data-pill">{item.category}</span><span>Estimated value: <b className="sponsor-value">{naira(item.estimated_value_kobo)}</b></span></p>
-          <small>Published {new Date(item.published_at).toLocaleDateString()}{item.fulfilled_at ? ` · Fulfilled ${new Date(item.fulfilled_at).toLocaleDateString()}` : ''}</small>
+          <small>{new Date(item.published_at).toLocaleDateString()}{item.fulfilled_at ? ` · Fulfilled ${new Date(item.fulfilled_at).toLocaleDateString()}` : ''}</small>
           {item.has_photo && <PrivatePhoto id={item.id} sponsor/>}
         </article>)}</div>}
     </section>
 
     <section className="panel product-workspace-panel sponsor-workspace" aria-label="Sponsor workspace">
-      <div className="section-title-line"><div><span className="eyebrow">FOR SPONSORS</span><h2>Your sponsor space</h2><p>Save your organisation name, then submit a contribution for independent review. Statuses are visible here at every step.</p></div>{user && <button type="button" className="outline-button" disabled={workspaceLoading} onClick={() => setWorkspaceRevision((value) => value + 1)}><RefreshCw size={15}/> Refresh</button>}</div>
+      <div className="compact-section-head"><div className="compact-section-head-copy"><span className="eyebrow">SPONSORS</span><h2>Your sponsor space</h2><p>Save your organisation and submit a contribution.</p></div>{user && <button type="button" className="outline-button" disabled={workspaceLoading} onClick={() => setWorkspaceRevision((value) => value + 1)}><RefreshCw size={15}/> Refresh</button>}</div>
       {!user ? <div className="empty-state compact-empty"><div className="empty-illustration"><ShieldCheck size={23}/></div><h3>Sign in to sponsor a contribution</h3><p>Verified adult accounts can save a sponsor profile and send contributions for review.</p><button type="button" className="primary-button" onClick={onAccount}>Sign in <ArrowRight size={15}/></button></div>
         : workspaceLoading ? <div className="product-empty" role="status">Loading your sponsor profile and requests…</div>
-        : workspaceError ? <div className="product-status-message error" role="alert">{workspaceError}<button type="button" className="outline-button" onClick={() => setWorkspaceRevision((value) => value + 1)}>Retry workspace</button></div>
+        : workspaceError ? <div className="product-status-message error" role="alert"><span>Couldn't load your sponsor space. Try again.</span><button type="button" className="outline-button" onClick={() => setWorkspaceRevision((value) => value + 1)}>Reload sponsor space</button></div>
         : <>
           {workspace && !workspace.adultVerified && <div className="product-status-message">Complete independent account verification before sponsoring a contribution. <button type="button" className="text-button" onClick={onAccount}>Open verification</button></div>}
           {message && <div className="product-status-message" role="status">{message}</div>}
@@ -279,6 +275,6 @@ export default function SponsorPortalScreen({ user, onAccount }: { user: User | 
           </div>
         </>}
     </section>
-    <div className="principle-strip"><div className="principle-icon"><ShieldCheck size={17}/></div><div><b>Reviewed before publication</b><p>Contributions appear in the public showcase only after verification. {formatStatus('pending_review')} means a reviewer is still checking the details.</p></div></div>
+    <div className="compact-section-head"><div className="compact-section-head-copy"><span className="eyebrow">REVIEW</span><h2>Checked before publication</h2><p>{formatStatus('pending_review')} means a reviewer is still checking the details.</p></div></div>
   </div>;
 }

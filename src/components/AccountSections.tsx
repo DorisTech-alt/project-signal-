@@ -1,16 +1,16 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { ArrowLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import packageMetadata from '../../package.json';
 import { productAction } from '../services/productApi';
-import { supabase } from '../lib/supabase';
 import { enableDeviceNotifications, isAndroidDevice } from '../lib/deviceNotifications';
 import DeleteAccountAction from './DeleteAccountAction';
+import ProfileEditor from './ProfileEditor';
 import SettingsToggle from './SettingsToggle';
 
 type InitialTab = 'profile' | 'security' | 'verification' | 'staff';
-type View = 'home' | 'profile' | 'password' | 'verification' | 'security' | 'staff';
+type View = 'home' | 'profile' | 'password' | 'verification' | 'security' | 'staff' | 'notifications' | 'appearance' | 'privacy' | 'about';
 
 type NativeNotificationStatus = {
   appEnabled: boolean;
@@ -39,6 +39,10 @@ const viewTitles: Record<Exclude<View, 'home'>, string> = {
   verification: 'Verification',
   security: 'Security',
   staff: 'Staff tools',
+  notifications: 'Notifications',
+  appearance: 'Appearance & interaction',
+  privacy: 'Privacy & account controls',
+  about: 'About & Legal',
 };
 
 function externalLink(value: unknown) {
@@ -66,130 +70,57 @@ function SettingsRow({ title, detail, onClick }: { title: string; detail: string
   );
 }
 
-function ProfileEditor({ userId, fallbackName }: { userId: string; fallbackName: string }) {
-  const [name, setName] = useState(fallbackName);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
-
-  const load = async () => {
-    setLoading(true);
-    setError('');
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      setOffline(true);
-      setError("You're offline. Check your connection.");
-      setLoading(false);
-      return;
-    }
-    setOffline(false);
-    try {
-      if (!supabase) throw new Error('Account services are unavailable.');
-      const { data, error: readError } = await supabase.from('profiles')
-        .select('display_name').eq('id', userId).maybeSingle();
-      if (readError) throw new Error('Your profile could not be loaded.');
-      setName(data?.display_name ?? fallbackName);
-    } catch (cause) {
-      const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
-      setOffline(isOffline);
-      setError(isOffline ? "You're offline. Check your connection." : cause instanceof Error ? cause.message : 'Your profile could not be loaded.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    const updateConnection = () => {
-      const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
-      setOffline(isOffline);
-      if (!isOffline) void load();
-    };
-    window.addEventListener('online', updateConnection);
-    window.addEventListener('offline', updateConnection);
-    void load();
-    return () => {
-      window.removeEventListener('online', updateConnection);
-      window.removeEventListener('offline', updateConnection);
-    };
-  }, [userId]);
-
-  const save = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const displayName = name.trim();
-    if (offline) { setError("You're offline. Check your connection."); return; }
-    if (!supabase || busy || loading || !displayName || displayName.length > 80) return;
-    setBusy(true);
-    setError('');
-    setMessage('');
-    try {
-      const { data, error: saveError } = await supabase.from('profiles')
-        .update({ display_name: displayName }).eq('id', userId).select('id').maybeSingle();
-      if (saveError || !data?.id) throw new Error('Your profile could not be saved. Try again.');
-      setName(displayName);
-      setMessage('Profile updated.');
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Your profile could not be saved. Try again.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <section className="settings-detail-card">
-      <p>Keep your display name up to date.</p>
-      {loading ? <p role="status">Loading profile…</p> : (
-        <form className="product-workspace-form" onSubmit={event => void save(event)}>
-          <label>
-            Display name
-            <input type="text" autoComplete="name" maxLength={80} required value={name}
-              disabled={busy} onChange={event => setName(event.target.value)} />
-          </label>
-          <button type="submit" className="primary-button" disabled={busy || offline || !name.trim() || name.trim().length > 80}>
-            {busy ? 'Saving…' : 'Save changes'}
-          </button>
-        </form>
-      )}
-      {error && <p className="settings-form-error" role="alert">{error} <button type="button" className="text-button" onClick={() => void load()}>Retry</button></p>}
-      {message && <p role="status">{message}</p>}
-    </section>
-  );
-}
-
 function NotificationCategorySettings() {
   const available = Capacitor.getPlatform() === 'android'
     && typeof Capacitor.isPluginAvailable === 'function'
     && Capacitor.isPluginAvailable('NotificationSettings');
   const [status, setStatus] = useState<NativeNotificationStatus | null>(null);
+  const [appEnabled, setAppEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
-  const refresh = async () => {
-    if (!available) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError('');
+  const permissionState = async (): Promise<'granted' | 'denied' | 'prompt'> => {
     try {
-      setStatus(await NativeNotifications.getSettings());
+      const permission = await PushNotifications.checkPermissions();
+      const receive = permission?.receive;
+      return receive === 'granted' ? 'granted' : receive === 'denied' ? 'denied' : 'prompt';
     } catch {
-      setError('Notification settings could not be loaded.');
-    } finally {
-      setLoading(false);
+      return 'prompt';
     }
   };
 
+  const refresh = async (quiet = false) => {
+    if (!available) { setLoading(false); return; }
+    if (!quiet) setLoading(true);
+    setError('');
+    try {
+      const [nativeStatus, permission] = await Promise.all([
+        NativeNotifications.getSettings(),
+        permissionState(),
+      ]);
+      if (!nativeStatus || typeof nativeStatus !== 'object') throw new Error('Notification settings unavailable.');
+      setStatus(nativeStatus);
+      setAppEnabled(Boolean(nativeStatus.appEnabled) && permission !== 'denied');
+    } catch {
+      setError('Notification settings could not be loaded.');
+    } finally { if (!quiet) setLoading(false); }
+  };
+
+  useEffect(() => { void refresh(); }, [available]);
+
+  // Re-read OS permission every time the user returns from system settings so the
+  // master card and category switches never show stale permission state.
   useEffect(() => {
-    void refresh();
-    const resume = () => { if (!document.hidden) void refresh(); };
-    document.addEventListener('visibilitychange', resume);
-    window.addEventListener('focus', resume);
+    if (!available) return;
+    const onVisible = () => { if (!document.hidden) void refresh(true); };
+    const onFocus = () => void refresh(true);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onFocus);
     return () => {
-      document.removeEventListener('visibilitychange', resume);
-      window.removeEventListener('focus', resume);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onFocus);
     };
   }, [available]);
 
@@ -197,48 +128,40 @@ function NotificationCategorySettings() {
     await NativeNotifications.openSettings({ channelId: channelId ?? null });
   };
 
-  const changeCategory = async (channelId: string, enabled: boolean, label: string) => {
+  const changeCategory = async (item: typeof notificationCategories[number], enabled: boolean) => {
     if (!available || busy) return;
-    setBusy(true);
-    setError('');
-    setMessage('');
+    setBusy(true); setError(''); setMessage('');
+    setStatus(current => current ? { ...current, [item.key]: enabled } : current);
     try {
       if (enabled) {
-        let permission = await PushNotifications.checkPermissions();
-        if (permission.receive === 'prompt' || permission.receive === 'prompt-with-rationale') {
-          permission = await PushNotifications.requestPermissions();
+        let permission = await permissionState();
+        if (permission === 'prompt') {
+          try {
+            const requested = await PushNotifications.requestPermissions();
+            permission = requested?.receive === 'granted' ? 'granted' : requested?.receive === 'denied' ? 'denied' : 'prompt';
+          } catch { permission = 'denied'; }
         }
-        if (permission.receive !== 'granted') {
-          await openSettings(null);
-          setMessage('Notifications are blocked. Enable them in Android settings.');
+        if (permission !== 'granted') {
+          setStatus(current => current ? { ...current, [item.key]: false } : current);
+          setAppEnabled(false);
+          setMessage('Notifications are blocked. Open system settings to allow them.');
           return;
         }
-        let deviceReady = true;
-        try {
-          await enableDeviceNotifications({ requestPermission: false });
-        } catch {
-          deviceReady = false;
-        }
-        await openSettings(channelId);
-        setMessage(deviceReady
-          ? `Choose whether to allow ${label.toLowerCase()} notifications in Android settings.`
-          : 'Device alerts are not available yet. Your in-app inbox is still available.');
-        return;
+        setAppEnabled(true);
+        try { await enableDeviceNotifications({ requestPermission: false }); } catch { /* Inbox remains available. */ }
       }
-      await openSettings(channelId);
-      setMessage(`Choose whether to allow ${label.toLowerCase()} notifications in Android settings.`);
+      await openSettings(item.channelId);
+      setMessage(`Choose whether to allow ${item.label.toLowerCase()} notifications in Android settings.`);
     } catch {
+      setStatus(current => current ? { ...current, [item.key]: !enabled } : current);
       setError('Android notification settings could not be opened. Try again.');
-    } finally {
-      setBusy(false);
-      void refresh();
-    }
+    } finally { setBusy(false); void refresh(true); }
   };
 
   if (!available) {
     return (
       <div className="settings-notification-controls">
-        <p className="settings-capability-copy">Category controls are available in the Android app.</p>
+        <p className="settings-capability-copy">Notification controls are available in the Android app.</p>
         {notificationCategories.map(item => (
           <div className="preference-row" key={item.key}>
             <span><b>{item.label}</b><small>{item.detail}</small></span>
@@ -252,39 +175,28 @@ function NotificationCategorySettings() {
   return (
     <div className="settings-notification-controls">
       {loading && <p role="status">Loading notification settings…</p>}
-      {error && !status && <div className="settings-capability-error" role="alert">
-        <p>{error}</p><button type="button" className="outline-button" onClick={() => void refresh()}>Retry</button>
-      </div>}
-      {status && notificationCategories.map(item => {
-        const enabled = Boolean(status[item.key]);
-        return (
-          <div className="settings-notification-category" key={item.key}>
-            <div className="preference-row">
-              <span><b>{item.label}</b><small>{item.detail}</small></span>
-              <SettingsToggle checked={enabled} disabled={loading || busy} label={`${item.label} notifications`}
-                onChange={next => void changeCategory(item.channelId, next, item.label)} />
-            </div>
-            {!enabled && (
-              <button type="button" className="settings-system-settings" disabled={busy}
-                onClick={() => void openSettings(item.channelId).catch(() => setError('Android notification settings could not be opened. Try again.'))}>
-                Open system settings
-              </button>
-            )}
-          </div>
-        );
-      })}
-      {status && !status.appEnabled && (
-        <div className="settings-system-settings-row">
-          <p>Notifications are off for this app.</p>
-          <button type="button" className="settings-system-settings" disabled={busy}
-            onClick={() => void openSettings(null).catch(() => setError('Android notification settings could not be opened. Try again.'))}>
+      {error && <p className="settings-form-error" role="alert">{error} <button type="button" className="text-button" onClick={() => void refresh()}>Try again</button></p>}
+      {!appEnabled && !loading && (
+        <div className="settings-permission-card">
+          <b>Device notifications are off</b>
+          <p>Allow notifications to receive alerts on this device.</p>
+          <button type="button" className="outline-button" disabled={busy}
+            onClick={() => void openSettings(null).then(() => refresh(true)).catch(() => setError('Android notification settings could not be opened. Try again.'))}>
             Open system settings
           </button>
         </div>
       )}
-      {error && <p className="settings-form-error" role="alert">{error}</p>}
+      {notificationCategories.map(item => {
+        const enabled = Boolean(status?.[item.key]);
+        return (
+          <div className="preference-row settings-notification-category" key={item.key}>
+            <span><b>{item.label}</b><small>{item.detail}</small></span>
+            <SettingsToggle checked={enabled} disabled={loading || busy || !status} label={`${item.label} notifications`}
+              onChange={next => void changeCategory(item, next)} />
+          </div>
+        );
+      })}
       {message && <p role="status">{message}</p>}
-      <p className="settings-capability-copy">You can still read updates in the in-app notification centre.</p>
     </div>
   );
 }
@@ -380,6 +292,35 @@ export default function AccountSections({
     }
   };
 
+  const legalRows = <>
+    <div className="settings-readonly-row">
+      <span><strong>Version</strong><small>Installed app version</small></span>
+      <span className="settings-value">v{packageMetadata.version}</span>
+    </div>
+    {privacyPolicyUrl ? (
+      <a className="settings-readonly-row settings-link-row" href={privacyPolicyUrl} target="_blank" rel="noopener noreferrer">
+        <span><strong>Privacy policy</strong><small>Read how your information is handled.</small></span>
+        <span className="settings-value">Open <ExternalLink size={13} aria-hidden="true" /></span>
+      </a>
+    ) : (
+      <div className="settings-readonly-row">
+        <span><strong>Privacy policy</strong><small>A hosted privacy policy link has not been added yet.</small></span>
+        <span className="settings-value">Not linked yet</span>
+      </div>
+    )}
+    {termsUrl ? (
+      <a className="settings-readonly-row settings-link-row" href={termsUrl} target="_blank" rel="noopener noreferrer">
+        <span><strong>Terms</strong><small>Read the rules for using Project Signal.</small></span>
+        <span className="settings-value">Open <ExternalLink size={13} aria-hidden="true" /></span>
+      </a>
+    ) : (
+      <div className="settings-readonly-row">
+        <span><strong>Terms</strong><small>A hosted terms link has not been added yet.</small></span>
+        <span className="settings-value">Not linked yet</span>
+      </div>
+    )}
+  </>;
+
   if (view !== 'home') {
     return (
       <section className="settings-page settings-detail-page">
@@ -399,6 +340,18 @@ export default function AccountSections({
             </section>
           </>
         )}
+        {view === 'notifications' && <NotificationCategorySettings />}
+        {view === 'appearance' && (
+          <>
+            <div className="settings-readonly-row">
+              <span><strong>Theme</strong><small>Follows your device appearance.</small></span>
+              <span className="settings-value">System default</span>
+            </div>
+            {interactions}
+          </>
+        )}
+        {view === 'privacy' && <><div className="settings-embedded-control">{screenshots}</div>{contacts}</>}
+        {view === 'about' && legalRows}
         {view === 'staff' && canStaff && staff}
       </section>
     );
@@ -412,7 +365,7 @@ export default function AccountSections({
           <p>{email ? `Signed in as ${email}` : 'Manage your account details and access.'}</p>
         </header>
         <div className="settings-row-list">
-          <SettingsRow title="Edit profile" detail="Update your display name." onClick={() => navigate('profile')} />
+          <SettingsRow title="Edit profile" detail="Photo, username, about and visibility." onClick={() => navigate('profile')} />
           <SettingsRow title="Change password" detail="Choose a new password for your account." onClick={() => navigate('password')} />
           <SettingsRow title="Verification" detail="View your identity and student verification." onClick={() => navigate('verification')} />
           <SettingsRow title="Security" detail="Manage two-step verification and device access." onClick={() => navigate('security')} />
@@ -421,63 +374,29 @@ export default function AccountSections({
       </section>
 
       <section className="settings-group" aria-labelledby="settings-notifications-title">
-        <header className="settings-group-heading">
-          <h2 id="settings-notifications-title">Notifications</h2>
-          <p>Choose which updates can reach your Android notification tray.</p>
-        </header>
-        <NotificationCategorySettings />
+        <header className="settings-group-heading"><h2 id="settings-notifications-title">Notifications</h2></header>
+        <div className="settings-row-list">
+          <SettingsRow title="Notifications" detail="Choose which alerts reach your device." onClick={() => navigate('notifications')} />
+        </div>
       </section>
 
       <section className="settings-group" aria-labelledby="settings-appearance-title">
-        <header className="settings-group-heading"><h2 id="settings-appearance-title">Appearance</h2></header>
-        <div className="settings-readonly-row">
-          <span><strong>Theme</strong><small>Follows your device appearance. Light and Dark choices are coming later.</small></span>
-          <span className="settings-value">System default</span>
+        <header className="settings-group-heading"><h2 id="settings-appearance-title">Appearance & interaction</h2></header>
+        <div className="settings-row-list">
+          <SettingsRow title="Appearance & interaction" detail="Theme and touch feedback." onClick={() => navigate('appearance')} />
         </div>
       </section>
 
       <section className="settings-group" aria-labelledby="settings-privacy-title">
-        <header className="settings-group-heading">
-          <h2 id="settings-privacy-title">Privacy</h2>
-          <p>Control screen privacy and the information you share.</p>
-        </header>
-        <div className="settings-embedded-control">{screenshots}</div>
-        {contacts}
-        {interactions}
+        <header className="settings-group-heading"><h2 id="settings-privacy-title">Privacy & account controls</h2></header>
+        <div className="settings-row-list">
+          <SettingsRow title="Privacy & account controls" detail="Screen privacy and contact sharing." onClick={() => navigate('privacy')} />
+        </div>
       </section>
 
       <section className="settings-group" aria-labelledby="settings-about-title">
-        <header className="settings-group-heading"><h2 id="settings-about-title">About / Storage</h2></header>
-        <div className="settings-readonly-row">
-          <span><strong>Version</strong><small>Installed app version</small></span>
-          <span className="settings-value">v{packageMetadata.version}</span>
-        </div>
-        <div className="settings-readonly-row">
-          <span><strong>Storage</strong><small>App data stays on this device. Space controls are not included yet.</small></span>
-          <span className="settings-value">On device</span>
-        </div>
-        {privacyPolicyUrl ? (
-          <a className="settings-readonly-row settings-link-row" href={privacyPolicyUrl} target="_blank" rel="noopener noreferrer">
-            <span><strong>Privacy policy</strong><small>Read how your information is handled.</small></span>
-            <span className="settings-value">Open <ExternalLink size={13} aria-hidden="true" /></span>
-          </a>
-        ) : (
-          <div className="settings-readonly-row">
-            <span><strong>Privacy policy</strong><small>A hosted privacy policy link has not been added yet.</small></span>
-            <span className="settings-value">Not linked yet</span>
-          </div>
-        )}
-        {termsUrl ? (
-          <a className="settings-readonly-row settings-link-row" href={termsUrl} target="_blank" rel="noopener noreferrer">
-            <span><strong>Terms</strong><small>Read the rules for using Project Signal.</small></span>
-            <span className="settings-value">Open <ExternalLink size={13} aria-hidden="true" /></span>
-          </a>
-        ) : (
-          <div className="settings-readonly-row">
-            <span><strong>Terms</strong><small>A hosted terms link has not been added yet.</small></span>
-            <span className="settings-value">Not linked yet</span>
-          </div>
-        )}
+        <header className="settings-group-heading"><h2 id="settings-about-title">About & Legal</h2></header>
+        {legalRows}
       </section>
 
       <section className="settings-destructive" aria-label="Account actions">

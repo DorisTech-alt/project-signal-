@@ -36,7 +36,7 @@ Deno.serve(async req=>{
    if(row.data.sender_id!==user.id){requireStaffSession(roles,aal);if(!roles.some(r=>['admin','community_moderator'].includes(r)))throw new HttpError(403,'Community moderator access is required.');}
   }
   if(action==='reserve_media'){
-   if(!['chat','news','social','sponsor'].includes(String(body.purpose)))throw new HttpError(400,'Choose a photo destination.');
+   if(!['chat','news','social','sponsor','profile'].includes(String(body.purpose)))throw new HttpError(400,'Choose a photo destination.');
    if(!['image/jpeg','image/png','image/webp'].includes(String(body.mimeType))||!Number.isInteger(body.size)||Number(body.size)<1||Number(body.size)>2097152)throw new HttpError(400,'Choose a JPEG, PNG or WebP image up to 2 MB.');
    await consumeLimit(admin,`user:${user.id}`,'media:reserve');await consumeLimit(admin,`user:${user.id}`,'media:day');
    const doc=await rpc(admin,user.id,action,body);const signed=await admin.storage.from(bucket).createSignedUploadUrl(doc.object_path,{upsert:false});if(signed.error)throw new HttpError(503,'Photo upload is unavailable.');return jsonResponse({data:{id:doc.id,path:doc.object_path,token:signed.data.token}},200,req);

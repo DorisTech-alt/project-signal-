@@ -43,7 +43,7 @@ jobs:
         run: |
           if [ -n "$FIREBASE_CONFIG" ]; then printf '%s' "$FIREBASE_CONFIG" | base64 --decode > android/app/google-services.json; fi
       - name: Install app dependencies
-        run: deno install --node-modules-dir=auto --allow-scripts=npm:esbuild
+        run: deno install --node-modules-dir=auto --allow-scripts=npm:esbuild --allow-scripts=npm:@capacitor/android --allow-scripts=npm:@capacitor/camera --allow-scripts=npm:@capacitor/geolocation --allow-scripts=npm:@capacitor/share
       - name: Run regression checks
         run: deno task test
       - name: Install browser test runtime

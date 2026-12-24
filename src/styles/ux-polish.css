@@ -1187,3 +1187,137 @@ summary:focus-visible,
 .intro-overlay .intro {
   min-height: 100dvh;
 }
+
+/* Expanded profile editor uses shared tokens only. */
+.profile-editor-avatar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--radius);
+}
+
+.profile-editor-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: calc(var(--radius) * 4.5);
+  height: calc(var(--radius) * 4.5);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--teal-soft);
+  color: var(--teal-dark);
+  font: 800 calc(var(--radius) * 1.25)/1 Manrope, sans-serif;
+  overflow: hidden;
+}
+
+.profile-editor-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-editor-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--radius) * 0.5);
+}
+
+.profile-editor-file {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.profile-editor-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+
+.profile-visibility {
+  display: grid;
+  gap: calc(var(--radius) * 0.75);
+  padding: var(--radius);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.profile-visibility legend {
+  font: 750 var(--ux-mobile-caption)/1.4 Manrope, sans-serif;
+  color: var(--ink);
+  padding: 0 calc(var(--radius) * 0.375);
+}
+
+.profile-editor-field {
+  display: grid;
+  gap: calc(var(--radius) * 0.5);
+}
+
+.profile-editor-field label,
+.profile-visibility-row label {
+  font: 700 var(--ux-mobile-caption)/1.4 Manrope, sans-serif;
+  color: var(--ink);
+}
+
+.profile-visibility-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--radius);
+}
+
+.profile-visibility select {
+  min-height: calc(var(--radius) * 2.5);
+  padding: 0 calc(var(--radius) * 0.5);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 0.625);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.settings-permission-card {
+  display: grid;
+  gap: calc(var(--radius) * 0.5);
+  padding: var(--radius);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  justify-items: start;
+}
+
+.settings-permission-card b {
+  font: 750 var(--ux-mobile-body)/1.4 Manrope, sans-serif;
+  color: var(--ink);
+}
+
+.settings-permission-card p {
+  margin: 0;
+  font: 400 var(--ux-mobile-caption)/1.5 Manrope, sans-serif;
+  color: var(--muted);
+}
+
+/* Compact earn summary tiles replace the oversized promotional dashboard. */
+.earn-compact-head {
+  grid-column: 1 / -1;
+}
+
+.earn-compact-stats {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.earn-compact-stats .earn-stat-card small {
+  display: none;
+}
+
+.compact-section-head-actions {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--radius) * 0.5);
+  flex: 0 0 auto;
+}

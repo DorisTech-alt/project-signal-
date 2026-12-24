@@ -113,6 +113,10 @@ try {
   await page.getByRole('button', { name: 'Browse first', exact: true }).click();
   await navigateTo(page, 'sponsor');
   await page.getByRole('heading', { name: 'Sponsor Portal', exact: true }).waitFor();
+  assert.equal(await page.getByRole('tab', { name: 'Nigeria', exact: true }).getAttribute('aria-selected'), 'true');
+  assert.equal(await page.getByRole('tab', { name: 'Ghana · Coming soon', exact: true }).isDisabled(), true);
+  assert.equal(await page.getByRole('tab', { name: 'Kenya · Coming soon', exact: true }).isDisabled(), true);
+  assert.equal(await page.getByRole('tab', { name: 'South Africa · Coming soon', exact: true }).isDisabled(), true);
   await page.getByText('Lagos Education Trust', { exact: true }).waitFor();
   await page.getByText('Mathematics textbooks · 40 packs', { exact: true }).waitFor();
   await page.getByText('Ikeja Senior Grammar School · Lagos', { exact: true }).waitFor();
@@ -122,7 +126,9 @@ try {
   const firstImage = page.locator('.sponsor-showcase-card img').first();
   assert.ok((await firstImage.getAttribute('alt')).includes('classroom'), 'showcase uses Nigerian school imagery with descriptive alt text');
   await firstImage.evaluate(element => element.dispatchEvent(new Event('error')));
-  assert.equal(await page.locator('.sponsor-showcase-card .sponsor-cover[role="img"]').count(), 1, 'broken imagery falls back to an illustrated badge and descriptive label');
+  const firstFallback = page.locator('.sponsor-showcase-card').first().locator('.sponsor-cover[role="img"]');
+  await firstFallback.waitFor();
+  assert.ok((await firstFallback.getAttribute('aria-label'))?.includes('Contribution'), 'broken imagery falls back to an illustrated badge and descriptive label');
 
   await page.getByLabel('Search by school or sponsor', { exact: true }).fill('Ikeja');
   await page.getByText('Showing 1 of 2 contributions', { exact: true }).waitFor();
@@ -135,11 +141,12 @@ try {
   await page.getByRole('button', { name: 'Clear filters', exact: true }).first().click();
 
   failShowcase = true;
-  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-  await page.getByRole('alert').filter({ hasText: 'The service is temporarily unavailable.' }).waitFor();
-  assert.equal(await page.getByText('No published contributions yet', { exact: true }).count(), 0, 'a failed feed must not be shown as an empty showcase');
+  await page.getByRole('button', { name: 'Refresh contributions', exact: true }).click();
+  await page.getByRole('alert').filter({ hasText: "Couldn't load contributions. Try again." }).waitFor();
+  assert.equal(await page.getByText('No contributions yet.', { exact: true }).count(), 0, 'a failed feed must not be shown as an empty showcase');
+  assert.equal(await page.getByText(/Showing \d+ of \d+ contributions/).count(), 0, 'a failed feed must not show a misleading result count');
   failShowcase = false;
-  await page.getByRole('button', { name: 'Retry contributions', exact: true }).click();
+  await page.getByRole('button', { name: 'Reload contributions', exact: true }).click();
   await page.getByText('Lagos Education Trust', { exact: true }).waitFor();
 
   await setupAuth(page, 'user');

@@ -41,11 +41,13 @@ export default function AuthAccess({
   onBrowse,
   initialMode = 'login',
   onSensitiveRoute,
+  onAuthenticated,
 }: {
   onHelp: () => void;
   onBrowse: () => void;
   initialMode?: 'login' | 'signup';
   onSensitiveRoute: (routeName: string | null) => void;
+  onAuthenticated?: () => void;
 }) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [step, setStep] = useState<Step>('details');
@@ -179,6 +181,7 @@ export default function AuthAccess({
     device.current = '';
     setPassword('');
     feedback('success');
+    onAuthenticated?.();
   };
 
   const send = async (resend = false) => {
