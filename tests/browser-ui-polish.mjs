@@ -101,7 +101,24 @@ try {
   assert.equal(await page.getByRole('heading', { name: 'Administration', exact: true }).count(), 0);
   await page.locator('.settings-row').filter({ hasText: /^Notifications/ }).click();
   await page.getByRole('heading', { name: 'Notifications', exact: true }).waitFor();
+  await page.locator('.page-heading').waitFor({ state: 'detached' });
   await page.getByText('Device notifications are off', { exact: true }).waitFor();
+  assert.equal(await page.locator('.settings-detail-page').getByText(/Android|Choose whether|supported Android|app switcher/i).count(), 0, 'Notifications must not expose system copy');
+  const rowLayout = await page.locator('.settings-notification-category').first().evaluate(row => {
+    const copy = row.querySelector('span');
+    const toggle = row.querySelector('button[role="switch"]');
+    if (!copy || !toggle) return null;
+    const rowBox = row.getBoundingClientRect();
+    const copyBox = copy.getBoundingClientRect();
+    const toggleBox = toggle.getBoundingClientRect();
+    return {
+      display: getComputedStyle(row).display,
+      horizontal: copyBox.right <= toggleBox.left,
+      centered: Math.abs((toggleBox.top + toggleBox.bottom) / 2 - (rowBox.top + rowBox.bottom) / 2) <= 2,
+      rowHeight: rowBox.height,
+    };
+  });
+  assert.ok(rowLayout && rowLayout.display === 'flex' && rowLayout.horizontal && rowLayout.centered && rowLayout.rowHeight >= 48, `Notification rows must be horizontal with centered switches: ${JSON.stringify(rowLayout)}`);
   assert.equal(await page.getByRole('button', { name: 'Open system settings', exact: true }).count(), 1, 'Only one system settings button appears');
   assert.equal(await page.locator('.settings-notification-controls button[role="switch"]').count(), 4, 'Notification categories render mobile switches');
   assert.equal(await page.locator('.settings-notification-controls .settings-toggle-track').count(), 4);
@@ -114,6 +131,8 @@ try {
   await page.getByRole('heading', { name: 'Account / Profile', exact: true }).waitFor();
   await page.locator('.settings-row').filter({ hasText: /^Appearance & interaction/ }).click();
   await page.getByRole('heading', { name: 'Appearance & interaction', exact: true }).waitFor();
+  await page.getByText('Vibrate on tap.', { exact: true }).waitFor();
+  assert.equal(await page.locator('.settings-detail-page').getByText(/Motion follows|supported Android/i).count(), 0, 'Appearance must not expose device/developer copy');
   assert.equal(await page.getByRole('switch', { name: 'Touch feedback', exact: true }).count(), 1, 'Touch feedback uses the shared pill switch');
   assert.equal(await page.locator('.settings-detail-page input[type="checkbox"]').count(), 0);
   await button('Back to Settings').click();

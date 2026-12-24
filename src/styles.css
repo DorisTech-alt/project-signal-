@@ -1042,16 +1042,24 @@ button:disabled { cursor: wait; opacity: .6; }
 .settings-embedded-control{min-width:0}
 .settings-embedded-control .panel{margin:0}
 .settings-notification-controls{display:grid;gap:8px;min-width:0}
-.settings-notification-category{display:grid;gap:3px;border-top:1px solid var(--ux-border)}
-.settings-notification-category .preference-row{min-height:56px;padding:8px 2px}
+.settings-notification-category{display:flex;align-items:center;justify-content:space-between;gap:14px;min-width:0;min-height:56px;padding:8px 2px;border-top:1px solid var(--ux-border)}
+.settings-notification-category>span{display:grid;gap:3px;min-width:0}
+.settings-notification-category>span b{font:650 13px/1.4 Manrope,sans-serif;color:var(--ux-ink)}
+.settings-notification-category>span small{font:400 11px/1.5 Manrope,sans-serif;color:var(--ux-muted)}
+.settings-notification-category .settings-toggle{flex:0 0 auto}
 .settings-system-settings-row{display:grid;gap:4px;padding-top:8px;border-top:1px solid var(--ux-border)}
 .settings-system-settings-row p,.settings-capability-copy{margin:0;color:var(--ux-muted);font:400 11px/1.55 Manrope,sans-serif}
 .settings-system-settings{justify-self:start;min-height:44px;padding:6px 8px;border:0;background:transparent;color:var(--ux-brand-strong);font:650 11px/1.4 Manrope,sans-serif;text-decoration:underline;text-underline-offset:3px}
 .settings-capability-error{display:grid;gap:8px}
 .settings-capability-error p,.settings-form-error{margin:0;color:var(--red);font:500 12px/1.5 Manrope,sans-serif}
 .settings-detail-page{gap:12px}
-.settings-back{display:inline-flex;align-items:center;gap:7px;justify-self:start;min-height:48px;padding:4px 0;border:0;background:transparent;color:var(--ux-brand-strong);font:650 12px/1.4 Manrope,sans-serif}
-.settings-detail-heading{padding:2px 0 5px}
+.settings-back{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:48px;height:48px;min-height:48px;padding:0;border:1px solid var(--ux-border);border-radius:12px;background:var(--surface);color:var(--ux-ink)}
+.settings-back:hover{background:var(--bg)}
+.settings-detail-heading{display:flex;align-items:center;gap:10px;min-width:0;padding:0 0 2px}
+.settings-detail-heading h2{min-width:0;overflow-wrap:anywhere}
+.settings-detail-page .product-workspace-form .primary-button,
+.settings-detail-page .product-workspace-form > button[type="submit"]{width:100%;justify-self:stretch}
+.settings-detail-page .settings-permission-card{align-self:stretch}
 .settings-detail-card,.settings-capability-note{display:grid;gap:12px;min-width:0;padding:16px;border:1px solid var(--ux-border);border-radius:14px}
 .settings-capability-note h3{margin:0;color:var(--ux-ink);font:650 14px/1.4 Manrope,sans-serif}
 .settings-capability-note p{margin:0;color:var(--ux-muted);font:400 12px/1.55 Manrope,sans-serif}

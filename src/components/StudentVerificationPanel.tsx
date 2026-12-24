@@ -68,7 +68,7 @@ export default function StudentVerificationPanel() {
     try {
       await studentVerificationAction({action:name==='submit'?'submit_student_verification':'withdraw_student_verification',applicationId:item.id});
       await load();
-      setMessage(name==='submit'?'Submitted for academic review. Student verification does not grant adult or seller privileges.':'Student verification withdrawn. Document deletion is queued.');
+      setMessage(name==='submit'?'Submitted for academic review.':'Student verification withdrawn.');
       window.dispatchEvent(new Event('signal:student-verification-updated'));
     } catch(error){setMessage(error instanceof Error?error.message:'Student verification could not be updated.');}
     finally{setBusy(false);}
@@ -78,7 +78,7 @@ export default function StudentVerificationPanel() {
   const complete=required.every(kind=>item?.documents.some(d=>d.kind===kind&&d.received_at&&!d.purged_at));
   return <section className="panel product-workspace-panel">
     <h3>Student academic verification</h3>
-    {loading?<p role="status">Loading student verification…</p>:loadFailed?<p role="status">{message}</p>:accountType==='regular'?<p>Student academic verification is available only to accounts registered as students. Regular users can continue with normal features and apply for seller KYC separately.</p>:item?<>
+    {loading?<p role="status">Loading student verification…</p>:loadFailed?<p role="status">{message}</p>:accountType==='regular'?<p>Student academic verification is only available for student accounts.</p>:item?<>
       <div className="product-data-meta"><span className="product-data-pill">{formatStatus(item.status)}</span><span>{item.course} · {formatStatus(item.academic_level)}</span></div>
       {item.decision_reason&&<p>{item.decision_reason}</p>}
       {item.status==='draft'?<>
@@ -87,7 +87,7 @@ export default function StudentVerificationPanel() {
           return <label className="kyc-upload" key={kind}><b>{documentLabels[kind]}</b><span>{doc?.received_at&&!doc.purged_at?'Received · select a photo to replace':'Required photo'}</span><input aria-label={documentLabels[kind]} type="file" accept="image/jpeg,image/png,image/webp" capture={kind==='portrait'?'user':undefined} disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';void upload(kind,file);}}/></label>;
         })}</div>
         <button type="button" className="primary-button" disabled={busy||!complete} onClick={()=>void action('submit')}>Submit academic verification</button>
-      </>:<p>{item.status==='approved'?'Academic eligibility is approved. This is separate from adult KYC and seller approval.':'This application is awaiting academic review. Student verification does not create adult or seller privileges.'}</p>}
+      </>:<p>{item.status==='approved'?'Academic eligibility is approved.':'This application is awaiting academic review.'}</p>}
       <button type="button" className="text-button" disabled={busy} onClick={()=>void action('withdraw')}>{item.status==='draft'?'Discard draft':'Withdraw student verification'}</button>
     </>:<form className="product-workspace-form" onSubmit={start}>
       <label>Date of birth<input name="dateOfBirth" type="date" required/></label>

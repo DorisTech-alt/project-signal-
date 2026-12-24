@@ -54,7 +54,7 @@ export default function AccountSecurity() {
         : `data:image/svg+xml;utf8,${encodeURIComponent(data.totp.qr_code)}`);
       setSecret(data.totp.secret);
     } catch {
-      setMessage('Authenticator setup failed. Refresh your account and remove any unfinished setup before trying again.');
+      setMessage('Authenticator setup could not be started. Try again.');
     } finally {
       setBusy(false);
     }
@@ -106,8 +106,8 @@ export default function AccountSecurity() {
   return (
     <section className="panel product-workspace-panel">
       <h3>Account security</h3>
-      <p>Automatic lock: 5 minutes of inactivity. Resume with device unlock on Android, or sign in again.</p>
-      <p>Protect your account with an authenticator. Staff access requires verification for each session.</p>
+      <p>Locks after 5 minutes of inactivity.</p>
+      <p>Use an authenticator app for two-step verification.</p>
       {loading ? <p role="status">Loading security settings…</p> : verified
         ? <p className="product-data-pill">Two-step verification active</p>
         : <>

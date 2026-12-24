@@ -62,7 +62,7 @@ export default function ScreenshotSettings() {
         <div className="preference-row">
           <span>
             <b>Allow screenshots</b>
-            <small>When off, screenshots and screen recording are blocked, and app previews are hidden in the app switcher.</small>
+            <small>Block screenshots and screen previews when off.</small>
           </span>
           <SettingsToggle
             checked={allowed}

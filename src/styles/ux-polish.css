@@ -1301,6 +1301,12 @@ summary:focus-visible,
   color: var(--muted);
 }
 
+.settings-permission-card .outline-button {
+  width: 100%;
+  justify-self: stretch;
+  min-height: 48px;
+}
+
 /* Compact earn summary tiles replace the oversized promotional dashboard. */
 .earn-compact-head {
   grid-column: 1 / -1;

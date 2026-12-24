@@ -144,28 +144,26 @@ function NotificationCategorySettings() {
         if (permission !== 'granted') {
           setStatus(current => current ? { ...current, [item.key]: false } : current);
           setAppEnabled(false);
-          setMessage('Notifications are blocked. Open system settings to allow them.');
+          setMessage('Notifications are blocked. Allow them to receive alerts.');
           return;
         }
         setAppEnabled(true);
         try { await enableDeviceNotifications({ requestPermission: false }); } catch { /* Inbox remains available. */ }
       }
       await openSettings(item.channelId);
-      setMessage(`Choose whether to allow ${item.label.toLowerCase()} notifications in Android settings.`);
     } catch {
       setStatus(current => current ? { ...current, [item.key]: !enabled } : current);
-      setError('Android notification settings could not be opened. Try again.');
+      setError('Settings could not be opened. Try again.');
     } finally { setBusy(false); void refresh(true); }
   };
 
   if (!available) {
     return (
       <div className="settings-notification-controls">
-        <p className="settings-capability-copy">Notification controls are available in the Android app.</p>
         {notificationCategories.map(item => (
-          <div className="preference-row" key={item.key}>
+          <div className="preference-row settings-notification-category" key={item.key}>
             <span><b>{item.label}</b><small>{item.detail}</small></span>
-            <SettingsToggle checked={false} disabled label={`${item.label} notifications on Android`} onChange={() => {}} />
+            <SettingsToggle checked={false} disabled label={`${item.label} notifications`} onChange={() => {}} />
           </div>
         ))}
       </div>
@@ -179,9 +177,9 @@ function NotificationCategorySettings() {
       {!appEnabled && !loading && (
         <div className="settings-permission-card">
           <b>Device notifications are off</b>
-          <p>Allow notifications to receive alerts on this device.</p>
+          <p>Allow notifications to receive alerts.</p>
           <button type="button" className="outline-button" disabled={busy}
-            onClick={() => void openSettings(null).then(() => refresh(true)).catch(() => setError('Android notification settings could not be opened. Try again.'))}>
+            onClick={() => void openSettings(null).then(() => refresh(true)).catch(() => setError('Settings could not be opened. Try again.'))}>
             Open system settings
           </button>
         </div>
@@ -217,6 +215,7 @@ export default function AccountSections({
   onSensitiveRoute,
   onSignOut,
   onAccountDeleted,
+  onDetailChange,
 }: {
   email: string;
   userId: string;
@@ -233,6 +232,7 @@ export default function AccountSections({
   onSensitiveRoute: (routeName: string | null) => void | Promise<void>;
   onSignOut: () => Promise<boolean>;
   onAccountDeleted: () => void;
+  onDetailChange?: (detail: boolean) => void;
 }) {
   const [view, setView] = useState<View>(() =>
     initialTab === 'verification' || initialTab === 'security' || initialTab === 'staff' ? initialTab : 'home');
@@ -245,6 +245,13 @@ export default function AccountSections({
   useEffect(() => {
     setView(initialTab === 'verification' || initialTab === 'security' || initialTab === 'staff' ? initialTab : 'home');
   }, [initialTab]);
+
+  const detailOpen = view !== 'home';
+
+  useEffect(() => {
+    onDetailChange?.(detailOpen);
+    return () => { if (detailOpen) onDetailChange?.(false); };
+  }, [detailOpen, onDetailChange]);
 
   useLayoutEffect(() => {
     onSensitiveRoute(view === 'verification' || view === 'staff' ? 'kyc'
@@ -294,7 +301,7 @@ export default function AccountSections({
 
   const legalRows = <>
     <div className="settings-readonly-row">
-      <span><strong>Version</strong><small>Installed app version</small></span>
+      <span><strong>Version</strong><small>App version</small></span>
       <span className="settings-value">v{packageMetadata.version}</span>
     </div>
     {privacyPolicyUrl ? (
@@ -304,7 +311,7 @@ export default function AccountSections({
       </a>
     ) : (
       <div className="settings-readonly-row">
-        <span><strong>Privacy policy</strong><small>A hosted privacy policy link has not been added yet.</small></span>
+        <span><strong>Privacy policy</strong><small>Not available yet.</small></span>
         <span className="settings-value">Not linked yet</span>
       </div>
     )}
@@ -315,7 +322,7 @@ export default function AccountSections({
       </a>
     ) : (
       <div className="settings-readonly-row">
-        <span><strong>Terms</strong><small>A hosted terms link has not been added yet.</small></span>
+        <span><strong>Terms</strong><small>Not available yet.</small></span>
         <span className="settings-value">Not linked yet</span>
       </div>
     )}
@@ -324,22 +331,16 @@ export default function AccountSections({
   if (view !== 'home') {
     return (
       <section className="settings-page settings-detail-page">
-        <button type="button" className="settings-back" onClick={() => navigate('home')}>
-          <ArrowLeft size={16} /> Back to Settings
-        </button>
-        <header className="settings-detail-heading"><h2>{viewTitles[view]}</h2></header>
+        <header className="settings-detail-heading">
+          <button type="button" className="settings-back" onClick={() => navigate('home')} aria-label="Back to Settings">
+            <ArrowLeft size={18} aria-hidden="true" />
+          </button>
+          <h2 id="page-title" tabIndex={-1}>{viewTitles[view]}</h2>
+        </header>
         {view === 'profile' && (profile ?? <ProfileEditor userId={userId} fallbackName={fallbackName} />)}
         {view === 'password' && changePassword}
         {view === 'verification' && verification}
-        {view === 'security' && (
-          <>
-            {security}
-            <section className="settings-capability-note">
-              <h3>Trusted devices</h3>
-              <p>Device names and sign-out controls aren't available yet.</p>
-            </section>
-          </>
-        )}
+        {view === 'security' && security}
         {view === 'notifications' && <NotificationCategorySettings />}
         {view === 'appearance' && (
           <>
@@ -368,7 +369,7 @@ export default function AccountSections({
           <SettingsRow title="Edit profile" detail="Photo, username, about and visibility." onClick={() => navigate('profile')} />
           <SettingsRow title="Change password" detail="Choose a new password for your account." onClick={() => navigate('password')} />
           <SettingsRow title="Verification" detail="View your identity and student verification." onClick={() => navigate('verification')} />
-          <SettingsRow title="Security" detail="Manage two-step verification and device access." onClick={() => navigate('security')} />
+          <SettingsRow title="Security" detail="Manage two-step verification." onClick={() => navigate('security')} />
           {webStaffTools && canStaff && <SettingsRow title="Staff tools" detail="Open the staff review area." onClick={() => navigate('staff')} />}
         </div>
       </section>
@@ -376,7 +377,7 @@ export default function AccountSections({
       <section className="settings-group" aria-labelledby="settings-notifications-title">
         <header className="settings-group-heading"><h2 id="settings-notifications-title">Notifications</h2></header>
         <div className="settings-row-list">
-          <SettingsRow title="Notifications" detail="Choose which alerts reach your device." onClick={() => navigate('notifications')} />
+          <SettingsRow title="Notifications" detail="Choose which alerts you receive." onClick={() => navigate('notifications')} />
         </div>
       </section>
 
