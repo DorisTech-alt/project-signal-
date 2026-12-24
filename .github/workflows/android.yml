@@ -113,6 +113,10 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-ui-polish.mjs
+      - name: Browser test 17 - news reporter
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: deno run -A --node-modules-dir=auto tests/browser-news-reporter.mjs
       - name: Test the live dedicated account
         if: inputs.live_login == true
         env:

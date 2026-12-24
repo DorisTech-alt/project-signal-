@@ -15,13 +15,16 @@ export type ServiceListing = { id: string; business_name: string; category_key: 
 export type HistoryCursor = { id: string; created_at: string };
 export type ServiceReview = { id: string; listing_id: string; rating: number; review_text: string; created_at: string };
 export type ServiceInquiry = { id: string; listing_id: string; requester_id: string; provider_id: string; subject: string; status: string; has_review: boolean; created_at: string; updated_at: string; listing_name: string; messages: { id: string; sender_id: string; body: string; created_at: string }[] };
-export type Community = { id: string; slug: string; name: string; description: string; rules: string; category_key: string; access_type: 'open' | 'occupation_verified'; created_at: string };
+export type Community = { id: string; slug: string; name: string; description: string; rules: string; category_key: string; access_type: 'open' | 'occupation_verified' | 'news_reporter_verified'; created_at: string };
 export type CommunityOccupationRequest = { id: string; community_id: string; community_name: string; category_key: string; verified_occupation: string; verified_category: 'artisan' | 'trader'; status: 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'revoked'; review_reason: string | null; applicant_note: string | null; created_at: string };
 export type CommunityOccupationAccess = { eligible: boolean; occupation: string | null; category: 'artisan' | 'trader' | null; requests: CommunityOccupationRequest[] };
 export type CommunityMembership = { community_id: string; status: 'active' | 'muted' | 'left' | 'removed' | 'banned' };
 export const fetchMyMemberships = () => list<CommunityMembership>('community_memberships', 'community_id,status', 200, true);
 export type CommunityPost = { id: string; community_id: string; community_slug: string; author_name: string | null; is_own: boolean; body: string; created_at: string };
-export type NewsArticle = { has_photo:boolean; id: string; title: string; body: string; category_key: string; source_url: string | null; status: string; published_at: string; updated_at: string; retraction_note: string | null };
+export type NewsArticle = { has_photo:boolean; id: string; title: string; body: string; category_key: string; source_url: string | null; status: string; published_at: string; updated_at: string; retraction_note: string | null; audience?: 'regular' | 'student' };
+export type NewsReporterStatus = 'not_applied' | 'pending_review' | 'approved' | 'rejected';
+export type NewsReporterState = { accountType: 'regular' | 'student'; status: NewsReporterStatus; reviewReason: string | null; reviewedAt: string | null };
+export type NewsReporterReviewItem = { user_id: string; display_name: string; account_type: 'regular' | 'student'; status: 'pending_review'; note: string | null; review_reason: string | null; created_at: string };
 export type EarningCampaign = { id: string; title: string; description: string; campaign_type: string; eligibility: string; evidence_instructions: string; reward_kobo: number; max_participants: number; ends_at: string };
 export type CryptoCampaign = { id: string; title: string; summary: string; official_url: string; official_domain: string; risk_notes: string; reviewed_at: string; expires_at: string | null };
 export type CampaignApplication = { id: string; campaign_id: string; status: string; evidence_text: string | null; evidence_url: string | null; review_reason: string | null; applied_at: string; has_appeal: boolean };
@@ -106,7 +109,23 @@ export async function fetchMyCommunityOccupationAccess(): Promise<CommunityOccup
   return result.data;
 }
 export const fetchCommunityPosts = () => list<CommunityPost>('community_post_feed', 'id,community_id,community_slug,author_name,is_own,body,created_at', 50, true);
-export const fetchNews = () => list<NewsArticle>('news_feed', 'id,title,body,category_key,source_url,status,published_at,updated_at,retraction_note,has_photo');
+export const fetchNews = () => list<NewsArticle>('news_feed', 'id,title,body,category_key,source_url,status,published_at,updated_at,retraction_note,has_photo,audience');
+export async function getNewsReporterState(): Promise<NewsReporterState> {
+  const result = await productAction<{data: NewsReporterState}>({action:'get_news_reporter_status'});
+  return result.data;
+}
+export async function applyNewsReporter(note?: string) {
+  const result = await productAction<{data:{status:NewsReporterStatus};message?:string}>({action:'apply_news_reporter',...(note ? {note} : {})});
+  return result;
+}
+export async function getNewsReporterQueue(): Promise<NewsReporterReviewItem[]> {
+  const result = await productAction<{data:{requests?:NewsReporterReviewItem[]}}>({action:'get_news_reporter_queue'});
+  return result.data?.requests ?? [];
+}
+export async function reviewNewsReporter(userId: string, decision: 'approve' | 'reject', reason: string) {
+  const result = await productAction<{data:{user_id:string;status:string}}>({action:'review_news_reporter',userId,decision,reason});
+  return result.data;
+}
 export const fetchEarningCampaigns = () => list<EarningCampaign>('funded_campaign_feed', 'id,title,description,campaign_type,eligibility,evidence_instructions,reward_kobo,max_participants,ends_at', 50, true);
 export const fetchCryptoCampaigns = () => list<CryptoCampaign>('crypto_campaign_feed', 'id,title,summary,official_url,official_domain,risk_notes,reviewed_at,expires_at');
 export async function fetchMyNewsSubmissions(cursor?: HistoryCursor): Promise<NewsSubmission[]> {

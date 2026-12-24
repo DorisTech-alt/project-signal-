@@ -322,6 +322,37 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   if(!taxonomyState||taxonomyState.subgroup_count!==taxonomySlugs.length)throw new Error('Community taxonomy checks failed. Stop and review deployment before continuing.');
   log('Nigerian community taxonomy subgroups verified.');
  }
+ const reporterStateSql = `select
+  to_regclass('public.news_reporter_applications') is not null as reporter_table,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='news_submissions' and column_name='audience') as submission_audience,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='news_articles' and column_name='audience') as article_audience,
+  to_regprocedure('public.apply_news_reporter(uuid,text)') is not null as apply_action,
+  to_regprocedure('public.review_news_reporter(uuid,uuid,text,text)') is not null as review_action,
+  exists(select 1 from pg_trigger where tgname='news_reporter_submission_guard' and not tgisinternal) as submission_guard,
+  exists(select 1 from pg_constraint where conrelid='public.profiles'::regclass and pg_get_constraintdef(oid) like '%''regular''%' and pg_get_constraintdef(oid) like '%''student''%') as free_base_accounts,
+  exists(select 1 from pg_policies where schemaname='public' and tablename='news_reporter_applications' and policyname='verified_device_required' and permissive='RESTRICTIVE') as device_gate;`;
+ let reporterState=(await query(reporterStateSql))[0];
+ const reporterRecorded=history.some(m=>m.name==='news_reporter_group');
+ const reporterObjects=['reporter_table','submission_audience','article_audience','apply_action','review_action','submission_guard','free_base_accounts','device_gate'];
+ if(reporterRecorded){
+  if(!reporterState||!reporterObjects.every(key=>reporterState[key]===true))throw new Error('News reporter migration history exists but its schema or access controls are incomplete. Stop and review.');
+  log('News reporter group migration is already installed; skipping schema changes.');
+ }else{
+  if(reporterState&&reporterObjects.some(key=>reporterState[key]===true))throw new Error('News reporter objects exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('News reporter group migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261224020000_news_reporter_group.sql');
+  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261224020000','news_reporter_group',array[${quote(sql)}]);\ncommit;`);
+  reporterState=(await query(reporterStateSql))[0];
+  if(!reporterState||!reporterObjects.every(key=>reporterState[key]===true))throw new Error('News reporter group checks failed. Stop and review deployment before continuing.');
+  log('Free base accounts, verified reporter group, news audience and submission guard verified.');
+ }
+ const reporterGrants=(await query(`select
+  has_table_privilege('authenticated','public.news_reporter_applications','SELECT') as browser_applications,
+  has_function_privilege('authenticated','public.apply_news_reporter(uuid,text)','EXECUTE') as browser_apply,
+  has_function_privilege('authenticated','public.review_news_reporter(uuid,uuid,text,text)','EXECUTE') as browser_review;`))[0];
+ if(!reporterGrants||['browser_applications','browser_apply','browser_review'].some(key=>reporterGrants[key]!==false))throw new Error('Unexpected browser access to news reporter tables or RPCs. Stop and review.');
  return {ready:true};
 }
 if(import.meta.main){try{await prepareBackend({token:Deno.env.get('SUPABASE_ACCESS_TOKEN'),projectRef:Deno.env.get('SUPABASE_PROJECT_REF'),apply:Deno.args.includes('--apply')});}catch(error){console.error(error instanceof Error?error.message:'Backend preparation failed.');Deno.exit(1);}}

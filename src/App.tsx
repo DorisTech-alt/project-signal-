@@ -304,6 +304,7 @@ function App() {
     const kind = item.kind.toLocaleLowerCase();
     if (kind === 'chat' || content.includes('private message') || content.includes('conversation')) { navTo('messages'); return; }
     if (content.includes('sponsor portal') || content.includes('sponsored contribution')) { navTo('sponsor'); return; }
+    if (content.includes('reporter application') || content.includes('news reporter status')) { navTo('news'); return; }
     if (content.includes('verification') || content.includes('identity check')) { flushSync(() => setAccountTab('verification')); navTo('account'); return; }
     if (content.includes('withdrawal') || content.includes('payout') || content.includes('reward')) { navTo('earn'); return; }
     if (content.includes('service listing') || content.includes('service approval')) { navTo('services'); return; }
@@ -383,7 +384,7 @@ function App() {
             {screen === 'trust' && <TrustScreen onShowTips={() => setShowTips((value) => !value)} showTips={showTips} />}
             {screen === 'privacy' && <PrivacyScreen key={`privacy-${privacyRequestType}`} initialRequestType={privacyRequestType} onBack={() => navTo('home')} backendConfigured={isSupabaseConfigured} hasAccount={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to submit or review your privacy requests.'), 0); }} />}
             {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<AccountSections email={currentUser.email ?? ''} userId={currentUser.id} fallbackName={String(currentUser.user_metadata?.display_name ?? '')} initialTab={accountTab} onSensitiveRoute={setProtectedForRoute} onSignOut={handleSignOut} onAccountDeleted={handleAccountDeleted} changePassword={<ChangePassword/>} security={<AccountSecurity/>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycEntryScreen/></>} screenshots={<ScreenshotSettings/>} contacts={<ContactSettings/>} interactions={<InteractionSettings/>} staff={isAndroidDevice() ? null : <><AdminConsole/><StudentVerificationReview/><KycReview/></>}/>:<AuthAccess initialMode={authMode} onSensitiveRoute={setProtectedForRoute} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
-            {(['services', 'communities', 'news', 'earn', 'crypto'] as const).includes(screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto') && <ProductAreaScreen key={`${screen}:${currentUser?.id ?? 'guest'}`} area={screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto'} user={currentUser} onAccount={() => navTo('account')} />}
+            {(['services', 'communities', 'news', 'earn', 'crypto'] as const).includes(screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto') && <ProductAreaScreen key={`${screen}:${currentUser?.id ?? 'guest'}`} area={screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto'} user={currentUser} onAccount={() => navTo('account')} onArea={navTo} />}
 
 
           </main>

@@ -33,6 +33,7 @@ try {
    switch(b.action){
     case 'get_account_access':data={data:{roles:['requester'],aal:'aal1'}};break;
     case 'get_my_age_status':data={data:{adultVerified:true}};break;
+    case 'get_news_reporter_status':data={data:{accountType:'regular',status:'approved',reviewReason:null,reviewedAt:null}};break;
     case 'get_my_community_occupation_access':data={data:{eligible:true,occupation:'Phone repair technician',category:'artisan',requests:[...tradeRequests]}};break;
     case 'get_product_review_queue':status=403;data={error:'Staff only'};break;
     case 'get_reward_balance':data={data:{ledger_kobo:0,reserved_kobo:0,available_kobo:0}};break;

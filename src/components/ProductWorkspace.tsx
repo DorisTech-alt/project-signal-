@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { ArrowLeft, ArrowRight, Flag, CircleHelp, Store, UsersRound, MessageCircle, Newspaper, Sparkles, Clock3, ClipboardCheck, WalletCards, ShieldCheck, Search, ChevronDown } from 'lucide-react';
 import { submitReport, type ReportTargetType, type ReportReasonCode } from '../services/reportApi';
-import { fetchServices, fetchServiceReviews, fetchMyServiceListings, fetchMyServiceInquiries, fetchCommunities, fetchMyMemberships, fetchMyCommunityOccupationAccess, type CommunityOccupationAccess, type CommunityMembership, fetchCommunityPosts, fetchNews, fetchEarningCampaigns, fetchCryptoCampaigns, fetchMyApplications, fetchMyRewards, fetchRewardBalance, fetchPayoutDestinations, type RewardBalance, type PayoutDestination, fetchMyPayoutRequests, fetchMyNewsSubmissions, fetchMyBlockedUsers, productAction, type HistoryCursor, type ServiceListing, type ServiceReview, type ServiceInquiry, type Community, type CommunityPost, type NewsArticle, type EarningCampaign, type CryptoCampaign, type CampaignApplication, type RewardEntry, type PayoutRequest, type NewsSubmission, type BlockedUser } from '../services/productApi';
+import { fetchServices, fetchServiceReviews, fetchMyServiceListings, fetchMyServiceInquiries, fetchCommunities, fetchMyMemberships, fetchMyCommunityOccupationAccess, type CommunityOccupationAccess, type CommunityMembership, fetchCommunityPosts, fetchNews, getNewsReporterState, applyNewsReporter, type NewsReporterState, fetchEarningCampaigns, fetchCryptoCampaigns, fetchMyApplications, fetchMyRewards, fetchRewardBalance, fetchPayoutDestinations, type RewardBalance, type PayoutDestination, fetchMyPayoutRequests, fetchMyNewsSubmissions, fetchMyBlockedUsers, productAction, type HistoryCursor, type ServiceListing, type ServiceReview, type ServiceInquiry, type Community, type CommunityPost, type NewsArticle, type EarningCampaign, type CryptoCampaign, type CampaignApplication, type RewardEntry, type PayoutRequest, type NewsSubmission, type BlockedUser } from '../services/productApi';
 const communityVisuals: Record<string, { src: string; alt: string }> = {
   'signal-service-community': { src: 'https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1200&q=85', alt: 'Small business team planning work together' },
   'home-repairs-trades': { src: 'https://images.unsplash.com/photo-1503387762-592deb58ef4e?auto=format&fit=crop&w=1200&q=85', alt: 'Building plans and construction work' },
@@ -29,7 +29,7 @@ function CommunityCover({ visual, className = '' }: { visual: { src: string; alt
   </span>;
 }
 
-export default function ProductAreaScreen({ area, user, onAccount }: { area: ProductArea; user: User | null; onAccount: () => void }) {
+export default function ProductAreaScreen({ area, user, onAccount, onArea }: { area: ProductArea; user: User | null; onAccount: () => void; onArea: (area: ProductArea) => void }) {
   const copy = productAreaCopy[area];
   const [helpOpen, setHelpOpen] = useState(false);
   const [sectionReady, setSectionReady] = useState(false);
@@ -56,6 +56,8 @@ export default function ProductAreaScreen({ area, user, onAccount }: { area: Pro
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [newsPhotoId,setNewsPhotoId]=useState('');
   const [news, setNews] = useState<NewsArticle[]>([]);
+  const [reporterState, setReporterState] = useState<NewsReporterState | null>(null);
+  const [reporterMessage, setReporterMessage] = useState('');
   const [selectedNewsId, setSelectedNewsId] = useState('');
   const [newsSubmissions, setNewsSubmissions] = useState<NewsSubmission[]>([]);
   const [olderServices,setOlderServices]=useState(false),[olderNews,setOlderNews]=useState(false),[historyBusy,setHistoryBusy]=useState(false);
@@ -79,7 +81,7 @@ export default function ProductAreaScreen({ area, user, onAccount }: { area: Pro
     const id = ++loadId.current;
     setLoading(true); setSectionReady(false); setErrorMessage(''); setStaffQueue(null); setAdultVerified(false); setHistoryBusy(false);
     setServices([]); setOwnedServices([]); setOlderServices(false); setOlderNews(false); setServiceReviews([]); setServiceInquiries([]); setCommunities([]); setMemberships([]); setOccupationAccess(null); setPosts([]);
-    setNews([]); setNewsSubmissions([]); setCampaigns([]); setApplications([]); setRewards([]); setPayouts([]); setBalance(null); setDestinations([]); setCryptoCampaigns([]); setBlockedUsers([]);
+    setNews([]); setNewsSubmissions([]); setReporterState(null); setReporterMessage(''); setCampaigns([]); setApplications([]); setRewards([]); setPayouts([]); setBalance(null); setDestinations([]); setCryptoCampaigns([]); setBlockedUsers([]);
     const tasks: { name: string; primary: boolean; run: () => Promise<unknown>; apply: (value: any) => void }[] = [];
     const add = <T,>(name: string, run: () => Promise<T>, apply: (value: T) => void, primary = false) => tasks.push({ name, run, apply, primary });
     if (area === 'services') {
@@ -91,7 +93,8 @@ export default function ProductAreaScreen({ area, user, onAccount }: { area: Pro
       add('Communities', fetchCommunities, setCommunities, true);
       if (user) { add('Your memberships', fetchMyMemberships, setMemberships); add('Trade group access', fetchMyCommunityOccupationAccess, setOccupationAccess); add('Community posts', fetchCommunityPosts, setPosts); add('Blocked accounts', fetchMyBlockedUsers, setBlockedUsers); }
     }
-    if (area === 'news') { add('News', fetchNews, setNews, true); if (user) add('Your submissions', fetchMyNewsSubmissions, setNewsSubmissions); }
+    if (area === 'news') { add('News', fetchNews, setNews, true); if (user) { add('Reporter status', getNewsReporterState, setReporterState); add('Your submissions', fetchMyNewsSubmissions, setNewsSubmissions); } }
+    if (area === 'communities' && user) add('Reporter status', getNewsReporterState, setReporterState);
     if (area === 'earn' && user) {
       add('Campaigns', fetchEarningCampaigns, setCampaigns, true); add('Your applications', fetchMyApplications, setApplications);
       add('Rewards', fetchMyRewards, setRewards); add('Withdrawals', fetchMyPayoutRequests, setPayouts);
@@ -142,7 +145,7 @@ export default function ProductAreaScreen({ area, user, onAccount }: { area: Pro
     formData.forEach((value, key) => { values[key] = String(value).trim(); });
     setBusy(true); setMessage(''); setErrorMessage('');
     try {
-      if(action==='submit_news')values.photoId=newsPhotoId||null;
+      if(action==='submit_news'){values.photoId=newsPhotoId||null;if(reporterState?.accountType!=='student')values.audience='regular';}
       const result = await productAction<{ message?: string; data?: { id?: string; status?: string } }>(values);
       setMessage(result?.message ?? 'Saved successfully.');
       form.reset();
@@ -151,6 +154,20 @@ export default function ProductAreaScreen({ area, user, onAccount }: { area: Pro
       await load();
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'The request could not be completed.');
+    } finally { setBusy(false); }
+  };
+  const handleApplyReporter = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const note = String(new FormData(form).get('note') ?? '').trim();
+    setBusy(true); setReporterMessage('');
+    try {
+      const result = await applyNewsReporter(note || undefined);
+      setReporterMessage(result.message ?? 'Your reporter application was sent for review.');
+      form.reset();
+      await load();
+    } catch (error) {
+      setReporterMessage(error instanceof Error ? error.message : 'Your reporter application could not be submitted.');
     } finally { setBusy(false); }
   };
   const staffDecision = async (payload: Record<string, unknown>, promptLabel: string, fallback: string) => {
@@ -191,7 +208,8 @@ export default function ProductAreaScreen({ area, user, onAccount }: { area: Pro
     return matchesCategory && (!normalizedCommunitySearch || searchable.includes(normalizedCommunitySearch));
   });
   const selectedService = services.find(service => service.id === selectedServiceId) ?? null;
-  const selectedNews = news.find(article => article.id === selectedNewsId) ?? null;
+  const audienceNews = news.filter(item => reporterState?.accountType === 'student' || item.audience !== 'student');
+  const selectedNews = audienceNews.find(article => article.id === selectedNewsId) ?? news.find(article => article.id === selectedNewsId) ?? null;
   useEffect(() => { if (selectedNewsId) { window.scrollTo({top:0,behavior:'instant'}); document.getElementById('news-detail-title')?.focus({preventScroll:true}); } }, [selectedNewsId]);
   const selectedCampaign = campaigns.find(campaign => campaign.id === selectedCampaignId) ?? null;
   useEffect(() => { if (selectedCampaignId) { window.scrollTo({top:0,behavior:'instant'}); document.getElementById('earn-campaign-detail-title')?.focus({preventScroll:true}); } }, [selectedCampaignId]);
@@ -303,7 +321,8 @@ export default function ProductAreaScreen({ area, user, onAccount }: { area: Pro
           {filteredCommunities.length ? <div className="product-workspace-grid community-directory-grid">{filteredCommunities.map(c => {
             const membership = memberships.find(m => m.community_id === c.id);
             const request = occupationAccess?.requests?.find(r => r.community_id === c.id);
-            const isProfessional = c.access_type !== 'open';
+            const isProfessional = c.access_type === 'occupation_verified';
+            const isReportersGroup = c.access_type === 'news_reporter_verified';
             const restrictedMembership = ['muted','removed','banned'].includes(membership?.status ?? '');
             return <article className="product-data-card community-directory-card" key={c.id}>
               <div className="community-directory-top">
@@ -313,12 +332,15 @@ export default function ProductAreaScreen({ area, user, onAccount }: { area: Pro
                   <p className="community-directory-description">{c.description}</p>
                 </div>
               </div>
-              <div className="product-data-meta community-directory-badges"><span className="product-data-pill">{c.category_key}</span><span className="product-data-pill">{isProfessional ? 'Work verification required' : 'Open community'}</span></div>
+              <div className="product-data-meta community-directory-badges"><span className="product-data-pill">{c.category_key}</span><span className="product-data-pill">{isReportersGroup ? 'Approved reporters' : isProfessional ? 'Work verification required' : 'Open community'}</span></div>
               <details className="community-directory-rules"><summary>Group rules</summary><p>{c.rules}</p></details>
               {user ? <div className="community-directory-actions">
                 <span className="product-data-pill">{membership?.status === 'active' ? 'Member' : membership?.status === 'muted' ? 'Posting restricted' : membership?.status === 'banned' ? 'Removed from group' : membership?.status === 'removed' ? 'Access removed' : request?.status === 'pending' ? 'Waiting for review' : request?.status === 'rejected' ? 'Request declined' : request?.status === 'revoked' ? 'Work verification expired' : request?.status === 'approved' ? 'Approved to join' : 'Not joined'}</span>
                 {membership?.status === 'active' ? <button type="button" className="primary-button" onClick={() => setSelectedCommunityId(c.id)}>Open group <ArrowRight size={15}/></button>
                 : restrictedMembership ? <span className="settings-help">Contact a moderator if you think this is a mistake.</span>
+                : isReportersGroup ? reporterState?.status === 'approved'
+                  ? <button type="button" className="primary-button" disabled={busy || !adultVerified} onClick={() => void joinCommunity(c)}>Join Reporters group</button>
+                  : <span className="settings-help">For approved reporters</span>
                 : !isProfessional ? <button type="button" className="primary-button" disabled={busy || !adultVerified} onClick={() => adultVerified ? void joinCommunity(c) : onAccount()}>{adultVerified ? 'Join community' : 'Verify account to join'}</button>
                 : request?.status === 'approved' ? <button type="button" className="primary-button" disabled={busy || !adultVerified || !occupationAccess?.eligible} onClick={() => void joinCommunity(c)}>Join group</button>
                 : request?.status === 'pending' ? <span className="settings-help">Your request is waiting for a moderator.</span>
@@ -361,15 +383,36 @@ export default function ProductAreaScreen({ area, user, onAccount }: { area: Pro
           {user && staffQueue?.roles?.some((role: string) => ['editor','admin'].includes(role)) && selectedNews.status !== 'retracted' && <section className="panel product-workspace-panel news-editor-tools"><h3>Editorial actions</h3><form className="product-workspace-form" onSubmit={e => void submitAction(e,'revise_news_article',{id:selectedNews.id,revisionType:'correction'})}><label>Corrected headline<input name="title" required minLength={8} maxLength={180} defaultValue={selectedNews.title}/></label><label>Corrected story<textarea name="body" required minLength={40} maxLength={8000} defaultValue={selectedNews.body}/></label><label>Reason for correction<textarea name="reason" required minLength={8} maxLength={1000}/></label><button className="primary-button" disabled={busy}>Publish correction</button></form><form className="product-workspace-form" onSubmit={e => void submitAction(e,'revise_news_article',{id:selectedNews.id,revisionType:'retraction'})}><label>Reason to retract<textarea name="reason" required minLength={8} maxLength={1000}/></label><button className="text-button" disabled={busy}>Retract story</button></form></section>}
         </> : <>
           <div className="compact-section-head"><div className="compact-section-head-copy"><span className="eyebrow">NEWS</span><h2>Reviewed news</h2><p>Stories checked by editors.</p></div><span className="compact-section-head-icon"><Newspaper size={20}/></span></div>
-          {news.length ? <div className="news-story-grid">{news.map(item => <article className="news-story-card" key={item.id}>
-            <div className="news-story-card-top"><span className="product-data-pill">{item.category_key}</span><time dateTime={item.published_at}>{new Date(item.published_at).toLocaleDateString()}</time></div>
+          {audienceNews.length ? <div className="news-story-grid">{audienceNews.map(item => <article className="news-story-card" key={item.id}>
+            <div className="news-story-card-top"><span className="product-data-pill">{item.category_key}</span><span className="product-data-pill">{item.audience === 'student' ? 'Student news' : 'Regular news'}</span><time dateTime={item.published_at}>{new Date(item.published_at).toLocaleDateString()}</time></div>
             <h3>{item.title}</h3>
             <p>{item.status === 'retracted' ? item.retraction_note || 'This story has been withdrawn.' : item.body.slice(0,210) + (item.body.length>210?'…':'')}</p>
             <div className="news-story-card-footer"><span className={`news-status-tag status-${item.status}`}>{item.status === 'retracted' ? 'Retracted' : item.status === 'corrected' ? 'Corrected' : 'Published'}</span><button type="button" className="primary-button" onClick={() => setSelectedNewsId(item.id)}>Read story <ArrowRight size={15}/></button></div>
           </article>)}</div> : <div className="empty-state compact-empty" role="status"><div className="empty-illustration"><Newspaper size={23}/></div><h4>No reviewed stories yet</h4><p>Stories appear here after editorial review.</p></div>}
         </>}
       </section>
-      <section className="panel product-workspace-panel news-submit-panel"><h3>Send a story for review</h3>{user && adultVerified ? <form className="product-workspace-form" onSubmit={e => void submitAction(e, 'submit_news')}><label>Headline<input name="title" required minLength={8} maxLength={180}/></label><label>Category<select name="category" required defaultValue=""><option value="" disabled>Choose a category</option>{['Community','Education','Business','Public services','Technology','Other'].map(x => <option key={x}>{x}</option>)}</select></label><label>Story<textarea name="body" required minLength={40} maxLength={8000}/></label><label>Source link (HTTPS, optional)<input name="sourceUrl" type="url" placeholder="https://…"/></label><label>Story photo (optional)<input aria-label="Story photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(!file||busy)return;setBusy(true);setErrorMessage('');void uploadAppPhoto(file,{purpose:'news'}).then(id=>{setNewsPhotoId(id);setMessage('Photo attached privately for editorial review.');}).catch(err=>setErrorMessage(err instanceof Error?err.message:'Photo upload failed.')).finally(()=>setBusy(false));}}/></label>{newsPhotoId&&<button type="button" className="text-button" disabled={busy} onClick={()=>setNewsPhotoId('')}>Remove attached photo</button>}<button className="primary-button" disabled={busy}>{busy ? 'Sending…' : 'Send to editors'} <ArrowRight size={15}/></button></form> : user ? <div className="product-empty">News submissions are locked until adult eligibility is independently verified.</div> : <SignInPrompt onAccount={onAccount}/>}</section>
+      <section className="panel product-workspace-panel news-submit-panel">
+        <div className="section-title-line"><div><span className="eyebrow">REPORTERS</span><h3>{reporterState?.status === 'approved' ? 'Send a story for review' : 'Become a news reporter'}</h3><p>{reporterState?.status === 'approved' ? 'Approved reporters submit stories for editorial review.' : 'News is read-only unless your reporter application is approved.'}</p></div>{reporterState?.status === 'approved' && <button type="button" className="text-button" onClick={() => onArea('communities')}>Reporters group <ArrowRight size={14}/></button>}</div>
+        {reporterMessage && <p className="product-status-message" role="status">{reporterMessage}</p>}
+        {!user ? <SignInPrompt onAccount={onAccount}/>
+          : !adultVerified ? <div className="product-empty">Complete independent account verification before applying as a reporter.</div>
+          : reporterState?.status === 'approved' ? <form className="product-workspace-form" onSubmit={e => void submitAction(e, 'submit_news')}>
+            <label>Headline<input name="title" required minLength={8} maxLength={180}/></label>
+            <label>Category<select name="category" required defaultValue=""><option value="" disabled>Choose a category</option>{['Community','Education','Business','Public services','Technology','Other'].map(x => <option key={x}>{x}</option>)}</select></label>
+            {reporterState.accountType === 'student' && <label htmlFor="news-audience">Audience<select id="news-audience" name="audience" defaultValue="regular"><option value="regular">Regular news</option><option value="student">Student news</option></select></label>}
+            <label>Story<textarea name="body" required minLength={40} maxLength={8000}/></label>
+            <label>Source link (HTTPS, optional)<input name="sourceUrl" type="url" placeholder="https://…"/></label>
+            <label>Story photo (optional)<input aria-label="Story photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(!file||busy)return;setBusy(true);setErrorMessage('');void uploadAppPhoto(file,{purpose:'news'}).then(id=>{setNewsPhotoId(id);setMessage('Photo attached privately for editorial review.');}).catch(err=>setErrorMessage(err instanceof Error?err.message:'Photo upload failed.')).finally(()=>setBusy(false));}}/></label>
+            {newsPhotoId&&<button type="button" className="text-button" disabled={busy} onClick={()=>setNewsPhotoId('')}>Remove attached photo</button>}
+            <button className="primary-button" disabled={busy}>{busy ? 'Sending…' : 'Send to editors'} <ArrowRight size={15}/></button>
+          </form>
+          : reporterState?.status === 'pending_review' ? <div className="product-empty" role="status">Your reporter application is waiting for review.</div>
+          : <form className="product-workspace-form" onSubmit={e => void handleApplyReporter(e)}>
+            {reporterState?.status === 'rejected' && reporterState.reviewReason && <p className="settings-help">Reviewer note: {reporterState.reviewReason}</p>}
+            <label htmlFor="reporter-application-note">Why do you want to report? (optional)<textarea id="reporter-application-note" name="note" maxLength={1000} placeholder="Share the local topics you can cover responsibly."/></label>
+            <button className="primary-button" disabled={busy}>{busy ? 'Sending…' : 'Apply to become a reporter'} <ArrowRight size={15}/></button>
+          </form>}
+      </section>
       {user && newsSubmissions.length > 0 && <section className="panel product-workspace-panel"><h3>Your submissions</h3><div className="product-list-stack">{newsSubmissions.map(item => <article className="product-data-card" key={item.id}><div className="product-data-meta"><span className="product-data-pill">{formatStatus(item.status)}</span><time>{new Date(item.created_at).toLocaleDateString()}</time></div><h4>{item.proposed_title}</h4><p>{item.reviewer_reason || 'No editor note yet.'}</p>{item.status==='needs_changes'&&adultVerified&&<form className="product-workspace-form" onSubmit={event=>void submitAction(event,'resubmit_news_submission',{id:item.id})}><p>Update the requested details below. The revised story returns to editorial review; it is not published automatically.</p><label>Headline<input name="title" required minLength={8} maxLength={180} defaultValue={item.proposed_title}/></label><label>Category<select name="category" required defaultValue={item.category_key}>{['Community','Education','Business','Public services','Technology','Other'].map(category=><option key={category}>{category}</option>)}</select></label><label>Story<textarea name="body" required minLength={40} maxLength={8000} defaultValue={item.body}/></label><label>Source link (HTTPS, optional)<input name="sourceUrl" type="url" defaultValue={item.source_url??''}/></label><button className="primary-button" disabled={busy}>Resubmit revised story</button></form>}</article>)}</div>{olderNews&&<button type="button" className="outline-button" disabled={historyBusy} onClick={()=>void loadOlderHistory('news')}>{historyBusy?'Loading…':'Load older submissions'}</button>}</section>}
     </div>}
     {!loading && sectionReady && area === 'earn' && <div className="product-workspace earn-workspace">

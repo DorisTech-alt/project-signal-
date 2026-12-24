@@ -65,6 +65,9 @@ const sessionGuard = await readFile(new URL('src/components/SessionGuard.tsx', r
 const mainActivity = await readFile(new URL('android/app/src/main/java/ng/projectsignal/app/MainActivity.java', root), 'utf8');
 const taxonomyMigration = await readFile(new URL('supabase/migrations/20261224010000_community_taxonomy.sql', root), 'utf8');
 const uxPolish = await readFile(new URL('src/styles/ux-polish.css', root), 'utf8');
+const reporterMigration = await readFile(new URL('supabase/migrations/20261224020000_news_reporter_group.sql', root), 'utf8');
+const newsReporterPanel = await readFile(new URL('src/components/NewsReporterReviewPanel.tsx', root), 'utf8');
+const newsReporterBrowser = await readFile(new URL('tests/browser-news-reporter.mjs', root), 'utf8');
 
 assert.ok(app.includes('readInitialScreen') && app.includes('restorableScreens'), 'Safe deep links must restore on refresh while transient drafts remain non-restorable.');
 assert.ok(!app.includes("if (_event === 'SIGNED_IN')"), 'Successful sign-in must not unexpectedly redirect users away from Account.');
@@ -72,7 +75,7 @@ for (const obsolete of obsoleteMigrationFiles) assert.ok(!migrationFiles.include
 for (const testFile of [
   'browser-auth.mjs', 'browser-settings.mjs', 'browser-kyc.mjs', 'browser-messaging.mjs', 'browser-social-photos.mjs', 'browser-social-business.mjs',
   'browser-session-lock.mjs', 'browser-screen-guides.mjs', 'browser-product-actions.mjs',
-  'browser-reliability.mjs', 'browser-submissions.mjs', 'browser-sponsor.mjs', 'browser-ui-polish.mjs',
+  'browser-reliability.mjs', 'browser-submissions.mjs', 'browser-sponsor.mjs', 'browser-ui-polish.mjs', 'browser-news-reporter.mjs',
 ]) {
   const testSource = await readFile(new URL(`tests/${testFile}`, root), 'utf8');
   assert.ok(testSource.includes('https://localhost/#account'), `${testFile} must explicitly open the Account route before testing account/authentication UI.`);
@@ -180,7 +183,7 @@ assert.ok(!/grant\s+select\s+on\s+public\.(?:audit_events|moderation_cases|moder
 assert.ok(!/grant\s+insert\s+on\s+public\.needs\s+to\s+authenticated/i.test(migration), 'Needs must be inserted through the server-side submission path.');
 assert.ok(!/grant\s+update\s*\([^)]*\)\s+on\s+public\.needs\s+to\s+authenticated/i.test(migration), 'Need edits must be server-side and audited.');
 assert.ok(envExample.includes('NEVER place the following in this file'), 'Environment example must warn against secret leakage.');
-assert.ok(backendReadme.includes('must not be replayed') && backendReadme.includes('twenty-five migration files') && backendReadme.includes('twenty-one already recorded') && backendReadme.includes('20261104040507_professional_communities.sql') && backendReadme.includes('20261104040517_community_category_revoke.sql'), 'Backend setup must identify the connected deployment and prevent migration replay.');
+assert.ok(backendReadme.includes('must not be replayed') && backendReadme.includes('twenty-six migration files') && backendReadme.includes('twenty-one already recorded') && backendReadme.includes('20261104040507_professional_communities.sql') && backendReadme.includes('20261104040517_community_category_revoke.sql'), 'Backend setup must identify the connected deployment and prevent migration replay.');
 assert.ok(/select\s+plan\(\d+\)/i.test(testSql), 'Database RLS tests should declare their expected assertion count.');
 const declaredPlan = Number(testSql.match(/select\s+plan\((\d+)\)/i)?.[1]);
 const assertionCount = [...testSql.matchAll(/^select\s+(?:is|ok|pass|fail|throws_ok|lives_ok|results_eq|isnt|like|unlike)\s*\(/gim)].length;
@@ -266,5 +269,30 @@ assert.ok(!app.includes('className="privacy-hero"') && !app.includes('className=
 assert.ok(communityWorkspace.includes('community-category-chips') && communityWorkspace.includes('aria-label="Filter groups by category"') && !communityWorkspace.includes('aria-label="Filter groups by category" value='), 'Communities category picker must use light-theme filter chips instead of a native dark select.');
 for (const slug of ['developers','frontend-developers','backend-developers','software-engineers','phone-laptop-repair','barbers','hairdressers','wig-sellers','pedicurists','plumbers','electricians','vulcanizers','dispatch-riders','gadget-electronics-sellers','student-groups','food-sellers','catering-services']) assert.ok(taxonomyMigration.includes(`'${slug}'`), `Missing Nigerian community taxonomy subgroup: ${slug}`);
 assert.ok(databaseScript.includes('Nigerian community taxonomy') && deployScript.includes("name==='community_taxonomy'"), 'Database and deployment checks must cover the expanded taxonomy.');
+
+// Commit B: free base account types, optional verified reporter group, audience-gated news and server-side submission gate.
+assert.ok(studentDirectoryMigration.includes("check (account_type in ('regular', 'student'))"), 'Base account types must stay free regular/student without paid tiers.');
+for (const marker of [
+  "create table public.news_reporter_applications",
+  "status in ('pending_review','approved','rejected')",
+  "check (audience in ('regular','student'))",
+  "create policy verified_device_required on public.news_reporter_applications",
+  "revoke all on public.news_reporter_applications from public,anon,authenticated",
+  "'news-reporters','News Reporters'",
+  "'news_reporter_verified'",
+  'approved_reporter_required',
+  'reporter_approval_required',
+  'apply_news_reporter', 'review_news_reporter',
+  "create trigger news_reporter_submission_guard",
+  "create trigger news_media_reporter_guard",
+  "create view public.news_feed with (security_barrier=true,security_invoker=true)",
+  "n.audience='student' and exists(",
+]) assert.ok(reporterMigration.includes(marker), `Missing News Reporter security marker: ${marker}`);
+for (const action of ['get_news_reporter_status','apply_news_reporter','get_news_reporter_queue','review_news_reporter']) assert.ok(productFunction.includes(`'${action}'`), `Missing product API action: ${action}`);
+assert.ok(productFunction.includes("reporter?.status !== 'approved'") && productFunction.includes('Only approved news reporters can submit stories for review.'), 'News submission must be gated on approved reporter status in the Edge Function.');
+assert.ok(app.includes("content.includes('reporter application')") && communityWorkspace.includes('news_reporter_verified') && communityWorkspace.includes('Apply to become a reporter') && communityWorkspace.includes('Your reporter application is waiting for review.'), 'News UI must show reporter application, pending and approved states and the Reporters group.');
+assert.ok(newsReporterPanel.includes("!isAndroidDevice() && Capacitor.getPlatform() === 'web'") && newsReporterPanel.includes("roles.some(role => ['admin', 'editor'].includes(role))") && newsReporterPanel.includes('reviewNewsReporter'), 'Reporter review must be web-only administrator/editor MFA gated.');
+assert.ok(databaseScript.includes('non-reporter cannot submit news') && databaseScript.includes('student account sees Student news') && deployScript.includes("name==='news_reporter_group'"), 'Database and deployment checks must cover the News Reporter group.');
+assert.ok(denoTasks.includes('tests/browser-news-reporter.mjs') && androidCi.includes('tests/browser-news-reporter.mjs') && newsReporterBrowser.includes('Apply to become a reporter'), 'News Reporter browser coverage must run locally and in CI.');
 
 console.log(`Static verification passed: ${svgFiles.length} Figma import screens, Capacitor Android configuration and no-PWA checks, ${configuredFunctions.length} configured Edge Functions, safe public feeds, proposal interest/report forms, requester consent UI, provider-owned proposal listing and audited contact access, idempotent privacy-rights intake, Sponsor Portal showcase/review separation, Supabase client guardrails, SQL/RLS/idempotency/audit markers.`);

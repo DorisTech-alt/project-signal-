@@ -56,9 +56,9 @@ async function handleProductRequest(req: Request): Promise<Response> {
     const body = await parseJsonObject(req);
     const action = text(body.action, 2, 60, 'Action');
     const caller = admin as any;
-    const supportedActions = new Set(["get_account_access", "get_operations_queue", "review_privacy_request", "manage_account_access", "record_account_verification", "create_service_listing", "manage_owned_service_listing", "create_service_inquiry", "get_my_service_inquiries", "send_service_message", "update_service_inquiry_status", "submit_service_review", "review_service_review", "review_service_listing", "create_community", "publish_community", "join_community", "leave_community", "request_community_occupation_access", "get_my_community_occupation_access", "review_community_occupation_request", "moderate_community_post", "moderate_community_member", "create_community_post", "submit_news", "resubmit_news_submission", "review_news_submission", "revise_news_article", "create_campaign", "review_earning_campaign", "get_my_age_status", "apply_campaign", "submit_campaign_evidence", "submit_campaign_appeal", "review_campaign_appeal", "review_campaign_application", "review_campaign_evidence", "confirm_campaign_funding", "get_reward_balance", "request_payout", "review_payout", "create_crypto_campaign", "set_crypto_campaign_status", "get_product_review_queue", "unblock_user", "block_user_from_post", "block_user", "create_social_post", "set_social_post_like", "create_social_comment", "set_user_follow", "get_social_profile", "get_social_comments", "get_social_connections", "get_student_verification", "start_student_verification", "reserve_student_verification_document", "complete_student_verification_document", "submit_student_verification", "withdraw_student_verification", "get_student_verification_queue", "read_student_verification_document", "review_student_verification", "get_sponsor_workspace", "save_sponsor_profile", "create_sponsor_request", "get_sponsor_review_queue", "review_sponsor_request"]);
+    const supportedActions = new Set(["get_account_access", "get_operations_queue", "review_privacy_request", "manage_account_access", "record_account_verification", "create_service_listing", "manage_owned_service_listing", "create_service_inquiry", "get_my_service_inquiries", "send_service_message", "update_service_inquiry_status", "submit_service_review", "review_service_review", "review_service_listing", "create_community", "publish_community", "join_community", "leave_community", "request_community_occupation_access", "get_my_community_occupation_access", "review_community_occupation_request", "moderate_community_post", "moderate_community_member", "create_community_post", "submit_news", "resubmit_news_submission", "review_news_submission", "revise_news_article", "create_campaign", "review_earning_campaign", "get_my_age_status", "apply_campaign", "submit_campaign_evidence", "submit_campaign_appeal", "review_campaign_appeal", "review_campaign_application", "review_campaign_evidence", "confirm_campaign_funding", "get_reward_balance", "request_payout", "review_payout", "create_crypto_campaign", "set_crypto_campaign_status", "get_product_review_queue", "unblock_user", "block_user_from_post", "block_user", "create_social_post", "set_social_post_like", "create_social_comment", "set_user_follow", "get_social_profile", "get_social_comments", "get_social_connections", "get_student_verification", "start_student_verification", "reserve_student_verification_document", "complete_student_verification_document", "submit_student_verification", "withdraw_student_verification", "get_student_verification_queue", "read_student_verification_document", "review_student_verification", "get_sponsor_workspace", "save_sponsor_profile", "create_sponsor_request", "get_sponsor_review_queue", "review_sponsor_request", "get_news_reporter_status", "apply_news_reporter", "get_news_reporter_queue", "review_news_reporter"]);
     if (!supportedActions.has(action)) throw new HttpError(400, 'That action is not available.');
-    const staffActions = new Set(['get_product_review_queue','get_operations_queue','record_account_verification','review_privacy_request','manage_account_access','review_service_review','review_service_listing','create_community','publish_community','review_community_occupation_request','moderate_community_post','moderate_community_member','review_news_submission','revise_news_article','review_earning_campaign','review_campaign_appeal','review_campaign_application','review_campaign_evidence','confirm_campaign_funding','review_payout','create_crypto_campaign','set_crypto_campaign_status','get_student_verification_queue','read_student_verification_document','review_student_verification','get_sponsor_review_queue','review_sponsor_request']);
+    const staffActions = new Set(['get_product_review_queue','get_operations_queue','record_account_verification','review_privacy_request','manage_account_access','review_service_review','review_service_listing','create_community','publish_community','review_community_occupation_request','moderate_community_post','moderate_community_member','review_news_submission','revise_news_article','review_earning_campaign','review_campaign_appeal','review_campaign_application','review_campaign_evidence','confirm_campaign_funding','review_payout','create_crypto_campaign','set_crypto_campaign_status','get_student_verification_queue','read_student_verification_document','review_student_verification','get_sponsor_review_queue','review_sponsor_request','get_news_reporter_queue','review_news_reporter']);
     if (staffActions.has(action)) { requireStaffSession(roles, aal); await consumeLimit(admin, `user:${user.id}`, 'api:admin'); }
     else if (!action.startsWith('get_')) { await consumeLimit(admin, `user:${user.id}`, 'api:write'); await consumeLimit(admin, `user:${user.id}`, `product:${action}`); }
 
@@ -310,6 +310,8 @@ async function handleProductRequest(req: Request): Promise<Response> {
 
     if (action === 'submit_news') {
       await requireAdultVerified(admin, user.id);
+      const { data: reporter } = await caller.from('news_reporter_applications').select('status').eq('user_id', user.id).maybeSingle();
+      if (reporter?.status !== 'approved') throw new HttpError(403, 'Only approved news reporters can submit stories for review.');
       const title = text(body.title, 8, 180, 'Headline');
       const story = text(body.body, 40, 8000, 'Story');
       const category = text(body.category, 2, 80, 'Category');
@@ -329,7 +331,7 @@ async function handleProductRequest(req: Request): Promise<Response> {
       const sourceUrl=body.sourceUrl==null||body.sourceUrl===''?null:safeHttpsUrl(body.sourceUrl,'Source link');
       if(!newsCategories.has(category))throw new HttpError(400,'Choose a listed news category.');
       const {data,error}=await caller.rpc('resubmit_news_submission',{p_user_id:user.id,p_submission_id:id,p_title:title,p_body:story,p_category:category,p_source_url:sourceUrl});
-      if(error)throw new HttpError(error.code==='42501'?403:error.code==='P0002'?404:409,'This submission cannot be revised now. Only your submission awaiting changes can be resubmitted.');
+      if(error)throw new HttpError(error.code==='42501'?403:error.code==='P0002'?404:409,error.message?.includes('reporter_approval_required')?'Only approved news reporters can resubmit stories.':'This submission cannot be revised now. Only your submission awaiting changes can be resubmitted.');
       return jsonResponse({data,message:'Your revised story has been sent back to the editor.'},200,req);
     }
 
@@ -874,6 +876,53 @@ async function handleProductRequest(req: Request): Promise<Response> {
       if (!['approve', 'decline', 'fulfill'].includes(decision)) throw new HttpError(400, 'Choose approve, decline or mark fulfilled.');
       const { data, error } = await caller.rpc('review_sponsor_request', { p_actor_id: user.id, p_request_id: id, p_decision: decision, p_reason: reason });
       if (error) throw new HttpError(error.code === '42501' ? 403 : error.code === 'P0002' ? 404 : error.code === '22023' ? 400 : 409, 'This sponsor contribution could not be reviewed. Check its current status and try again.');
+      return jsonResponse({ data }, 200, req);
+    }
+
+    if (action === 'get_news_reporter_status') {
+      const { data: profile, error: profileError } = await caller.from('profiles').select('account_type').eq('id', user.id).maybeSingle();
+      if (profileError) throw new Error('Account type could not be checked.');
+      const { data: application, error } = await caller.from('news_reporter_applications')
+        .select('status,review_reason,reviewed_at,created_at').eq('user_id', user.id).maybeSingle();
+      if (error) throw new Error('Reporter status could not be loaded.');
+      return jsonResponse({ data: {
+        accountType: profile?.account_type ?? 'regular',
+        status: application?.status ?? 'not_applied',
+        reviewReason: application?.review_reason ?? null,
+        reviewedAt: application?.reviewed_at ?? null,
+      } }, 200, req);
+    }
+
+    if (action === 'apply_news_reporter') {
+      const note = body.note == null || body.note === '' ? null : text(body.note, 1, 1000, 'Application note');
+      const { data, error } = await caller.rpc('apply_news_reporter', { p_user_id: user.id, p_note: note });
+      if (error) throw new HttpError(error.code === '42501' ? 403 : error.code === '22023' ? 400 : 409, 'Your reporter application could not be submitted. Complete account verification first.');
+      return jsonResponse({ data, message: 'Your reporter application was sent for review.' }, 201, req);
+    }
+
+    if (action === 'get_news_reporter_queue') {
+      if (aal !== 'aal2' || !(roles.includes('admin') || roles.includes('editor'))) throw new HttpError(403, 'Administrator or editor access with two-step verification is required to review reporter applications.');
+      const { data: applications, error } = await caller.from('news_reporter_applications')
+        .select('user_id,status,note,review_reason,created_at').eq('status','pending_review').order('created_at', { ascending: true }).limit(100);
+      if (error) throw new Error('Reporter queue could not be loaded.');
+      const ids = (applications ?? []).map((row: any) => row.user_id);
+      const profiles = ids.length ? await admin.from('profiles').select('id,display_name,account_type').in('id', ids) : { data: [], error: null };
+      if (profiles.error) throw new Error('Applicant details could not be loaded.');
+      const names = new Map((profiles.data ?? []).map((row: any) => [row.id, row]));
+      return jsonResponse({ data: { requests: (applications ?? []).map((row: any) => ({
+        ...row, display_name: names.get(row.user_id)?.display_name ?? 'Project Signal member',
+        account_type: names.get(row.user_id)?.account_type ?? 'regular',
+      })) } }, 200, req);
+    }
+
+    if (action === 'review_news_reporter') {
+      if (aal !== 'aal2' || !(roles.includes('admin') || roles.includes('editor'))) throw new HttpError(403, 'Administrator or editor access with two-step verification is required to review reporter applications.');
+      const applicantId = uuid(body.userId, 'Applicant');
+      const decision = text(body.decision, 5, 10, 'Decision');
+      const reason = text(body.reason, 5, 1000, 'Review reason');
+      if (!['approve', 'reject'].includes(decision)) throw new HttpError(400, 'Choose approve or reject.');
+      const { data, error } = await caller.rpc('review_news_reporter', { p_actor_id: user.id, p_applicant_id: applicantId, p_decision: decision, p_reason: reason });
+      if (error) throw new HttpError(error.code === '42501' ? 403 : error.code === 'P0002' ? 404 : error.code === '22023' ? 400 : 409, 'The reporter decision could not be saved. Check the application status and try again.');
       return jsonResponse({ data }, 200, req);
     }
 

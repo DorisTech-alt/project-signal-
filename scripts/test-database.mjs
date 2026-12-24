@@ -6,7 +6,7 @@ const db = new PGlite({ extensions: { pgcrypto } });
 let checks = 0;
 const query = async sql => (await db.query(sql)).rows;
 const scalar = async sql => Object.values((await query(sql))[0])[0];
-async function rejects(sql, code, label) { await assert.rejects(db.exec(sql), error => error.code === code, label); checks++; }
+async function rejects(sql, code, label) { await assert.rejects(db.exec(sql), error => error.code === code, `${label} (${sql.slice(0,120)})`); checks++; }
 async function equal(sql, expected, label) { assert.equal(await scalar(sql), expected, label); checks++; }
 const member = '10000000-0000-4000-8000-000000000001';
 const author = '10000000-0000-4000-8000-000000000002';
@@ -314,6 +314,22 @@ try {
   await rejects(`select public.messaging_action('${moderator}','admin_notice','{}')`,'42501','browser cannot impersonate sender via RPC');
   await db.exec('reset role;');
 
+  // News Reporter is an additional verified group on top of free regular/student accounts.
+  const reportersGroup=await scalar(`select id from public.communities where slug='news-reporters'`);
+  await rejects(`select public.messaging_action('${member}','reserve_media','{"purpose":"news","mimeType":"image/png","size":200}')`,'42501','non-reporter cannot reserve a news photo');
+  await rejects(`select public.messaging_action('${member}','submit_news_photo',jsonb_build_object('title','Unapproved headline','body',repeat('Unapproved source material ',4),'category','Community'))`,'42501','non-reporter cannot submit news');
+  await equal(`select public.apply_news_reporter('${author}','Local community reporting')->>'status'`,'pending_review','verified account can apply to become a reporter');
+  await equal(`select public.apply_news_reporter('${member}','School reporting')->>'status'`,'pending_review','ordinary account can apply to become a reporter');
+  await rejects(`select public.review_news_reporter('${author}','${member}','approve','Self review attempt')`,'42501','reporter applicants cannot review applications');
+  await equal(`select public.review_news_reporter('${moderator}','${author}','approve','Editorial checks complete')->>'status'`,'approved','admin can approve a reporter application');
+  await db.exec(`insert into public.news_reporter_applications(user_id,status,review_reason,reviewed_by,reviewed_at)
+    values('${moderator}','approved','Fixture editorial approval','${moderator}',now()) on conflict(user_id) do nothing;`);
+  await equal(`select public.set_community_membership('${author}','${reportersGroup}',true)->>'status'`,'active','approved reporter joins the Reporters group');
+  await rejects(`select public.set_community_membership('${member}','${reportersGroup}',true)`,'42501','non-approved applicant cannot join the Reporters group');
+  await equal(`select public.review_news_reporter('${moderator}','${member}','reject','More reporting context needed')->>'status'`,'rejected','admin can decline a reporter application');
+  await rejects(`select public.messaging_action('${member}','submit_news_photo',jsonb_build_object('title','Still unapproved headline','body',repeat('Still unapproved source material ',4),'category','Community'))`,'42501','declined reporter cannot submit news');
+  await rejects(`select public.review_news_reporter('${moderator}','${author}','approve','Repeated approval')`,'P0001','reporter decision is not repeatable');
+
   const newsPhoto=await scalar(`select public.messaging_action('${author}','reserve_media','{"purpose":"news","mimeType":"image/png","size":200}')->>'id'`);
   await db.exec(`select public.messaging_action('${author}','complete_media','{"id":"${newsPhoto}"}');`);
   await rejects(`select public.messaging_action('${member}','submit_news_photo',jsonb_build_object('title','A useful headline','body',repeat('Verified source material ',4),'category','Community','id','${newsPhoto}'))`,'42501','cannot attach another user photo to news');
@@ -334,6 +350,20 @@ try {
   await equal(`select count(*)::int from public.app_notifications where title='News review update' and user_id='${author}'`,1,'editorial status change notifies author');
   await db.exec(`update public.app_media set created_at=now()-interval '91 days' where id='${newsPhoto}';`);
   await equal(`select count(*)::int from public.app_media_cleanup_candidates() where id='${newsPhoto}'`,1,'old bound photos become cleanup candidates');
+
+  // Free base accounts: students see Student + Regular news; regular accounts see Regular news.
+  await db.exec(`update public.profiles set account_type='student' where id='${member}';`);
+  await equal(`select public.apply_news_reporter('${member}','Campus and student reporting')->>'status'`,'pending_review','declined applicant can apply again');
+  await equal(`select public.review_news_reporter('${moderator}','${member}','approve','Student reporting checked')->>'status'`,'approved','a student account can be approved as a reporter');
+  await equal(`select public.set_community_membership('${member}','${reportersGroup}',true)->>'status'`,'active','student reporter joins the Reporters group');
+  const studentNews='99000000-0000-4000-8000-000000000001';
+  await db.exec(`insert into public.news_submissions(id,author_id,proposed_title,body,category_key,status,audience)
+    values('${studentNews}','${member}','Campus learning update',repeat('Verified campus source material ',4),'Education','submitted','student');
+    select public.review_news_submission('${moderator}','${studentNews}','approve','Campus source checked');`);
+  await equal(`select audience from public.news_articles where submission_id='${studentNews}'`,'student','published article inherits its student audience');
+  await equal(`select (select count(*)::int from jsonb_array_elements(public.read_app_feed('news_feed','${member}',50)) item where item->>'audience'='student')`,1,'student account sees Student news');
+  await equal(`select (select count(*)::int from jsonb_array_elements(public.read_app_feed('news_feed','${author}',50)) item where item->>'audience'='student')`,0,'regular account does not see Student news');
+  await db.exec(`update public.profiles set account_type='regular' where id='${member}';`);
 
   // Sponsor Portal: private profiles/requests, server-only review and public showcase gating.
   const approvedInstitution='20000000-0000-4000-8000-000000000010', pendingInstitution='20000000-0000-4000-8000-000000000011';
@@ -380,7 +410,8 @@ try {
   await rejects(`select public.read_app_feed('sponsor_showcase_feed',null,50)`,'42501','browser cannot bypass feed endpoint');
   await db.exec('reset role;');
   await equal(`select count(*)::int from public.communities where status='published' and slug in ('developers','frontend-developers','backend-developers','software-engineers','phone-laptop-repair','barbers','hairdressers','wig-sellers','pedicurists','plumbers','electricians','vulcanizers','dispatch-riders','gadget-electronics-sellers','student-groups','food-sellers','catering-services')`,17,'Nigerian community taxonomy subgroups are published');
-  await equal(`select count(*)::int from public.community_directory`,28,'community directory exposes the original groups, expanded taxonomy and test fixtures');
+  await equal(`select count(*)::int from public.community_directory`,29,'community directory exposes the original groups, expanded taxonomy, Reporters group and test fixtures');
+  await equal(`select access_type from public.communities where slug='news-reporters'`,'news_reporter_verified','Reporters group is limited to approved reporters');
   await equal(`select access_type from public.communities where slug='student-groups'`,'open','student groups are open to students');
   await equal(`select access_type from public.communities where slug='vulcanizers'`,'occupation_verified','trade subgroups retain checked-work access');
   console.log(`Database regression checks passed: ${checks}. Embedded PostgreSQL; Supabase Auth contract stubbed. Hosted integration and concurrent sessions require staging.`);
