@@ -101,6 +101,7 @@ try {
   await page.locator('.settings-row').filter({ hasText: 'Plan & Billing' }).click();
   await page.getByRole('heading', { name: 'Plan & Billing', exact: true }).waitFor();
   await page.locator('.billing-tier-card:not(.billing-skeleton-card)').first().waitFor();
+  await page.locator('.billing-current-tier').filter({ hasText: 'Premium' }).waitFor();
   assert.equal(await page.locator('.billing-current-tier').textContent(), 'Premium', 'Current plan is read from the server entitlement.');
   assert.ok((await page.locator('.billing-plan-meta').textContent()).includes('Active until'));
   assert.deepEqual((await page.locator('.billing-tier-cta').allTextContents()).map(value => value.trim()), ['Switch via Play Store', 'Manage via Play Store', 'Current plan']);
@@ -117,6 +118,7 @@ try {
   await page.locator('.settings-row').filter({ hasText: 'Plan & Billing' }).click();
   await page.getByRole('heading', { name: 'Plan & Billing', exact: true }).waitFor();
   await page.locator('.billing-tier-card:not(.billing-skeleton-card)').first().waitFor();
+  await page.locator('.billing-current-tier').filter({ hasText: 'Premium' }).waitFor();
   assert.equal(await page.locator('.billing-current-tier').textContent(), 'Premium', 'Offline mode keeps the cached server plan visible.');
   assert.equal(await page.locator('.billing-offline-banner').isVisible(), true);
   failBilling = false;
@@ -142,6 +144,7 @@ try {
   failBilling = false;
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
   await page.locator('.billing-inline-error').waitFor({ state: 'detached' });
+  await page.locator('.billing-current-tier').filter({ hasText: 'Premium' }).waitFor();
   assert.equal(await page.locator('.billing-current-tier').textContent(), 'Premium');
   assert.ok(billingCalls >= 5, 'Billing status is fetched from the server across states.');
 
