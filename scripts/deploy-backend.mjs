@@ -172,6 +172,47 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   if(!socialPhotoState||!socialPhotoObjects.every(key=>socialPhotoState[key]===true))throw new Error('Social photo schema checks failed. Stop and review deployment before continuing.');
   log('Social photo media binding and private upload schema verified.');
  }
+ const socialInteractionsStateSql = `select
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='social_posts' and column_name='edited_at') as post_edited,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='social_comments' and column_name='parent_id') as comment_parent,
+  to_regclass('public.social_post_saves') is not null as save_table,
+  to_regclass('public.social_post_hides') is not null as hide_table,
+  to_regclass('public.social_author_mutes') is not null as mute_table,
+  to_regclass('public.feed_ad_campaigns') is not null as ad_campaigns,
+  to_regclass('public.ad_reduction_entitlements') is not null as ad_entitlements,
+  to_regprocedure('public.create_social_comment(uuid,uuid,text,uuid)') is not null as threaded_comment,
+  to_regprocedure('public.set_social_post_save(uuid,uuid,boolean)') is not null as save_action,
+  to_regprocedure('public.set_social_post_hide(uuid,uuid,boolean)') is not null as hide_action,
+  to_regprocedure('public.set_social_author_mute(uuid,uuid,boolean)') is not null as mute_action,
+  to_regprocedure('public.update_social_post(uuid,uuid,text)') is not null as edit_action,
+  to_regprocedure('public.delete_social_post(uuid,uuid)') is not null as delete_action,
+  to_regprocedure('public.read_feed_ads(uuid,text,integer)') is not null as feed_ads_action,
+  (select count(*)::int from pg_policies where schemaname='public' and tablename in ('social_post_saves','social_post_hides','social_author_mutes','feed_ad_campaigns','ad_reduction_entitlements') and policyname='verified_device_required' and permissive='RESTRICTIVE')=5 as device_gate;`;
+ let socialInteractionsState=(await query(socialInteractionsStateSql))[0];
+ const socialInteractionsRecorded=history.some(m=>m.name==='social_interactions_and_feed_ads');
+ const socialInteractionsObjects=['post_edited','comment_parent','save_table','hide_table','mute_table','ad_campaigns','ad_entitlements','threaded_comment','save_action','hide_action','mute_action','edit_action','delete_action','feed_ads_action','device_gate'];
+ if(socialInteractionsRecorded){
+  if(!socialInteractionsState||!socialInteractionsObjects.every(key=>socialInteractionsState[key]===true))throw new Error('Social interactions migration history exists but its schema or access controls are incomplete. Stop and review.');
+  log('Social interactions and feed ad migration is already installed; skipping schema changes.');
+ }else{
+  if(socialInteractionsState&&socialInteractionsObjects.some(key=>socialInteractionsState[key]===true))throw new Error('Social interaction objects exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('Social interactions and feed ads migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261224040000_social_interactions_and_feed_ads.sql');
+  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261224040000','social_interactions_and_feed_ads',array[${quote(sql)}]);\ncommit;`);
+  socialInteractionsState=(await query(socialInteractionsStateSql))[0];
+  if(!socialInteractionsState||!socialInteractionsObjects.every(key=>socialInteractionsState[key]===true))throw new Error('Social interactions and feed ads schema checks failed. Stop and review deployment before continuing.');
+  log('Social saves, hides, mutes, threaded comments, post edit/delete and feed ad policy RPCs verified.');
+ }
+ const socialInteractionGrants=(await query(`select
+  has_table_privilege('authenticated','public.social_post_saves','SELECT') as browser_saves,
+  has_table_privilege('authenticated','public.feed_ad_campaigns','SELECT') as browser_ads,
+  has_table_privilege('authenticated','public.ad_reduction_entitlements','SELECT') as browser_entitlements,
+  has_function_privilege('authenticated','public.read_feed_ads(uuid,text,integer)','EXECUTE') as browser_ads_read,
+  has_function_privilege('authenticated','public.set_social_post_save(uuid,uuid,boolean)','EXECUTE') as browser_save_rpc;`))[0];
+ if(!socialInteractionGrants||['browser_saves','browser_ads','browser_entitlements','browser_ads_read','browser_save_rpc'].some(key=>socialInteractionGrants[key]!==false))throw new Error('Unexpected browser access to social interaction or feed ad data. Stop and review.');
+ log('Social interaction tables and feed ad policy remain server-only.');
  const studentDirectoryStateSql = `select
   to_regclass('public.institutions') is not null as institution_table,
   to_regclass('public.institution_campuses') is not null as campus_table,

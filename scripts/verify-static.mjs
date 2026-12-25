@@ -85,7 +85,7 @@ assert.ok(app.includes('readInitialScreen') && app.includes('restorableScreens')
 assert.ok(!app.includes("if (_event === 'SIGNED_IN')"), 'Successful sign-in must not unexpectedly redirect users away from Account.');
 for (const obsolete of obsoleteMigrationFiles) assert.ok(!migrationFiles.includes(obsolete), `Obsolete migration must be removed to prevent duplicate SQL: ${obsolete}`);
 for (const testFile of [
-  'browser-auth.mjs', 'browser-settings.mjs', 'browser-kyc.mjs', 'browser-messaging.mjs', 'browser-social-photos.mjs', 'browser-social-business.mjs',
+  'browser-auth.mjs', 'browser-settings.mjs', 'browser-kyc.mjs', 'browser-messaging.mjs', 'browser-social-photos.mjs', 'browser-social-business.mjs', 'browser-social-interactions.mjs',
   'browser-session-lock.mjs', 'browser-screen-guides.mjs', 'browser-product-actions.mjs',
   'browser-reliability.mjs', 'browser-submissions.mjs', 'browser-sponsor.mjs', 'browser-ui-polish.mjs', 'browser-news-reporter.mjs',
 ]) {
@@ -195,8 +195,8 @@ assert.ok(!/grant\s+select\s+on\s+public\.(?:audit_events|moderation_cases|moder
 assert.ok(!/grant\s+insert\s+on\s+public\.needs\s+to\s+authenticated/i.test(migration), 'Needs must be inserted through the server-side submission path.');
 assert.ok(!/grant\s+update\s*\([^)]*\)\s+on\s+public\.needs\s+to\s+authenticated/i.test(migration), 'Need edits must be server-side and audited.');
 assert.ok(envExample.includes('NEVER place the following in this file'), 'Environment example must warn against secret leakage.');
-assert.ok(backendReadme.includes('must not be replayed') && backendReadme.includes('twenty-eight migration files') && backendReadme.includes('twenty-one already recorded') && backendReadme.includes('seven pending') && backendReadme.includes('sponsor-portal-expansion') && backendReadme.includes('20261104040507_professional_communities.sql') && backendReadme.includes('20261104040517_community_category_revoke.sql'), 'Backend setup must identify the connected deployment and prevent migration replay.');
-assert.ok(backendDocs.includes('twenty-eight migration files') && backendDocs.includes('twenty-one were recorded') && backendDocs.includes('seven are pending') && backendDocs.includes('profile expansion') && backendDocs.includes('sponsor portal expansion'), 'Backend deployment docs must match packaged migrations and pending deployment order.');
+assert.ok(backendReadme.includes('must not be replayed') && backendReadme.includes('twenty-nine migration files') && backendReadme.includes('twenty-one already recorded') && backendReadme.includes('eight pending') && backendReadme.includes('sponsor-portal-expansion') && backendReadme.includes('social-interactions-and-feed-ads') && backendReadme.includes('20261104040507_professional_communities.sql') && backendReadme.includes('20261104040517_community_category_revoke.sql'), 'Backend setup must identify the connected deployment and prevent migration replay.');
+assert.ok(backendDocs.includes('twenty-nine migration files') && backendDocs.includes('twenty-one were recorded') && backendDocs.includes('eight are pending') && backendDocs.includes('social interactions and feed ads') && backendDocs.includes('profile expansion') && backendDocs.includes('sponsor portal expansion'), 'Backend deployment docs must match packaged migrations and pending deployment order.');
 assert.ok(/select\s+plan\(\d+\)/i.test(testSql), 'Database RLS tests should declare their expected assertion count.');
 const declaredPlan = Number(testSql.match(/select\s+plan\((\d+)\)/i)?.[1]);
 const assertionCount = [...testSql.matchAll(/^select\s+(?:is|ok|pass|fail|throws_ok|lives_ok|results_eq|isnt|like|unlike)\s*\(/gim)].length;
@@ -239,7 +239,7 @@ assert.ok(socialMigration.includes('social_posts') && socialMigration.includes('
 assert.ok(socialMigration.includes('social_following_post_feed') && socialMigration.includes('on conflict do nothing') && socialMigration.includes('app_notifications'), 'Following feed and idempotent social notifications must be implemented.');
 assert.ok(reportService.includes("'social_post'") && reportFunction.includes("'social_post'") && socialComponent.includes('Report'), 'Social posts must support the existing moderation/report workflow.');
 assert.ok(socialApi.includes('create_social_post') && socialApi.includes('set_social_post_like_notify') && socialApi.includes('create_social_comment') && socialApi.includes('set_user_follow'), 'Social writes must be routed through the authenticated product API.');
-assert.ok(socialMessaging.includes('target_type,target_id') && socialComponent.includes('Publish post') && socialComponent.includes('Following') && socialComponent.includes('Comment'), 'Social UI and notification destinations must be connected.');
+assert.ok(socialMessaging.includes('target_type,target_id') && socialComponent.includes('Publish post') && socialComponent.includes('Following') && socialComponent.includes('Reply') && !/>Comment</.test(socialComponent), 'Social UI and notification destinations must be connected.');
 assert.ok(socialPhotoMigration.includes("purpose in ('chat','news','social')") && socialPhotoMigration.includes('media_id') && socialPhotoMigration.includes('bound_at'), 'Social photos must use the existing private media store and bind uploads to one post.');
 assert.ok(socialMessaging.includes('read_social_media') && socialMessaging.includes('createSignedUrl(photo.data.object_path,120)') && socialComponent.includes('uploadToSignedUrl') && socialComponent.includes('<PrivatePhoto id={post.media_id} social/>'), 'Social photo uploads and reads must use short-lived signed URLs with post visibility checks.');
 assert.ok(socialPhotoBrowser.includes('reserve_media') && socialPhotoBrowser.includes('read_social_media') && socialPhotoBrowser.includes('uploadToSignedUrl')===false, 'Social photo browser test must exercise the reservation, completion and read API flow.');
@@ -368,5 +368,46 @@ assert.ok(app.includes("content.includes('reporter application')") && communityW
 assert.ok(newsReporterPanel.includes("!isAndroidDevice() && Capacitor.getPlatform() === 'web'") && newsReporterPanel.includes("roles.some(role => ['admin', 'editor'].includes(role))") && newsReporterPanel.includes('reviewNewsReporter'), 'Reporter review must be web-only administrator/editor MFA gated.');
 assert.ok(databaseScript.includes('non-reporter cannot submit news') && databaseScript.includes('student account sees Student news') && deployScript.includes("name==='news_reporter_group'"), 'Database and deployment checks must cover the News Reporter group.');
 assert.ok(denoTasks.includes('tests/browser-news-reporter.mjs') && androidCi.includes('tests/browser-news-reporter.mjs') && newsReporterBrowser.includes('Apply to become a reporter'), 'News Reporter browser coverage must run locally and in CI.');
+
+// Commit B: social interactions, full-screen viewer, native in-feed ads and feed states.
+const socialInteractionsMigration = await readFile(new URL('supabase/migrations/20261224040000_social_interactions_and_feed_ads.sql', root), 'utf8');
+const feedAdsLib = await readFile(new URL('src/lib/feedAds.ts', root), 'utf8');
+const sponsoredCard = await readFile(new URL('src/components/SponsoredFeedCard.tsx', root), 'utf8');
+const feedAdsCss = await readFile(new URL('src/styles/feed-ads.css', root), 'utf8');
+const viewerCss = await readFile(new URL('src/styles/photo-viewer.css', root), 'utf8');
+const privatePhoto = await readFile(new URL('src/components/PrivatePhoto.tsx', root), 'utf8');
+const socialInteractionsBrowser = await readFile(new URL('tests/browser-social-interactions.mjs', root), 'utf8');
+assert.equal(migrationFiles.filter(f => f.endsWith('.sql')).length, 29, 'Migration count must stay in sync with the backend docs.');
+for (const marker of [
+  'create table public.social_post_saves', 'create table public.social_post_hides', 'create table public.social_author_mutes',
+  'create table public.feed_ad_campaigns', 'create table public.ad_reduction_entitlements',
+  "surfaces <@ array['discover','news','markets','sponsor']::text[]", "label in ('Sponsored','Promoted')",
+  "check(tier in ('plus','premium'))", 'author_handle', 'edited_at', 'parent_id', "'social_comment'",
+  'create policy verified_device_required on public.social_post_saves', 'create policy verified_device_required on public.feed_ad_campaigns',
+  'revoke all on public.social_post_saves,public.social_post_hides,public.social_author_mutes,public.feed_ad_campaigns,public.ad_reduction_entitlements from public,anon,authenticated',
+  'grant all on public.social_post_saves,public.social_post_hides,public.social_author_mutes,public.feed_ad_campaigns,public.ad_reduction_entitlements to service_role',
+  'create or replace function public.set_social_post_save', 'create or replace function public.set_social_post_hide',
+  'create or replace function public.set_social_author_mute', 'create or replace function public.update_social_post',
+  'create or replace function public.delete_social_post', 'create or replace function public.read_feed_ads',
+  'v_parent_author', "v_tier='premium' then v_every:=10;v_max:=0", "v_tier='plus' then v_every:=10;v_max:=1",
+  "create or replace function public.create_social_comment(p_user_id uuid,p_post_id uuid,p_body text,p_parent_id uuid)",
+]) assert.ok(socialInteractionsMigration.includes(marker), `Missing social interactions migration marker: ${marker}`);
+for (const action of ['set_social_post_save','set_social_post_hide','set_social_author_mute','update_social_post','delete_social_post','get_feed_ads']) assert.ok(productFunction.includes(`'${action}'`), `Missing social interaction API action: ${action}`);
+for (const marker of ['fetchFeedAds','normalizeFeedAdPolicy','FeedAdPolicy','FeedAdSurface','setSocialPostSave','setSocialPostHide','setSocialAuthorMute','updateSocialPost','deleteSocialPost','author_handle']) assert.ok(productService.includes(marker), `Missing social interaction client contract marker: ${marker}`);
+assert.ok(feedAdsLib.includes('placeFeedAds') && feedAdsLib.includes('useFeedAds') && feedAdsLib.includes('never before the first post'), 'Feed ad placement rules must keep ads between organic items only.');
+assert.ok(sponsoredCard.includes('Sponsored') && sponsoredCard.includes('Promoted') && sponsoredCard.includes('noopener noreferrer nofollow sponsored') && sponsoredCard.includes('sponsored-feed-label'), 'Sponsored cards must always be labelled and use safe external links.');
+assert.ok(communityWorkspace.includes("useFeedAds('news'") && communityWorkspace.includes("useFeedAds('markets'") && communityWorkspace.includes('placeFeedAds(audienceNews, newsAds)') && communityWorkspace.includes('placeFeedAds(campaigns, marketAds)'), 'News and Earn browse lists must place native ads.');
+assert.ok(communityWorkspace.includes("area === 'news' && !selectedNewsId") && communityWorkspace.includes("area === 'earn' && !selectedCampaignId"), 'Ad hooks must stay off while a news story or campaign detail is open.');
+assert.ok(sponsorScreen.includes("useFeedAds('sponsor'") && sponsorScreen.includes('placeFeedAds(filteredShowcase, showcaseAds)') && sponsorScreen.includes("enabled: tab === 'showcase'"), 'The sponsor showcase must place ads only while the showcase tab is active.');
+for (const cssName of [['feed-ads.css', feedAdsCss], ['photo-viewer.css', viewerCss]]) {
+  assert.ok(cssName[1].includes('var(--') && !/#[0-9a-fA-F]{3,8}\b/.test(cssName[1]) && !/rgba\(/.test(cssName[1]), `${cssName[0]} must be token-driven without raw colors.`);
+  assert.ok(!/(?:padding|gap|margin):[^;]*(?<![\d.])(?:[1-9]\d*(?:\.\d+)?(?:px|rem|em))/.test(cssName[1]), `${cssName[0]} must not use hardcoded spacing.`);
+}
+assert.ok(!socialComponent.includes('#d84b68'), 'Retired like color must be removed from social styles.');
+assert.ok(privatePhoto.includes('photo-viewer') && privatePhoto.includes('Zoom in') && privatePhoto.includes('Zoom out') && privatePhoto.includes('Reset zoom') && privatePhoto.includes('SWIPE_DISMISS_PX'), 'The full-screen viewer must offer zoom controls and swipe dismissal.');
+assert.ok(socialComponent.includes("You're offline. Check your connection.") && socialComponent.includes("Couldn't load posts. Try again.") && socialComponent.includes('No posts to show.') && socialComponent.includes('See more') && socialComponent.includes('Send report'), 'Social feed states and report copy must follow FEED_RULES and MICROCOPY_RULES.');
+assert.ok(deployScript.includes('20261224040000') && deployScript.includes("'social_interactions_and_feed_ads'"), 'Deployment guards must cover the social interactions and feed ads migration.');
+assert.ok(databaseScript.includes('read_feed_ads') && databaseScript.includes('blocked members cannot reply to each other') && databaseScript.includes('Premium tier shows no cards') && databaseScript.includes('browser cannot call the ad policy RPC'), 'Database tests must cover social interactions and feed ad policy.');
+assert.ok(denoTasks.includes('tests/browser-social-interactions.mjs') && androidCi.includes('tests/browser-social-interactions.mjs') && socialInteractionsBrowser.includes('Sponsored') && socialInteractionsBrowser.includes('Replies') && socialInteractionsBrowser.includes("Couldn't like. Try again."), 'Social interactions browser coverage must run locally and in CI.');
 
 console.log(`Static verification passed: ${svgFiles.length} Figma import screens, Capacitor Android configuration and no-PWA checks, ${configuredFunctions.length} configured Edge Functions, safe public feeds, proposal interest/report forms, requester consent UI, provider-owned proposal listing and audited contact access, idempotent privacy-rights intake, Sponsor Portal showcase/review separation, Supabase client guardrails, SQL/RLS/idempotency/audit markers.`);

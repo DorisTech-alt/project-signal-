@@ -1,6 +1,6 @@
 import { authenticateRequest, handleError, HttpError, isOptions, jsonResponse, parseJsonObject, requirePost, sha256 } from '../_shared/http.ts';
 
-const targetTypes = new Set(['need', 'provider', 'proposal', 'pilot', 'service_listing', 'community', 'community_post', 'news_article', 'earning_campaign', 'crypto_campaign', 'social_post']);
+const targetTypes = new Set(['need', 'provider', 'proposal', 'pilot', 'service_listing', 'community', 'community_post', 'news_article', 'earning_campaign', 'crypto_campaign', 'social_post', 'social_comment']);
 const reasonCodes = new Set(['privacy', 'misleading_terms', 'harassment', 'safety', 'spam', 'other']);
 
 Deno.serve(async (req: Request) => {

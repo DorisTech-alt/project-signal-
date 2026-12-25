@@ -58,7 +58,7 @@ async function handleProductRequest(req: Request): Promise<Response> {
     const body = await parseJsonObject(req);
     const action = text(body.action, 2, 60, 'Action');
     const caller = admin as any;
-    const supportedActions = new Set(["get_account_access", "get_operations_queue", "review_privacy_request", "manage_account_access", "record_account_verification", "create_service_listing", "manage_owned_service_listing", "create_service_inquiry", "get_my_service_inquiries", "send_service_message", "update_service_inquiry_status", "submit_service_review", "review_service_review", "review_service_listing", "create_community", "publish_community", "join_community", "leave_community", "request_community_occupation_access", "get_my_community_occupation_access", "review_community_occupation_request", "moderate_community_post", "moderate_community_member", "create_community_post", "submit_news", "resubmit_news_submission", "review_news_submission", "revise_news_article", "create_campaign", "review_earning_campaign", "get_my_age_status", "apply_campaign", "submit_campaign_evidence", "submit_campaign_appeal", "review_campaign_appeal", "review_campaign_application", "review_campaign_evidence", "confirm_campaign_funding", "get_reward_balance", "request_payout", "review_payout", "create_crypto_campaign", "set_crypto_campaign_status", "get_product_review_queue", "unblock_user", "block_user_from_post", "block_user", "create_social_post", "set_social_post_like", "create_social_comment", "set_user_follow", "get_social_profile", "get_social_comments", "get_social_connections", "get_student_verification", "start_student_verification", "reserve_student_verification_document", "complete_student_verification_document", "submit_student_verification", "withdraw_student_verification", "get_student_verification_queue", "read_student_verification_document", "review_student_verification", "get_sponsor_workspace", "save_sponsor_profile", "create_sponsor_request", "get_sponsor_review_queue", "review_sponsor_request", "get_news_reporter_status", "apply_news_reporter", "get_news_reporter_queue", "review_news_reporter", "get_profile_details", "save_profile_details", "save_profile_photo", "get_profile_photo"]);
+    const supportedActions = new Set(["get_account_access", "get_operations_queue", "review_privacy_request", "manage_account_access", "record_account_verification", "create_service_listing", "manage_owned_service_listing", "create_service_inquiry", "get_my_service_inquiries", "send_service_message", "update_service_inquiry_status", "submit_service_review", "review_service_review", "review_service_listing", "create_community", "publish_community", "join_community", "leave_community", "request_community_occupation_access", "get_my_community_occupation_access", "review_community_occupation_request", "moderate_community_post", "moderate_community_member", "create_community_post", "submit_news", "resubmit_news_submission", "review_news_submission", "revise_news_article", "create_campaign", "review_earning_campaign", "get_my_age_status", "apply_campaign", "submit_campaign_evidence", "submit_campaign_appeal", "review_campaign_appeal", "review_campaign_application", "review_campaign_evidence", "confirm_campaign_funding", "get_reward_balance", "request_payout", "review_payout", "create_crypto_campaign", "set_crypto_campaign_status", "get_product_review_queue", "unblock_user", "block_user_from_post", "block_user", "create_social_post", "set_social_post_like", "create_social_comment", "set_user_follow", "get_social_profile", "get_social_comments", "get_social_connections", "set_social_post_save", "set_social_post_hide", "set_social_author_mute", "update_social_post", "delete_social_post", "get_feed_ads", "get_student_verification", "start_student_verification", "reserve_student_verification_document", "complete_student_verification_document", "submit_student_verification", "withdraw_student_verification", "get_student_verification_queue", "read_student_verification_document", "review_student_verification", "get_sponsor_workspace", "save_sponsor_profile", "create_sponsor_request", "get_sponsor_review_queue", "review_sponsor_request", "get_news_reporter_status", "apply_news_reporter", "get_news_reporter_queue", "review_news_reporter", "get_profile_details", "save_profile_details", "save_profile_photo", "get_profile_photo"]);
     if (!supportedActions.has(action)) throw new HttpError(400, 'We could not complete that request.');
     const staffActions = new Set(['get_product_review_queue','get_operations_queue','record_account_verification','review_privacy_request','manage_account_access','review_service_review','review_service_listing','create_community','publish_community','review_community_occupation_request','moderate_community_post','moderate_community_member','review_news_submission','revise_news_article','review_earning_campaign','review_campaign_appeal','review_campaign_application','review_campaign_evidence','confirm_campaign_funding','review_payout','create_crypto_campaign','set_crypto_campaign_status','get_student_verification_queue','read_student_verification_document','review_student_verification','get_sponsor_review_queue','review_sponsor_request','get_news_reporter_queue','review_news_reporter']);
     if (staffActions.has(action)) { requireStaffSession(roles, aal); await consumeLimit(admin, `user:${user.id}`, 'api:admin'); }
@@ -740,9 +740,64 @@ async function handleProductRequest(req: Request): Promise<Response> {
       await requireAdultVerified(admin, user.id);
       const postId = uuid(body.postId, 'Post');
       const commentBody = text(body.body, 1, 1000, 'Comment');
-      const { data, error } = await caller.rpc('create_social_comment', { p_user_id: user.id, p_post_id: postId, p_body: commentBody });
-      if (error) throw new HttpError(error.code === '42501' ? 403 : error.code === 'P0001' ? 429 : 409, 'Your comment could not be published.');
+      const parentId = body.parentId == null || body.parentId === '' ? null : uuid(body.parentId, 'Reply');
+      const { data, error } = await caller.rpc('create_social_comment', { p_user_id: user.id, p_post_id: postId, p_body: commentBody, p_parent_id: parentId });
+      if (error) throw new HttpError(error.code === '42501' ? 403 : error.code === 'P0001' ? 429 : error.code === '22023' ? 400 : 409, 'Your comment could not be published.');
       return jsonResponse({ data, message: 'Your comment was added.' }, 201, req);
+    }
+
+    if (action === 'set_social_post_save') {
+      await requireAdultVerified(admin, user.id);
+      const postId = uuid(body.postId, 'Post');
+      if (typeof body.saved !== 'boolean') throw new HttpError(400, 'Choose whether to save this post.');
+      const { data, error } = await caller.rpc('set_social_post_save', { p_user_id: user.id, p_post_id: postId, p_saved: body.saved });
+      if (error) throw new HttpError(error.code === '42501' ? 403 : error.code === 'P0002' ? 404 : 409, 'This post cannot be saved right now.');
+      return jsonResponse({ data }, 200, req);
+    }
+
+    if (action === 'set_social_post_hide') {
+      await requireAdultVerified(admin, user.id);
+      const postId = uuid(body.postId, 'Post');
+      if (typeof body.hidden !== 'boolean') throw new HttpError(400, 'Choose whether to hide this post.');
+      const { data, error } = await caller.rpc('set_social_post_hide', { p_user_id: user.id, p_post_id: postId, p_hidden: body.hidden });
+      if (error) throw new HttpError(error.code === '42501' ? 403 : error.code === 'P0002' ? 404 : 409, 'This post cannot be hidden right now.');
+      return jsonResponse({ data }, 200, req);
+    }
+
+    if (action === 'set_social_author_mute') {
+      await requireAdultVerified(admin, user.id);
+      const targetId = uuid(body.userId, 'Profile');
+      if (typeof body.muted !== 'boolean') throw new HttpError(400, 'Choose whether to mute this account.');
+      const { data, error } = await caller.rpc('set_social_author_mute', { p_user_id: user.id, p_author_id: targetId, p_muted: body.muted });
+      if (error) throw new HttpError(error.code === '42501' ? 403 : error.code === '22023' ? 400 : error.code === 'P0002' ? 404 : 409, 'This account cannot be muted right now.');
+      return jsonResponse({ data }, 200, req);
+    }
+
+    if (action === 'update_social_post') {
+      await requireAdultVerified(admin, user.id);
+      const postId = uuid(body.postId, 'Post');
+      const postBody = text(body.body ?? '', 0, 2400, 'Post');
+      const { data, error } = await caller.rpc('update_social_post', { p_user_id: user.id, p_post_id: postId, p_body: postBody });
+      if (error) throw new HttpError(error.code === '42501' ? 403 : error.code === '22023' ? 400 : error.code === 'P0002' ? 404 : 409, 'Your post could not be updated.');
+      return jsonResponse({ data, message: 'Your post has been updated.' }, 200, req);
+    }
+
+    if (action === 'delete_social_post') {
+      await requireAdultVerified(admin, user.id);
+      const postId = uuid(body.postId, 'Post');
+      const { data, error } = await caller.rpc('delete_social_post', { p_user_id: user.id, p_post_id: postId });
+      if (error) throw new HttpError(error.code === '42501' ? 403 : error.code === 'P0002' ? 404 : 409, 'Your post could not be deleted.');
+      return jsonResponse({ data, message: 'Your post has been deleted.' }, 200, req);
+    }
+
+    if (action === 'get_feed_ads') {
+      const surface = text(body.surface, 3, 12, 'Ad placement');
+      if (!['discover', 'news', 'markets', 'sponsor'].includes(surface)) throw new HttpError(400, 'That ad placement is not available.');
+      const limit = body.limit == null ? 5 : Number(body.limit);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 10) throw new HttpError(400, 'Choose a valid ad limit.');
+      const { data, error } = await caller.rpc('read_feed_ads', { p_user_id: user.id, p_surface: surface, p_limit: limit });
+      if (error) throw new HttpError(error.code === '42501' ? 403 : error.code === '22023' ? 400 : error.code === 'P0002' ? 404 : 409, 'Sponsored placements could not be loaded.');
+      return jsonResponse({ data }, 200, req);
     }
 
     if (action === 'set_user_follow') {
@@ -800,7 +855,7 @@ async function handleProductRequest(req: Request): Promise<Response> {
 
     if (action === 'get_social_comments') {
       const postId = uuid(body.postId, 'Post');
-      const { data, error } = await caller.from('social_comments').select('id,post_id,author_id,body,created_at').eq('post_id', postId).eq('status', 'published').order('created_at', { ascending: true }).limit(100);
+      const { data, error } = await caller.from('social_comments').select('id,post_id,author_id,parent_id,body,created_at').eq('post_id', postId).eq('status', 'published').order('created_at', { ascending: true }).limit(100);
       if (error) throw new Error('Comments could not be loaded.');
       const blocked = await caller.from('user_blocks').select('blocker_id,blocked_id').or(`blocker_id.eq.${user.id},blocked_id.eq.${user.id}`).limit(200);
       if (blocked.error) throw new Error('Comment visibility could not be checked.');

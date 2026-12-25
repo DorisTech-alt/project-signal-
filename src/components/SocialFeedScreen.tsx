@@ -1,16 +1,32 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import type { User } from '@supabase/supabase-js';
-import { ArrowLeft, Heart, MessageCircle, Users, UserPlus, UserCheck, Send, RefreshCw, Flag, Store } from 'lucide-react';
+import { Share } from '@capacitor/share';
+import { ArrowLeft, Bookmark, Heart, MessageCircle, MoreHorizontal, RefreshCw, Send, Share2, Store, UserCheck, UserPlus, Users, X } from 'lucide-react';
 import '../styles/social.css';
 import { submitReport, type ReportReasonCode } from '../services/reportApi';
 import { messagingAction } from '../services/messagingApi';
 import { supabase } from '../lib/supabase';
 import PrivatePhoto from './PrivatePhoto';
-import { fetchSocialPosts, fetchSocialProfile, fetchSocialComments, fetchSocialConnections, productAction, type SocialPost, type SocialProfile } from '../services/productApi';
+import SponsoredFeedCard from './SponsoredFeedCard';
+import { placeFeedAds, useFeedAds } from '../lib/feedAds';
+import { createSocialComment, deleteSocialPost, fetchSocialComments, fetchSocialConnections, fetchSocialPosts, fetchSocialProfile, productAction, setSocialAuthorMute, setSocialPostHide, setSocialPostSave, updateSocialPost, type SocialComment, type SocialPost, type SocialProfile } from '../services/productApi';
 
-type Comment = { id:string; author_id:string; body:string; created_at:string; profiles:{display_name:string|null}|null };
 type Connection = { id:string; display_name:string };
 function relationshipLabel(value:string){return ({single:'Single',in_a_relationship:'In a relationship',engaged:'Engaged',married:'Married',prefer_not_to_say:'Prefer not to say'} as Record<string,string>)[value]??value;}
+function formatCount(value:number){return value<1000?String(value):`${(value/1000).toFixed(1)}k`;}
+function relativeTime(value:string){
+ const date=new Date(value);
+ if(Number.isNaN(date.getTime()))return '';
+ const diff=Date.now()-date.getTime();
+ const minutes=Math.floor(diff/60000);
+ if(minutes<1)return 'Just now';
+ if(minutes<60)return `${minutes}m`;
+ if(date.toDateString()===new Date(Date.now()-86400000).toDateString())return 'Yesterday';
+ if(diff<86400000)return `${Math.floor(diff/3600000)}h`;
+ return date.toLocaleDateString(undefined,date.getFullYear()===new Date().getFullYear()?{day:'numeric',month:'short'}:{day:'numeric',month:'short',year:'numeric'});
+}
+const reasonOptions=<><option value="privacy">Privacy concern</option><option value="misleading_terms">Misleading information</option><option value="harassment">Harassment</option><option value="safety">Safety concern</option><option value="spam">Spam</option><option value="other">Other</option></>;
 type SocialFeedScreenProps = { user: User | null; noticeTarget?: { type: 'profile' | 'post'; id: string } | null; onAccount: () => void };
 export default function SocialFeedScreen({ user, noticeTarget = null, onAccount }: SocialFeedScreenProps) {
  const [posts,setPosts]=useState<SocialPost[]>([]);
@@ -18,9 +34,15 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
  const [selectedProfile,setSelectedProfile]=useState('');
  const [connections,setConnections]=useState<Connection[]>([]);
  const [connectionKind,setConnectionKind]=useState<'followers'|'following'|''>('');
- const [comments,setComments]=useState<Record<string,Comment[]>>({});
+ const [comments,setComments]=useState<Record<string,SocialComment[]>>({});
+ const [commentsLoading,setCommentsLoading]=useState(false);
  const [commentOpen,setCommentOpen]=useState('');
- const [commentDraft,setCommentDraft]=useState('');
+ const [commentDrafts,setCommentDrafts]=useState<Record<string,string>>({});
+ const [replyTarget,setReplyTarget]=useState<string|null>(null);
+ const [replyDraft,setReplyDraft]=useState('');
+ const [commentReport,setCommentReport]=useState<{postId:string;commentId:string}|null>(null);
+ const [commentReportReason,setCommentReportReason]=useState<ReportReasonCode>('other');
+ const [commentReportDetails,setCommentReportDetails]=useState('');
  const [postDraft,setPostDraft]=useState('');
  const [postPhoto,setPostPhoto]=useState<File|null>(null);
  const photoInput=useRef<HTMLInputElement>(null);
@@ -30,80 +52,263 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
  const [message,setMessage]=useState('');
  const [adultVerified,setAdultVerified]=useState(false);
  const [followingFeed,setFollowingFeed]=useState(false);
+ const [offline,setOffline]=useState(!navigator.onLine);
+ const [menuOpen,setMenuOpen]=useState('');
+ const [postError,setPostError]=useState<{postId:string;text:string}|null>(null);
  const [reportPostId,setReportPostId]=useState('');
  const [reportReason,setReportReason]=useState<ReportReasonCode>('other');
  const [reportDetails,setReportDetails]=useState('');
+ const [editingPost,setEditingPost]=useState('');
+ const [editDraft,setEditDraft]=useState('');
+ const [deletingPost,setDeletingPost]=useState('');
+  const [expandedPosts,setExpandedPosts]=useState<Record<string,boolean>>({});
+ const sharedPostHandled=useRef(false);
+ const discoverAds=useFeedAds('discover',user,{enabled:!selectedProfile&&!followingFeed});
  const load=async()=>{
   if(!user)return;
   setLoading(true);setError('');
   try{
    const [feed,age]=await Promise.all([fetchSocialPosts(followingFeed),productAction<{data:{adultVerified:boolean}}>({action:'get_my_age_status'})]);
    setPosts(feed);setAdultVerified(Boolean(age.data?.adultVerified));
-  }catch(e){setError(!navigator.onLine?'You’re offline. Connect to the internet to refresh the feed.':e instanceof Error?e.message:'The social feed could not be loaded.');}
+  }catch{setError(!navigator.onLine?"You're offline. Check your connection.":"Couldn't load posts. Try again.");}
   finally{setLoading(false);}
  };
  useEffect(()=>{setPosts([]);setProfile(null);setSelectedProfile('');setComments({});setConnectionKind('');if(user)void load();else setLoading(false);},[user?.id,followingFeed]);
  useEffect(()=>{if(!user)return;const online=()=>{if(!document.hidden)void load();};window.addEventListener('online',online);return()=>window.removeEventListener('online',online);},[user?.id,followingFeed]);
- useEffect(()=>{if(noticeTarget?.type==='profile')setSelectedProfile(noticeTarget.id);else if(noticeTarget?.type==='post'){setSelectedProfile('');setCommentOpen(noticeTarget.id);void fetchSocialComments(noticeTarget.id).then(rows=>setComments(current=>({...current,[noticeTarget.id]:rows}))).catch(e=>setError(e instanceof Error?e.message:'Comments could not be loaded.'));document.getElementById(`social-post-${noticeTarget.id}`)?.scrollIntoView({behavior:'smooth',block:'center'});}},[noticeTarget?.type,noticeTarget?.id,posts.length]);
+ useEffect(()=>{const update=()=>setOffline(!navigator.onLine);window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update);};},[]);
+ useEffect(()=>{if(noticeTarget?.type==='profile')setSelectedProfile(noticeTarget.id);else if(noticeTarget?.type==='post'){setSelectedProfile('');setCommentOpen(noticeTarget.id);void fetchSocialComments(noticeTarget.id).then(rows=>setComments(current=>({...current,[noticeTarget.id]:rows}))).catch(e=>setError(e instanceof Error?e.message:"Couldn't load comments. Try again."));document.getElementById(`social-post-${noticeTarget.id}`)?.scrollIntoView({behavior:'smooth',block:'center'});}},[noticeTarget?.type,noticeTarget?.id,posts.length]);
+ // A shared ?post= link scrolls straight to the referenced post once the feed is ready.
+ useEffect(()=>{
+  if(sharedPostHandled.current||loading||!posts.length)return;
+  const sharedId=new URLSearchParams(window.location.search).get('post');
+  if(!sharedId||!posts.some(post=>post.id===sharedId))return;
+  sharedPostHandled.current=true;
+  setSelectedProfile('');
+  const element=document.getElementById(`social-post-${sharedId}`);
+  element?.scrollIntoView({behavior:'smooth',block:'center'});
+  element?.focus({preventScroll:true});
+ },[loading,posts]);
+ // Close the comment sheet if its post leaves the feed.
+ useEffect(()=>{if(commentOpen&&!loading&&!posts.some(post=>post.id===commentOpen))setCommentOpen('');},[commentOpen,loading,posts]);
+ // The sheet is keyboard dismissible, locks page scrolling and focuses its composer.
+ useEffect(()=>{
+  if(!commentOpen)return;
+  const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape')setCommentOpen('');};
+  window.addEventListener('keydown',onKey);
+  const previousOverflow=document.body.style.overflow;
+  document.body.style.overflow='hidden';
+  document.querySelector<HTMLInputElement>('.social-sheet-form input')?.focus({preventScroll:true});
+  return()=>{window.removeEventListener('keydown',onKey);document.body.style.overflow=previousOverflow;};
+ },[commentOpen]);
+ // The post overflow menu closes on an outside press or Escape.
+ useEffect(()=>{
+  if(!menuOpen)return;
+  const onPointerDown=(event:MouseEvent)=>{if(!(event.target instanceof Element)||!event.target.closest('.social-post-menu-wrap'))setMenuOpen('');};
+  const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape')setMenuOpen('');};
+  document.addEventListener('mousedown',onPointerDown);
+  window.addEventListener('keydown',onKey);
+  return()=>{document.removeEventListener('mousedown',onPointerDown);window.removeEventListener('keydown',onKey);};
+ },[menuOpen]);
  useEffect(()=>{
   if(!selectedProfile){setProfile(null);return;}
   let active=true;
-  fetchSocialProfile(selectedProfile).then(value=>{if(active)setProfile(value);}).catch(e=>{if(active)setError(e instanceof Error?e.message:'Profile unavailable.');});
+  fetchSocialProfile(selectedProfile).then(value=>{if(active)setProfile(value);}).catch(e=>{if(active)setError(e instanceof Error?e.message:"Couldn't load the profile. Try again.");});
   return()=>{active=false;};
  },[selectedProfile]);
  useEffect(()=>{
   if(!selectedProfile||!connectionKind){setConnections([]);return;}
   let active=true;
-  fetchSocialConnections(selectedProfile,connectionKind).then(value=>{if(active)setConnections(value);}).catch(e=>{if(active)setError(e instanceof Error?e.message:'Connections unavailable.');});
+  fetchSocialConnections(selectedProfile,connectionKind).then(value=>{if(active)setConnections(value);}).catch(e=>{if(active)setError(e instanceof Error?e.message:"Couldn't load connections. Try again.");});
   return()=>{active=false;};
  },[selectedProfile,connectionKind]);
  const visiblePosts=useMemo(()=>posts.filter(post=>!selectedProfile||post.author_id===selectedProfile),[posts,selectedProfile]);
+ const placements=useMemo(()=>placeFeedAds(visiblePosts,discoverAds),[visiblePosts,discoverAds]);
  const submitPost=async(e:FormEvent)=>{
   e.preventDefault();if((!postDraft.trim()&&!postPhoto)||busy)return;
   setBusy(true);setError('');setMessage('');
   try{
    let mediaId:string|undefined;
    if(postPhoto){
-    if(!supabase)throw new Error('Photo uploads are unavailable. Please try again later.');
+    if(!supabase)throw new Error("Photo uploads are unavailable right now. Try again later.");
     const reserved=await messagingAction<{id:string;path:string;token:string}>({action:'reserve_media',purpose:'social',mimeType:postPhoto.type,size:postPhoto.size});
     const uploaded=await supabase.storage.from('app-photos').uploadToSignedUrl(reserved.path,reserved.token,postPhoto,{contentType:postPhoto.type,upsert:false});
-    if(uploaded.error)throw new Error('The photo could not be uploaded. Please try again.');
+    if(uploaded.error)throw new Error("Couldn't upload the photo. Try again.");
     await messagingAction({action:'complete_media',id:reserved.id});mediaId=reserved.id;
    }
    await productAction({action:'create_social_post',body:postDraft.trim(),...(mediaId?{mediaId}:{})});setPostDraft('');setPostPhoto(null);if(photoInput.current)photoInput.current.value='';setMessage('Your update has been published.');await load();
   }
-  catch(err){setError(err instanceof Error?err.message:'Your post could not be published.');}
+  catch(err){setError(err instanceof Error?err.message:"Couldn't publish your post. Try again.");}
   finally{setBusy(false);}
  };
+ // Like and save toggle immediately; a server failure reverts the change inline.
  const toggleLike=async(post:SocialPost)=>{
-  if(busy)return;setBusy(true);setError('');
-  try{const result=await productAction<{data:{liked:boolean;like_count:number}}>({action:'set_social_post_like',postId:post.id,liked:!post.liked_by_me});setPosts(rows=>rows.map(row=>row.id===post.id?{...row,liked_by_me:result.data.liked,like_count:result.data.like_count}:row));}
-  catch(err){setError(err instanceof Error?err.message:'Like could not be updated.');}
-  finally{setBusy(false);}
+  const previousLiked=post.liked_by_me,previousCount=post.like_count;
+  setPosts(rows=>rows.map(row=>row.id===post.id?{...row,liked_by_me:!previousLiked,like_count:Math.max(0,previousCount+(previousLiked?-1:1))}:row));
+  setPostError(current=>current?.postId===post.id?null:current);
+  try{
+   const result=await productAction<{data:{liked:boolean;like_count:number}}>({action:'set_social_post_like',postId:post.id,liked:!previousLiked});
+   setPosts(rows=>rows.map(row=>row.id===post.id?{...row,liked_by_me:result.data.liked,like_count:result.data.like_count}:row));
+  }catch{
+   setPosts(rows=>rows.map(row=>row.id===post.id?{...row,liked_by_me:previousLiked,like_count:previousCount}:row));
+   setPostError({postId:post.id,text:"Couldn't like. Try again."});
+  }
+ };
+ const toggleSave=async(post:SocialPost)=>{
+  const previous=Boolean(post.saved_by_me);
+  setPosts(rows=>rows.map(row=>row.id===post.id?{...row,saved_by_me:!previous}:row));
+  setPostError(current=>current?.postId===post.id?null:current);
+  try{await setSocialPostSave(post.id,!previous);}
+  catch{
+   setPosts(rows=>rows.map(row=>row.id===post.id?{...row,saved_by_me:previous}:row));
+   setPostError({postId:post.id,text:"Couldn't save. Try again."});
+  }
+ };
+ const copyText=async(text:string)=>{
+  try{await navigator.clipboard.writeText(text);return true;}
+  catch{
+   try{
+    const area=document.createElement('textarea');area.value=text;area.setAttribute('readonly','');area.style.position='fixed';area.style.opacity='0';
+    document.body.appendChild(area);area.select();const copied=document.execCommand('copy');document.body.removeChild(area);return copied;
+   }catch{return false;}
+  }
+ };
+ const postShareUrl=(post:SocialPost)=>`${window.location.origin}${window.location.pathname}?post=${encodeURIComponent(post.id)}#social`;
+ const sharePost=async(post:SocialPost)=>{
+  if(offline){setMessage("You're offline. Connect to the internet to share.");return;}
+  const url=postShareUrl(post);
+  try{await Share.share({title:'Project Signal',text:`${post.author_name||'Project Signal member'}: ${post.body.slice(0,140)}`,url});}
+  catch{const copied=await copyText(url);setMessage(copied?'Link copied':"Sharing isn't available here. Try again.");}
+ };
+ const copyLink=async(post:SocialPost)=>{
+  setMenuOpen('');
+  const copied=await copyText(postShareUrl(post));
+  setMessage(copied?'Link copied':'Couldn’t copy the link. Try again.');
  };
  const openComments=async(postId:string)=>{
   if(commentOpen===postId){setCommentOpen('');return;}
-  setCommentOpen(postId);
+  setCommentOpen(postId);setReplyTarget(null);setCommentReport(null);
   if(comments[postId])return;
+  setCommentsLoading(true);
   try{const rows=await fetchSocialComments(postId);setComments(current=>({...current,[postId]:rows}));}
-  catch(err){setError(err instanceof Error?err.message:'Comments could not be loaded.');}
+  catch(err){setError(err instanceof Error?err.message:"Couldn't load comments. Try again.");}
+  finally{setCommentsLoading(false);}
  };
- const submitComment=async(e:FormEvent,postId:string)=>{
-  e.preventDefault();if(!commentDraft.trim()||busy)return;
+ const submitComment=async(e:FormEvent)=>{
+  e.preventDefault();const postId=commentOpen;const body=(commentDrafts[postId]??'').trim();
+  if(!postId||!body||busy)return;
   setBusy(true);setError('');
-  try{await productAction({action:'create_social_comment',postId,body:commentDraft.trim()});setCommentDraft('');const rows=await fetchSocialComments(postId);setComments(current=>({...current,[postId]:rows}));setPosts(current=>current.map(row=>row.id===postId?{...row,comment_count:row.comment_count+1}:row));}
-  catch(err){setError(err instanceof Error?err.message:'Comment could not be added.');}
+  try{
+   await createSocialComment(postId,body);
+   setCommentDrafts(current=>({...current,[postId]:''}));
+   const rows=await fetchSocialComments(postId);
+   setComments(current=>({...current,[postId]:rows}));
+   setPosts(current=>current.map(row=>row.id===postId?{...row,comment_count:row.comment_count+1}:row));
+  }catch(err){setError(err instanceof Error?err.message:"Couldn't add your comment. Try again.");}
   finally{setBusy(false);}
  };
- const submitPostReport=async(e:FormEvent)=>{e.preventDefault();if(!reportPostId||busy)return;setBusy(true);setError('');try{await submitReport({targetType:'social_post',targetId:reportPostId,reasonCode:reportReason,details:reportDetails.trim()});setReportPostId('');setReportDetails('');setMessage('Thanks. Your report has been sent to the review team.');}catch(err){setError(err instanceof Error?err.message:'The report could not be sent.');}finally{setBusy(false);}};
- const blockProfile=async()=>{if(!profile||busy||!window.confirm('Block this account? Their posts and profile will be hidden from you.'))return;setBusy(true);setError('');try{await productAction({action:'block_user',userId:profile.id});setSelectedProfile('');setMessage('This account has been blocked.');await load();}catch(err){setError(err instanceof Error?err.message:'This account could not be blocked.');}finally{setBusy(false);}};
+ const submitReply=async(e:FormEvent,comment:SocialComment)=>{
+  e.preventDefault();const postId=commentOpen;const body=replyDraft.trim();
+  if(!postId||!body||busy)return;
+  setBusy(true);setError('');
+  try{
+   await createSocialComment(postId,body,comment.id);
+   setReplyTarget(null);setReplyDraft('');
+   const rows=await fetchSocialComments(postId);
+   setComments(current=>({...current,[postId]:rows}));
+   setPosts(current=>current.map(row=>row.id===postId?{...row,comment_count:row.comment_count+1}:row));
+  }catch(err){setError(err instanceof Error?err.message:"Couldn't add your reply. Try again.");}
+  finally{setBusy(false);}
+ };
+ const submitPostReport=async(e:FormEvent)=>{e.preventDefault();if(!reportPostId||busy)return;setBusy(true);setError('');try{await submitReport({targetType:'social_post',targetId:reportPostId,reasonCode:reportReason,details:reportDetails.trim()});setReportPostId('');setReportDetails('');setMessage('Thanks. Your report has been sent to the review team.');}catch(err){setError(err instanceof Error?err.message:"Couldn't send your report. Try again.");}finally{setBusy(false);}};
+ const submitCommentReport=async(e:FormEvent)=>{e.preventDefault();if(!commentReport||busy)return;setBusy(true);setError('');try{await submitReport({targetType:'social_comment',targetId:commentReport.commentId,reasonCode:commentReportReason,details:commentReportDetails.trim()});setCommentReport(null);setCommentReportDetails('');setMessage('Thanks. Your report has been sent to the review team.');}catch(err){setError(err instanceof Error?err.message:"Couldn't send your report. Try again.");}finally{setBusy(false);}};
+ const muteAuthor=async(post:SocialPost)=>{
+  setMenuOpen('');if(busy)return;
+  setBusy(true);setError('');
+  try{
+   await setSocialAuthorMute(post.author_id,true);
+   setPosts(rows=>rows.filter(row=>row.author_id!==post.author_id));
+   setMessage('You won’t see posts from this member.');
+  }catch(err){setError(err instanceof Error?err.message:"Couldn't mute this member. Try again.");}
+  finally{setBusy(false);}
+ };
+ const hidePost=async(post:SocialPost)=>{
+  setMenuOpen('');if(busy)return;
+  setBusy(true);setError('');
+  try{
+   await setSocialPostHide(post.id,true);
+   setPosts(rows=>rows.filter(row=>row.id!==post.id));
+   setMessage('This post is hidden from your feed.');
+  }catch(err){setError(err instanceof Error?err.message:"Couldn't hide this post. Try again.");}
+  finally{setBusy(false);}
+ };
+ const submitEdit=async(e:FormEvent,post:SocialPost)=>{
+  e.preventDefault();const body=editDraft.trim();
+  if(!body||busy)return;
+  setBusy(true);setError('');
+  try{
+   const result=await updateSocialPost(post.id,body);
+   setPosts(rows=>rows.map(row=>row.id===post.id?{...row,body:result.body??body,edited_at:result.edited_at??new Date().toISOString()}:row));
+   setEditingPost('');setMessage('Post updated.');
+  }catch(err){setError(err instanceof Error?err.message:"Couldn't update your post. Try again.");}
+  finally{setBusy(false);}
+ };
+ const confirmDelete=async(post:SocialPost)=>{
+  if(busy)return;
+  setBusy(true);setError('');
+  try{
+   await deleteSocialPost(post.id);
+   setPosts(rows=>rows.filter(row=>row.id!==post.id));
+   setDeletingPost('');setMessage('Post deleted.');
+  }catch(err){setError(err instanceof Error?err.message:"Couldn't delete your post. Try again.");}
+  finally{setBusy(false);}
+ };
+ const blockProfile=async()=>{if(!profile||busy||!window.confirm('Block this account? Their posts and profile will be hidden from you.'))return;setBusy(true);setError('');try{await productAction({action:'block_user',userId:profile.id});setSelectedProfile('');setMessage('This account has been blocked.');await load();}catch(err){setError(err instanceof Error?err.message:"Couldn't block this account. Try again.");}finally{setBusy(false);}};
  const toggleFollow=async()=>{
   if(!profile||!user||busy)return;setBusy(true);setError('');
   try{const result=await productAction<{data:{following:boolean;followers_count:number}}>({action:'set_user_follow',userId:profile.id,following:!profile.is_following});setProfile(current=>current?{...current,is_following:result.data.following,followers_count:result.data.followers_count}:current);}
-  catch(err){setError(err instanceof Error?err.message:'Follow status could not be updated.');}
+  catch(err){setError(err instanceof Error?err.message:"Couldn't update the follow. Try again.");}
   finally{setBusy(false);}
  };
+ const renderPost=(post:SocialPost)=>{
+  const isOwn=post.author_id===user?.id;
+  return <article className="social-post-card" id={`social-post-${post.id}`} key={post.id} tabIndex={-1}>
+   <div className="social-post-header">
+    <button className="social-author" onClick={()=>setSelectedProfile(post.author_id)}><span className="social-avatar">{(post.author_name||'P').slice(0,1).toUpperCase()}</span><span><strong>{post.author_name||'Project Signal member'}</strong><small>{relativeTime(post.created_at)}{post.edited_at?' · Edited':''}</small></span></button>
+    <div className="social-post-menu-wrap">
+     <button type="button" className="icon-button social-post-menu-button" aria-label="Post options" aria-expanded={menuOpen===post.id} onClick={()=>setMenuOpen(menuOpen===post.id?'':post.id)}><MoreHorizontal size={18}/></button>
+     {menuOpen===post.id&&<div className="social-post-menu">
+      <button type="button" onClick={()=>void copyLink(post)}>Copy link</button>
+      {!isOwn&&<button type="button" onClick={()=>{setMenuOpen('');setReportPostId(post.id);setReportReason('other');setReportDetails('');}}>Report</button>}
+      {!isOwn&&<button type="button" disabled={busy} onClick={()=>void muteAuthor(post)}>Mute author</button>}
+      {!isOwn&&<button type="button" disabled={busy} onClick={()=>void hidePost(post)}>Hide post</button>}
+      {isOwn&&<button type="button" onClick={()=>{setMenuOpen('');setEditingPost(post.id);setEditDraft(post.body);setDeletingPost('');}}>Edit</button>}
+      {isOwn&&<button type="button" onClick={()=>{setMenuOpen('');setDeletingPost(post.id);setEditingPost('');}}>Delete</button>}
+     </div>}
+    </div>
+   </div>
+   <p className="social-post-body">{post.body.slice(0,1200)}{post.body.length>1200&&!expandedPosts[post.id]&&<button type="button" className="see-more-button" onClick={()=>{setExpandedPosts(p=>({...p,[post.id]:true}));}}>… See more</button>}{post.body.length>1200&&expandedPosts[post.id]&&post.body}</p>
+   {post.media_id&&<PrivatePhoto id={post.media_id} social/>}
+   {postError?.postId===post.id&&<p className="social-post-inline-error" role="alert">{postError.text}</p>}
+   <div className="social-post-actions">
+    <button disabled={!adultVerified||isOwn||offline} aria-pressed={post.liked_by_me} className={post.liked_by_me?'liked':''} onClick={()=>void toggleLike(post)}><Heart size={17}/>{post.liked_by_me?'Liked':'Like'}{post.like_count>0?` · ${formatCount(post.like_count)}`:''}</button>
+    <button disabled={!adultVerified||offline} aria-haspopup="dialog" onClick={()=>void openComments(post.id)}><MessageCircle size={17}/> Reply{post.comment_count>0?` · ${formatCount(post.comment_count)}`:''}</button>
+    <button disabled={offline} onClick={()=>void sharePost(post)}><Share2 size={16}/> Share</button>
+    <button disabled={!adultVerified||offline} aria-pressed={Boolean(post.saved_by_me)} className={post.saved_by_me?'saved':''} onClick={()=>void toggleSave(post)}><Bookmark size={16} fill={post.saved_by_me?'currentColor':'none'}/>{post.saved_by_me?'Saved':'Save'}</button>
+   </div>
+   {reportPostId===post.id&&<form className="social-report-form" onSubmit={submitPostReport}><label>Why are you reporting this post?<select value={reportReason} onChange={e=>setReportReason(e.target.value as ReportReasonCode)}>{reasonOptions}</select></label><textarea value={reportDetails} onChange={e=>setReportDetails(e.target.value)} maxLength={2000} placeholder="Add details if helpful (optional)."/><div><button className="primary-button" disabled={busy}>Send report</button><button type="button" className="text-button" onClick={()=>setReportPostId('')}>Cancel</button></div></form>}
+   {editingPost===post.id&&<form className="social-post-edit" onSubmit={e=>void submitEdit(e,post)}>
+    <label>Edit your post<textarea value={editDraft} onChange={e=>setEditDraft(e.target.value)} maxLength={2400}/></label>
+    <div><button className="primary-button" disabled={busy||!editDraft.trim()||editDraft.trim()===post.body}>Save changes</button><button type="button" className="text-button" onClick={()=>setEditingPost('')}>Cancel</button></div>
+   </form>}
+   {deletingPost===post.id&&<div className="social-post-delete" role="alertdialog" aria-label="Delete this post?">
+    <p>Delete this post? This can’t be undone.</p>
+    <div><button type="button" className="social-delete-button" disabled={busy} onClick={()=>void confirmDelete(post)}>Delete</button><button type="button" className="text-button" onClick={()=>setDeletingPost('')}>Cancel</button></div>
+   </div>}
+  </article>;
+ };
  if(!user)return <section className="panel social-shell"><h2>Social</h2><p>Sign in to see posts.</p><button className="primary-button" onClick={onAccount}>Sign in</button></section>;
+ const sheetPost=commentOpen?posts.find(post=>post.id===commentOpen)??null:null;
+ const sheetComments=sheetPost?comments[sheetPost.id]??[]:[];
  return <section className="social-shell">
   <div className="social-toolbar">
    {!selectedProfile&&<div className="social-feed-tabs"><button type="button" className={!followingFeed?'active':''} onClick={()=>setFollowingFeed(false)}>Discover</button><button type="button" className={followingFeed?'active':''} onClick={()=>setFollowingFeed(true)}>Following</button></div>}
@@ -112,9 +317,10 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
     {!selectedProfile&&<button type="button" className="outline-button" onClick={()=>setSelectedProfile(user.id)}>My profile</button>}
    </div>
   </div>
-  {error&&<div className="product-status-message error social-feedback" role="alert">{error}{!loading&&<button type="button" className="text-button" onClick={()=>void load()}>Retry feed</button>}</div>}
+  {offline&&<div className="product-status-message error social-feedback" role="status">You're offline. Check your connection.<button type="button" className="text-button" disabled={loading||busy} onClick={()=>void load()}>Retry</button></div>}
+  {error&&<div className="product-status-message error social-feedback" role="alert">{error}{!loading&&<button type="button" className="text-button" onClick={()=>void load()}>Retry</button>}</div>}
   {message&&<div className="product-status-message" role="status">{message}</div>}
-  {!adultVerified&&<div className="social-notice">Verify your account to post, like, comment or follow.</div>}
+  {!adultVerified&&<div className="social-notice">Verify your account to post, like, reply or follow.</div>}
   {selectedProfile&&profile&&<section className="social-profile-card">
    <button className="text-button" onClick={()=>{setSelectedProfile('');setConnectionKind('');}}><ArrowLeft size={16}/> Back to feed</button>
    <div className="social-profile-main"><div className="social-avatar">{profile.photo_url?<img src={profile.photo_url} alt=""/>:(profile.display_name||'P').slice(0,1).toUpperCase()}</div><div><h3>{profile.display_name||'Project Signal member'}</h3>{profile.username&&<p className="social-profile-username">@{profile.username}</p>}<p>Member since {new Date(profile.created_at).toLocaleDateString()}</p>{profile.location_label&&<p className="social-profile-location">{profile.location_label}</p>}</div>{selectedProfile!==user.id&&<><button className="primary-button" disabled={busy||!adultVerified} onClick={()=>void toggleFollow()}>{profile.is_following?<><UserCheck size={16}/> Following</>:<><UserPlus size={16}/> Follow</>}</button><button className="outline-button" disabled={busy} onClick={()=>void blockProfile()}>Block</button></>}</div>
@@ -124,14 +330,43 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
    {connectionKind&&<div className="social-connections"><div className="social-section-heading"><h4>{connectionKind==='followers'?'Followers':'Following'}</h4><button className="text-button" onClick={()=>setConnectionKind('')}>Close</button></div>{connections.length?connections.map(person=><button key={person.id} className="social-connection" onClick={()=>{setConnectionKind('');setSelectedProfile(person.id);}}><span className="social-avatar small">{(person.display_name||'P').slice(0,1).toUpperCase()}</span>{person.display_name||'Project Signal member'}</button>):<p>No {connectionKind} to show yet.</p>}</div>}
   </section>}
   {!selectedProfile&&<details className="social-compose"><summary>Share an update</summary><form className="social-compose-form" onSubmit={submitPost}><textarea id="social-post-body" aria-label="Share an update" value={postDraft} onChange={e=>setPostDraft(e.target.value)} maxLength={2400} placeholder="Share something useful with the Project Signal community…" disabled={!adultVerified||busy}/><div className="social-compose-footer"><div className="social-compose-tools"><button type="button" className="outline-button" disabled={!adultVerified||busy} onClick={()=>photoInput.current?.click()}>Add photo</button><input ref={photoInput} id="social-post-photo" type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={!adultVerified||busy} onChange={e=>{const file=e.target.files?.[0];if(!file){setPostPhoto(null);return;}if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size<1||file.size>2097152){setError('Choose a JPEG, PNG or WebP photo up to 2 MB.');e.target.value='';setPostPhoto(null);return;}setError('');setPostPhoto(file);}}/>{postPhoto&&<span className="social-photo-ready">{postPhoto.name} <button type="button" className="text-button" onClick={()=>{setPostPhoto(null);if(photoInput.current)photoInput.current.value='';}}>Remove</button></span>}</div>{postDraft.length>=2200&&<span className="social-character-note">{postDraft.length}/2400 characters</span>}<button className="primary-button" type="submit" disabled={!adultVerified||busy||(!postDraft.trim()&&!postPhoto)}><Send size={16}/>{busy?'Publishing…':'Publish post'}</button></div></form></details>}
-  {loading?<div className="social-state" role="status"><span className="social-state-dot" aria-hidden="true"/><p>{selectedProfile?'Loading profile posts…':followingFeed?'Loading posts from people you follow…':'Loading Discover posts…'}</p></div>:!visiblePosts.length?<div className="social-state"><Users size={22}/><h3>{selectedProfile?'No posts yet':followingFeed?'No posts from people you follow yet':'Your community starts here'}</h3><p>{selectedProfile?'This member has not shared a post yet.':followingFeed?'Follow members to see their updates here.':'Be the first to share a useful update.'}</p>{!selectedProfile&&followingFeed&&<button type="button" className="text-button" onClick={()=>setFollowingFeed(false)}>Explore Discover</button>}</div>:<div className="social-feed">{visiblePosts.map(post=><article className="social-post-card" id={`social-post-${post.id}`} key={post.id}>
-   <button className="social-author" onClick={()=>setSelectedProfile(post.author_id)}><span className="social-avatar">{(post.author_name||'P').slice(0,1).toUpperCase()}</span><span><strong>{post.author_name||'Project Signal member'}</strong><small>{new Date(post.created_at).toLocaleString()}</small></span></button>
-   <p className="social-post-body">{post.body}</p>
-   {post.media_id&&<PrivatePhoto id={post.media_id} social/>}
-   <div className="social-post-actions"><button disabled={busy||!adultVerified||post.author_id===user.id} aria-pressed={post.liked_by_me} className={post.liked_by_me?'liked':''} onClick={()=>void toggleLike(post)}><Heart size={17} fill={post.liked_by_me?'currentColor':'none'}/>{post.liked_by_me?'Liked':'Like'} · {post.like_count}</button><button onClick={()=>void openComments(post.id)}><MessageCircle size={17}/> Comment · {post.comment_count}</button>{post.author_id!==user.id&&<button onClick={()=>{setReportPostId(post.id);setReportReason('other');setReportDetails('');}}><Flag size={16}/> Report</button>}</div>
-   {reportPostId===post.id&&<form className="social-report-form" onSubmit={submitPostReport}><label>Why are you reporting this post?<select value={reportReason} onChange={e=>setReportReason(e.target.value as ReportReasonCode)}><option value="privacy">Privacy concern</option><option value="misleading_terms">Misleading information</option><option value="harassment">Harassment</option><option value="safety">Safety concern</option><option value="spam">Spam</option><option value="other">Other</option></select></label><textarea value={reportDetails} onChange={e=>setReportDetails(e.target.value)} maxLength={2000} placeholder="Add details if helpful (optional)."/><div><button className="primary-button" disabled={busy}>Submit report</button><button type="button" className="text-button" onClick={()=>setReportPostId('')}>Cancel</button></div></form>}
-   {commentOpen===post.id&&<div className="social-comments">{(comments[post.id]??[]).map(comment=><div className="social-comment" key={comment.id}><strong>{comment.profiles?.display_name||'Project Signal member'}</strong><p>{comment.body}</p></div>)}<form onSubmit={e=>void submitComment(e,post.id)}><input value={commentDraft} onChange={e=>setCommentDraft(e.target.value)} maxLength={1000} placeholder="Write a respectful comment…" disabled={!adultVerified||busy}/><button className="primary-button" disabled={!adultVerified||busy||!commentDraft.trim()}>Send</button></form></div>}
-  </article>)}</div>}
+  {loading?<div className="social-feed" role="status" aria-label="Loading posts">{[0,1,2].map(index=><div className="social-post-card social-skeleton" key={index} aria-hidden="true"><div className="social-skeleton-avatar"/><div className="social-skeleton-lines"><span/><span/></div><div className="social-skeleton-actions"><span/><span/><span/></div></div>)}</div>:!visiblePosts.length?<div className="social-state" role="status"><Users size={22}/><h3>{selectedProfile?'No posts yet':followingFeed?'No posts from people you follow yet':'No posts to show.'}</h3>{selectedProfile?<button type="button" className="text-button" onClick={()=>setSelectedProfile('')}>Back to feed</button>:followingFeed?<button type="button" className="text-button" onClick={()=>setFollowingFeed(false)}>Explore Discover</button>:<button type="button" className="text-button" disabled={loading||busy} onClick={()=>void load()}>Refresh</button>}</div>:<div className="social-feed">{placements.map(entry=>entry.type==='item'?renderPost(entry.item):<SponsoredFeedCard key={entry.key} ad={entry.ad}/>)}</div>}
+  {!loading&&visiblePosts.length>0&&<p className="social-feed-end">You’re all caught up.</p>}
   <p className="social-footnote">Business updates are separate from reviewed service listings.</p>
+  {sheetPost&&createPortal(<div className="social-sheet-backdrop" onClick={()=>setCommentOpen('')}>
+   <section className="social-sheet" role="dialog" aria-modal="true" aria-label="Replies" onClick={event=>event.stopPropagation()}>
+    <header className="social-sheet-header">
+     <div className="social-sheet-post"><strong>{sheetPost.author_name||'Project Signal member'}</strong><span>{sheetPost.body.slice(0,120)}{sheetPost.body.length>120?'…':''}</span></div>
+     <button type="button" className="icon-button" aria-label="Close replies" onClick={()=>setCommentOpen('')}><X size={17}/></button>
+    </header>
+    <div className="social-sheet-comments">
+     {commentsLoading?<div className="social-sheet-skeleton" role="status" aria-label="Loading replies"><span/><span/><span/></div>
+      :sheetComments.some(comment=>!comment.parent_id)?sheetComments.filter(comment=>!comment.parent_id).map(comment=>{
+       const replies=sheetComments.filter(reply=>reply.parent_id===comment.id);
+       return <div className="social-comment" key={comment.id}>
+        <div className="social-comment-head"><strong>{comment.profiles?.display_name||'Project Signal member'}</strong><small>{relativeTime(comment.created_at)}</small></div>
+        <p>{comment.body}</p>
+        <div className="social-comment-actions">
+         <button type="button" className="text-button" disabled={!adultVerified||offline||busy} onClick={()=>{setReplyTarget(replyTarget===comment.id?null:comment.id);setReplyDraft('');}}>{replyTarget===comment.id?'Close reply':'Reply'}</button>
+         {comment.author_id!==user.id&&<button type="button" className="text-button" onClick={()=>{setCommentReport({postId:sheetPost.id,commentId:comment.id});setCommentReportReason('other');setCommentReportDetails('');}}>Report</button>}
+        </div>
+        {replyTarget===comment.id&&<form className="social-comment-reply" onSubmit={e=>void submitReply(e,comment)}>
+         <input aria-label="Write a reply" value={replyDraft} onChange={e=>setReplyDraft(e.target.value)} maxLength={1000} placeholder="Write a reply…" disabled={busy||offline}/>
+         <div><button className="primary-button" disabled={busy||offline||!replyDraft.trim()}>Reply</button><button type="button" className="text-button" onClick={()=>setReplyTarget(null)}>Cancel</button></div>
+        </form>}
+        {replies.map(reply=><div className="social-comment social-comment-reply-item" key={reply.id}>
+         <div className="social-comment-head"><strong>{reply.profiles?.display_name||'Project Signal member'}</strong><small>{relativeTime(reply.created_at)}</small></div>
+         <p>{reply.body}</p>
+        </div>)}
+       </div>;
+      }):<p className="social-sheet-empty">No replies yet.</p>}
+    </div>
+    {commentReport&&commentReport.postId===sheetPost.id&&<form className="social-report-form" onSubmit={submitCommentReport}><label>Why are you reporting this reply?<select value={commentReportReason} onChange={e=>setCommentReportReason(e.target.value as ReportReasonCode)}>{reasonOptions}</select></label><textarea value={commentReportDetails} onChange={e=>setCommentReportDetails(e.target.value)} maxLength={2000} placeholder="Add details if helpful (optional)."/><div><button className="primary-button" disabled={busy}>Send report</button><button type="button" className="text-button" onClick={()=>setCommentReport(null)}>Cancel</button></div></form>}
+    <form className="social-sheet-form" onSubmit={e=>void submitComment(e)}>
+     <input aria-label="Write a reply" value={commentDrafts[sheetPost.id]??''} onChange={e=>setCommentDrafts(current=>({...current,[sheetPost.id]:e.target.value}))} maxLength={1000} placeholder="Write a respectful reply…" disabled={!adultVerified||busy||offline}/>
+     <button className="primary-button" disabled={!adultVerified||busy||offline||!(commentDrafts[sheetPost.id]??'').trim()}>Reply</button>
+    </form>
+   </section>
+  </div>,document.body)}
  </section>;
 }

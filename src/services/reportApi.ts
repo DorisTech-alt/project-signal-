@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 
-export type ReportTargetType = 'need' | 'provider' | 'proposal' | 'pilot' | 'service_listing' | 'community' | 'community_post' | 'news_article' | 'earning_campaign' | 'crypto_campaign' | 'social_post';
+export type ReportTargetType = 'need' | 'provider' | 'proposal' | 'pilot' | 'service_listing' | 'community' | 'community_post' | 'news_article' | 'earning_campaign' | 'crypto_campaign' | 'social_post' | 'social_comment';
 export type ReportReasonCode = 'privacy' | 'misleading_terms' | 'harassment' | 'safety' | 'spam' | 'other';
 
 export type ReportSubmission = {

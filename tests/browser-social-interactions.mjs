@@ -1,0 +1,213 @@
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
+import {setupAuth, navigateTo} from './helpers/navigation.mjs';
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'npm:playwright@1.62.1');
+const root=fileURLToPath(new URL('../dist/',import.meta.url));
+const backend=process.env.VITE_SUPABASE_URL || 'https://gnzjjlwkzouppyrmxtoq.supabase.co';
+const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE || undefined,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+try{
+ const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,ignoreHTTPSErrors:true});
+ await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:'https://localhost'});
+ const user={id:'10000000-0000-4000-8000-000000000001',email:'interact@example.invalid',aud:'authenticated',role:'authenticated',email_confirmed_at:new Date().toISOString(),factors:[]};
+ const date=new Date().toISOString();
+ const mediaId='70000000-0000-4000-8000-000000000011';
+ const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5O0AAAAASUVORK5CYII=';
+ const authorIds=['20000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000004','20000000-0000-4000-8000-000000000005','20000000-0000-4000-8000-000000000006'];
+ const posts=[
+  {id:'71000000-0000-4000-8000-000000000001',author_id:authorIds[0],author_name:'Ada Fixer',author_handle:'ada_fixer',body:'A useful update with a community photo.',media_id:mediaId,created_at:date,edited_at:null,like_count:0,comment_count:0,liked_by_me:false,saved_by_me:false},
+  ...authorIds.slice(1).map((authorId,index)=>({id:`71000000-0000-4000-8000-00000000000${index+2}`,author_id:authorId,author_name:`Fixture author ${index+2}`,author_handle:`fixture_${index+2}`,body:`Useful community update number ${index+2} from a local member.`,media_id:null,created_at:date,edited_at:null,like_count:0,comment_count:0,liked_by_me:false,saved_by_me:false})),
+  {id:'71000000-0000-4000-8000-000000000006',author_id:user.id,author_name:'Fixture member',author_handle:'fixture_member',body:'My own post awaiting edits.',media_id:null,created_at:date,edited_at:null,like_count:0,comment_count:0,liked_by_me:false,saved_by_me:false},
+ ];
+ const adPolicy={tier:'free',every:5,max_ads:2,ads:[{id:'ad-1',sponsor_name:'Fixture Sponsor',headline:'A useful local service',body:'Learn how a reviewed local provider can help.',cta_label:'Learn more',destination_url:'https://example.invalid/fixture',label:'Sponsored'}]};
+ const news=[...Array(6)].map((_,index)=>({id:`72000000-0000-4000-8000-00000000000${index+1}`,title:`Fixture news story ${index+1} with a clear headline`,body:'This fixture story has enough context for the news list.',category_key:'Community',source_url:null,status:'published',published_at:date,updated_at:date,retraction_note:null,has_photo:false,audience:'regular'}));
+ const campaigns=[...Array(6)].map((_,index)=>({id:`73000000-0000-4000-8000-00000000000${index+1}`,title:`Fixture campaign ${index+1}`,description:'A fixture campaign with enough description.',campaign_type:'survey',eligibility:'Adults only please',evidence_instructions:'Submit survey evidence',reward_kobo:10000,max_participants:10,ends_at:date}));
+ const showcase=[...Array(6)].map((_,index)=>({id:`81000000-0000-4000-8000-00000000000${index+1}`,sponsor_name:`Fixture Sponsor ${index+1}`,benefactor_type:'Company',item_title:'Mathematics textbooks',quantity:'40 packs',institution_name:'Ikeja Senior Grammar School',state_name:'Lagos',category:'Books and supplies',support_type:'Textbooks',target_country:'Nigeria',currency:'NGN',estimated_value_kobo:15000000,status:'approved',published_at:date,fulfilled_at:null,has_photo:false}));
+ let failLike=false,failFeed=false,emptyFeed=false;
+ let comments=[],reports=[],likeCalls=0,saveCalls=0,commentCalls=[],editCalls=0,deleteCalls=0,muteCalls=0,hideCalls=0;
+ await context.route('https://localhost/**',route=>{const p=new URL(route.request().url()).pathname;return route.fulfill({path:path.resolve(root,'.'+(p==='/'?'/index.html':p))});});
+ await context.route(`${backend}/**`,async route=>{
+  const req=route.request(),url=new URL(req.url()),b=req.postData()&&req.headers()['content-type']?.includes('application/json')?JSON.parse(req.postData()):{};let data={data:[]},status=200;
+  if(url.pathname.endsWith('/device-access'))data={verified:true};
+  else if(url.pathname.endsWith('/auth/v1/user'))data=user;
+  else if(url.pathname.endsWith('/product-api')){
+   if(b.action==='get_account_access')data={data:{roles:['requester'],aal:'aal1'}};
+   else if(b.action==='get_my_age_status')data={data:{adultVerified:true}};
+   else if(b.action==='get_feed_ads')data={data:adPolicy};
+   else if(b.action==='set_social_post_like'){likeCalls++;if(failLike){status=503;data={error:'Like failed'};}else data={data:{liked:b.liked,like_count:b.liked?1:0}};}
+   else if(b.action==='set_social_post_save'){saveCalls++;data={data:{post_id:b.postId,saved:b.saved}};}
+   else if(b.action==='create_social_comment'){commentCalls.push(b);comments.push({id:`84000000-0000-4000-8000-0000000000${comments.length+10}`,post_id:b.postId,author_id:authorIds[1],parent_id:b.parentId??null,body:b.body,created_at:date,profiles:{display_name:'Fixture author 2'}});data={data:{id:'84000000-0000-4000-8000-000000000009',post_id:b.postId,parent_id:b.parentId??null}};}
+   else if(b.action==='get_social_comments')data={data:comments};
+   else if(b.action==='update_social_post'){editCalls++;data={data:{id:b.postId,body:b.body,edited_at:date}};}
+   else if(b.action==='delete_social_post'){deleteCalls++;data={data:{id:b.postId,status:'removed'}};}
+   else if(b.action==='set_social_author_mute'){muteCalls++;data={data:{author_id:b.userId,muted:b.muted}};}
+   else if(b.action==='set_social_post_hide'){hideCalls++;data={data:{post_id:b.postId,hidden:b.hidden}};}
+   else data={data:{}};
+  }else if(url.pathname.endsWith('/public-feed')){
+   if(b.feed==='social_post_feed'){if(failFeed){status=503;data={error:'Feed unavailable'};}else if(emptyFeed)data={data:[]};else data={data:posts};}
+   else if(b.feed==='news_feed')data={data:news};
+   else if(b.feed==='funded_campaign_feed')data={data:campaigns};
+   else if(b.feed==='sponsor_showcase_feed')data={data:showcase};
+  }else if(url.pathname.endsWith('/submit-report')){reports.push(b);data={persisted:true,data:{report_id:'85000000-0000-4000-8000-000000000001',status:'open',case_id:'86000000-0000-4000-8000-000000000001'}};}
+  else if(url.pathname.endsWith('/messaging-api')){if(b.action==='read_social_media')data={data:{url:png}};else data={data:{}};}
+  else if(url.pathname.includes('/rest/v1/'))data=[];
+  await route.fulfill({status,json:data});
+ });
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('https://localhost/#account');
+ await setupAuth(page,'user');
+ await navigateTo(page,'social');
+ await page.getByRole('button',{name:'Like',exact:true}).first().waitFor();
+
+ // Sponsored card sits between the fifth and sixth organic posts, visibly labelled.
+ const feedOrder=async selector=>page.evaluate(root=>[...document.querySelector(root).children].map(el=>el.className),selector);
+ await page.locator('.sponsored-feed-card').waitFor();
+ const socialOrder=await feedOrder('.social-feed');
+ assert.equal(socialOrder.filter(c=>c.includes('social-post-card')).length,6,'six organic posts render');
+ assert.equal(socialOrder.indexOf('sponsored-feed-card'),5,'the sponsored card follows the fifth organic post');
+ assert.equal(await page.locator('.sponsored-feed-label').textContent(),'Sponsored','the ad card carries its visible label');
+ assert.equal(await page.locator('.sponsored-feed-cta').getAttribute('href'),'https://example.invalid/fixture');
+
+ // Full-screen viewer: open, zoom, escape.
+ await page.getByRole('button',{name:'View photo',exact:true}).click();
+ await page.getByRole('img',{name:'Shared photo',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Open shared photo full screen'}).click();
+ await page.locator('.photo-viewer').waitFor();
+ await page.getByRole('button',{name:'Zoom in'}).click();
+ assert.ok((await page.locator('.photo-viewer-image').getAttribute('style')).includes('scale(1.25'),'zoom in scales the photo');
+ await page.getByRole('button',{name:'Reset zoom'}).click();
+ await page.keyboard.press('Escape');
+ await page.locator('.photo-viewer').waitFor({state:'detached'});
+
+ // Optimistic like with server failure reverting inline.
+ const firstCard=page.locator('.social-post-card').first();
+ await firstCard.getByRole('button',{name:'Like',exact:true}).click();
+ await firstCard.getByRole('button',{name:'Liked · 1',exact:true}).waitFor();
+ failLike=true;
+ await firstCard.getByRole('button',{name:'Liked · 1',exact:true}).click();
+ await firstCard.getByText("Couldn't like. Try again.",{exact:true}).waitFor();
+ await firstCard.getByRole('button',{name:'Liked · 1',exact:true}).waitFor();
+ failLike=false;
+ await firstCard.getByRole('button',{name:'Liked · 1',exact:true}).click();
+ await firstCard.getByRole('button',{name:'Like',exact:true}).waitFor();
+ await firstCard.getByText("Couldn't like. Try again.",{exact:true}).waitFor({state:'detached'});
+
+ // Save toggles through the save RPC.
+ await firstCard.getByRole('button',{name:'Save',exact:true}).click();
+ await firstCard.getByRole('button',{name:'Saved',exact:true}).waitFor();
+ assert.equal(saveCalls,1);
+
+ // Reply sheet: original post context, composer and nested reply.
+ await firstCard.getByRole('button',{name:/^Reply/}).click();
+ const sheet=page.locator('.social-sheet');
+ await sheet.waitFor();
+ assert.equal(await sheet.getAttribute('aria-label'),'Replies');
+ await sheet.getByLabel('Write a reply').fill('Useful tip, thanks.');
+ await sheet.locator('.social-sheet-form').getByRole('button',{name:'Reply',exact:true}).click();
+ await sheet.getByText('Useful tip, thanks.',{exact:true}).waitFor();
+ await sheet.locator('.social-comment-actions').getByRole('button',{name:'Reply',exact:true}).click();
+ await sheet.locator('.social-comment-reply input').fill('Replying to the tip.');
+ await sheet.locator('.social-comment-reply').getByRole('button',{name:'Reply',exact:true}).click();
+ await sheet.getByText('Replying to the tip.',{exact:true}).waitFor();
+ assert.equal(commentCalls.length,2,'comment and reply both go through the comment RPC');
+ assert.ok(!commentCalls[0].parentId,'top-level comments carry no parent');
+ assert.ok(commentCalls[1].parentId,'nested replies carry the parent comment id');
+ await page.keyboard.press('Escape');
+ await sheet.waitFor({state:'detached'});
+
+ // Report a reply through the moderation intake.
+ await firstCard.getByRole('button',{name:/^Reply/}).click();
+ await sheet.waitFor();
+ await sheet.locator('.social-comment-actions').getByRole('button',{name:'Report',exact:true}).click();
+ await sheet.getByText('Why are you reporting this reply?').waitFor();
+ await sheet.getByRole('button',{name:'Send report',exact:true}).click();
+ await page.getByText('Thanks. Your report has been sent to the review team.').waitFor();
+ assert.equal(reports.at(-1).targetType,'social_comment');
+ await page.keyboard.press('Escape');
+ await sheet.waitFor({state:'detached'});
+
+ // Edit and delete an own post while the full feed is still on screen.
+ const ownCard=page.locator('#social-post-71000000-0000-4000-8000-000000000006');
+ await ownCard.evaluate(el=>el.scrollIntoView({block:'center'}));
+ await ownCard.locator('.social-post-menu-button').click();
+ await page.getByRole('button',{name:'Edit',exact:true}).click();
+ await page.locator('.social-post-edit textarea').fill('My own post, now edited.');
+ await page.getByRole('button',{name:'Save changes',exact:true}).click();
+ await page.getByText('Post updated.',{exact:true}).waitFor();
+ assert.equal(editCalls,1);
+ await ownCard.locator('.social-post-menu-button').click();
+ await page.getByRole('button',{name:'Delete',exact:true}).click();
+ await page.locator('.social-post-delete').getByRole('button',{name:'Delete',exact:true}).click();
+ await page.getByText('Post deleted.',{exact:true}).waitFor();
+ assert.equal(deleteCalls,1);
+
+ // Copy link and mute/hide from the overflow menu.
+ const secondCard=page.locator('.social-post-card').nth(1);
+ await secondCard.getByRole('button',{name:'Post options'}).click();
+ await page.getByRole('button',{name:'Copy link',exact:true}).click();
+ await page.getByText('Link copied',{exact:true}).waitFor();
+ await secondCard.getByRole('button',{name:'Post options'}).click();
+ await page.getByRole('button',{name:'Mute author',exact:true}).click();
+ await page.getByText('You won’t see posts from this member.').waitFor();
+ assert.equal((await page.locator('.social-post-card').count()),4,'muted author posts leave the feed');
+ const thirdCard=page.locator('.social-post-card').nth(2);
+ await thirdCard.getByRole('button',{name:'Post options'}).click();
+ await page.getByRole('button',{name:'Hide post',exact:true}).click();
+ await page.getByText('This post is hidden from your feed.').waitFor();
+ assert.equal((await page.locator('.social-post-card').count()),3);
+
+ // Offline: cached posts stay visible and actions disable.
+ await page.context().setOffline(true);
+ await page.locator('.social-feedback').filter({hasText:"You're offline. Check your connection."}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'Like',exact:true}).first().isDisabled(),true);
+ await page.context().setOffline(false);
+ await page.locator('.social-feedback').filter({hasText:"You're offline. Check your connection."}).waitFor({state:'detached'});
+
+ // Error keeps the feed and offers a retry; empty state offers refresh.
+ failFeed=true;
+ await page.getByRole('button',{name:'Refresh social feed'}).click();
+ await page.locator('.social-feedback').filter({hasText:"Couldn't load posts. Try again."}).waitFor();
+ failFeed=false;
+ await page.getByRole('button',{name:'Retry',exact:true}).click();
+ await page.locator('.social-post-card').first().waitFor();
+ emptyFeed=true;
+ await page.getByRole('button',{name:'Refresh social feed'}).click();
+ await page.getByText('No posts to show.',{exact:true}).waitFor();
+ emptyFeed=false;
+ await page.getByRole('button',{name:'Refresh',exact:true}).click();
+ await page.locator('.social-post-card').first().waitFor();
+
+ // News and Earn browse lists carry ads; their detail screens stay ad-free.
+ await navigateTo(page,'news');
+ await page.locator('.sponsored-feed-card').waitFor();
+ const newsOrder=await feedOrder('.news-story-grid');
+ assert.equal(newsOrder.indexOf('sponsored-feed-card'),5,'the news ad follows the fifth story');
+ await page.getByRole('button',{name:'Read story'}).first().click();
+ await page.locator('.news-detail-shell').waitFor();
+ assert.equal(await page.locator('.sponsored-feed-card').count(),0,'story detail screens show no ads');
+ await page.getByRole('button',{name:'All stories'}).click();
+ await page.locator('.sponsored-feed-card').waitFor();
+
+ await navigateTo(page,'earn');
+ await page.locator('.sponsored-feed-card').waitFor();
+ const earnOrder=await feedOrder('.earn-campaigns .product-workspace-grid');
+ assert.equal(earnOrder.indexOf('sponsored-feed-card'),5,'the earn ad follows the fifth campaign');
+ await page.getByRole('button',{name:'View campaign'}).first().click();
+ await page.locator('.earn-detail-shell').waitFor();
+ assert.equal(await page.locator('.sponsored-feed-card').count(),0,'campaign detail screens show no ads');
+ await page.getByRole('button',{name:'All campaigns'}).click();
+
+ // Sponsor showcase carries ads; the sponsor workspace never does.
+ await navigateTo(page,'sponsor');
+ await page.locator('.sponsored-feed-card').waitFor();
+ const sponsorOrder=await feedOrder('.sponsor-showcase-grid');
+ assert.equal(sponsorOrder.indexOf('sponsored-feed-card'),5,'the showcase ad follows the fifth contribution');
+ await page.getByRole('tab',{name:'My Sponsor Space',exact:true}).click();
+ assert.equal(await page.locator('.sponsored-feed-card').count(),0,'the sponsor workspace shows no ads');
+ await page.getByRole('tab',{name:'Showcase',exact:true}).click();
+
+ assert.deepEqual(reports.map(report=>report.targetType),['social_comment']);
+ for(const width of [320,390,1440]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`Overflow at ${width}px`);}
+ assert.deepEqual(errors,[]);
+ console.log('Social interactions browser checks passed: labelled in-feed ads between organic items on Discover, News, Earn and the Sponsor showcase with ad-free detail and workspace flows, full-screen zoomable photo viewer, optimistic like/save with inline failure copy, reply bottom sheet with nested replies, moderation reports, copy link, mute/hide, edit/delete, offline and error/empty feed states. All backend responses are fixtures.');
+}finally{await browser.close();}

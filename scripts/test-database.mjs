@@ -142,6 +142,82 @@ try {
   await equal(`select public.submit_report('${member}','social-post-report-001','${'a'.repeat(64)}','social_post','${socialPost}','spam','Repeated spam')->>'status'`,'open','social post reports enter the existing moderation queue');
   await equal(`select jsonb_array_length(public.read_app_feed('social_post_feed','${member}',50))`,2,'social feed includes text and photo posts through the server-side feed RPC');
 
+  // Commit B: saves, hides, mutes, edit/delete, threaded replies and comment reports.
+  await equal(`select (public.set_social_post_save('${member}','${socialPost}',true)->>'saved')::boolean`,true,'verified member can save a post');
+  await equal(`select count(*)::int from public.social_post_saves where post_id='${socialPost}' and user_id='${member}'`,1,'repeat saves do not duplicate');
+  await equal(`select (public.set_social_post_save('${member}','${socialPost}',false)->>'saved')::boolean`,false,'member can unsave a post');
+  await rejects(`select public.set_social_post_save('${member}',gen_random_uuid(),true)`,'P0002','saving an unknown post is denied');
+  await equal(`select (public.set_social_post_hide('${member}','${socialPost}',true)->>'hidden')::boolean`,true,'member can hide a post');
+  await equal(`select jsonb_array_length(public.read_app_feed('social_post_feed','${member}',50))`,1,'hidden post leaves the member feed');
+  await equal(`select (public.set_social_post_hide('${member}','${socialPost}',false)->>'hidden')::boolean`,false,'member can unhide a post');
+  await equal(`select jsonb_array_length(public.read_app_feed('social_post_feed','${member}',50))`,2,'unhidden post returns to the feed');
+  await equal(`select (public.set_social_author_mute('${member}','${author}',true)->>'muted')::boolean`,true,'member can mute an author');
+  await equal(`select jsonb_array_length(public.read_app_feed('social_post_feed','${member}',50))`,1,'muted author posts leave the feed');
+  await rejects(`select public.set_social_author_mute('${member}','${member}',true)`,'22023','self-mute is rejected');
+  await equal(`select (public.set_social_author_mute('${member}','${author}',false)->>'muted')::boolean`,false,'member can unmute an author');
+  await equal(`select (public.update_social_post('${author}','${socialPost}','An updated useful update from a local business owner')->>'edited_at' is not null)::boolean`,true,'editing stamps edited_at for the owner');
+  await rejects(`select public.update_social_post('${member}','${socialPost}','Not my post')`,'42501','another account cannot edit a post');
+  const deletePost=await scalar(`select public.create_social_post('${author}','A post that will be removed')->>'id'`);
+  await rejects(`select public.delete_social_post('${member}','${deletePost}')`,'42501','another account cannot delete a post');
+  await equal(`select (public.delete_social_post('${author}','${deletePost}')->>'status')`,'removed','author delete marks the post removed');
+  await equal(`select status from public.social_posts where id='${deletePost}'`,'removed','deleted post history is retained as removed');
+  const replyComment=await scalar(`select public.create_social_comment('${member}','${socialPost}','A helpful follow-up.')->>'id'`);
+  await equal(`select parent_id is null from public.social_comments where id='${replyComment}'`,true,'top-level comments have no parent');
+  const threadedReply=await scalar(`select public.create_social_comment('${author}','${socialPost}','Thanks for the tip.','${replyComment}')->>'id'`);
+  await equal(`select parent_id::text from public.social_comments where id='${threadedReply}'`,replyComment,'replies store their parent comment');
+  const otherThreadComment=await scalar(`select public.create_social_comment('${member}','${photoPost}','A comment on another post.')->>'id'`);
+  await rejects(`select public.create_social_comment('${author}','${socialPost}','Wrong thread.','${otherThreadComment}')`,'22023','replies must stay inside the parent post thread');
+  await db.exec(`insert into public.user_blocks(blocker_id,blocked_id) values('${member}','${author}');`);
+  await rejects(`select public.create_social_comment('${author}','${socialPost}','Blocked reply.','${replyComment}')`,'42501','blocked members cannot reply to each other');
+  await db.exec(`delete from public.user_blocks;`);
+  const reportedComment=await scalar(`select (public.create_social_comment('${author}','${photoPost}','A comment worth reporting.')->>'id')`);
+  await db.exec(`insert into public.user_blocks(blocker_id,blocked_id) values('${member}','${author}');`);
+  await rejects(`select public.submit_report('${member}','social-comment-report-002','${'c'.repeat(64)}','social_comment','${reportedComment}','spam','Blocked reporter')`,'P0002','blocked author comments are not reportable targets');
+  await db.exec(`delete from public.user_blocks;`);
+  await equal(`select (public.submit_report('${member}','social-comment-report-001','${'b'.repeat(64)}','social_comment','${reportedComment}','spam','Repeated spam')->>'status')`,'open','social comment reports enter the moderation queue');
+
+  // Commit B: feed ads — tier policy, surface gating, expiry and server-only access.
+  const adCampaign='83000000-0000-4000-8000-000000000001';
+  await db.exec(`insert into public.feed_ad_campaigns(id,sponsor_name,headline,body,cta_label,destination_url,surfaces,label,status,priority)
+    values('${adCampaign}','Fixture Sponsor','A useful local service','Learn how a reviewed local provider can help.','Learn more','https://example.invalid/fixture','{discover,news}','Sponsored','active',5);`);
+  const freePolicy=await scalar(`select public.read_feed_ads('${member}','discover',5)`);
+  assert.equal(freePolicy.tier,'free','default ad tier is free');checks++;
+  assert.equal(freePolicy.every,5,'free tier shows a card every five posts');checks++;
+  assert.equal(freePolicy.max_ads,2,'free tier allows two cards');checks++;
+  assert.equal(freePolicy.ads.length,1,'active scheduled campaigns are returned');checks++;
+  await equal(`select jsonb_array_length((public.read_feed_ads('${member}','markets',5)->'ads'))`,0,'ads do not appear on unscheduled surfaces');
+  await rejects(`select public.read_feed_ads('${member}','crypto',5)`,'22023','unknown ad surfaces are denied');
+  await rejects(`select public.read_feed_ads(null,'discover',5)`,'42501','guests cannot read ad policy');
+  await db.exec(`insert into public.feed_ad_campaigns(id,sponsor_name,headline,body,destination_url,surfaces,status,ends_at)
+    values('83000000-0000-4000-8000-000000000002','Expired Sponsor','An expired placement','This campaign has ended.','https://example.invalid/expired','{discover}','active',now()-interval '1 hour');`);
+  await equal(`select jsonb_array_length((public.read_feed_ads('${member}','discover',5)->'ads'))`,1,'expired campaigns are excluded');
+  await db.exec(`update public.feed_ad_campaigns set starts_at=now()+interval '1 hour' where id='${adCampaign}';`);
+  await equal(`select jsonb_array_length((public.read_feed_ads('${member}','discover',5)->'ads'))`,0,'future campaigns are excluded');
+  await db.exec(`update public.feed_ad_campaigns set starts_at=null, status='paused' where id='${adCampaign}';`);
+  await equal(`select jsonb_array_length((public.read_feed_ads('${member}','discover',5)->'ads'))`,0,'paused campaigns are excluded');
+  await db.exec(`update public.feed_ad_campaigns set status='active' where id='${adCampaign}';`);
+  await db.exec(`insert into public.ad_reduction_entitlements(user_id,tier) values('${member}','plus');`);
+  const plusPolicy=await scalar(`select public.read_feed_ads('${member}','discover',5)`);
+  assert.equal(plusPolicy.tier,'plus','Plus entitlement lowers the cadence');checks++;
+  assert.equal(plusPolicy.every,10,'Plus tier shows a card every ten posts');checks++;
+  assert.equal(plusPolicy.max_ads,1,'Plus tier allows one card');checks++;
+  await db.exec(`update public.ad_reduction_entitlements set tier='premium' where user_id='${member}';`);
+  const premiumPolicy=await scalar(`select public.read_feed_ads('${member}','discover',5)`);
+  assert.equal(premiumPolicy.tier,'premium','Premium entitlement is recognised');checks++;
+  assert.equal(premiumPolicy.max_ads,0,'Premium tier shows no cards');checks++;
+  assert.equal(premiumPolicy.ads.length,0,'Premium members receive no ad payloads');checks++;
+  await db.exec(`delete from public.ad_reduction_entitlements;`);
+  await db.exec(`set role authenticated;`);
+  await rejects(`select * from public.social_post_saves`,'42501','browser cannot read post saves');
+  await rejects(`select * from public.social_post_hides`,'42501','browser cannot read post hides');
+  await rejects(`select * from public.social_author_mutes`,'42501','browser cannot read author mutes');
+  await rejects(`select * from public.feed_ad_campaigns`,'42501','browser cannot read ad campaigns');
+  await rejects(`select * from public.ad_reduction_entitlements`,'42501','browser cannot read ad entitlements');
+  await rejects(`select public.read_feed_ads('${member}','discover',5)`,'42501','browser cannot call the ad policy RPC');
+  await rejects(`select public.set_social_post_save('${member}','${socialPost}',true)`,'42501','browser cannot call the save RPC');
+  await rejects(`select public.update_social_post('${member}','${socialPost}','Browser edit')`,'42501','browser cannot call the edit RPC');
+  await db.exec(`reset role;`);
+
   await equal(`select count(*)::int from public.audit_events where action in ('community_member_moderated','community_post_moderated')`,5,'moderation actions are audited');
   await db.exec(`update public.earning_campaigns set starts_at=null;
     insert into public.user_roles(user_id,role) values('${moderator}','finance_reviewer');

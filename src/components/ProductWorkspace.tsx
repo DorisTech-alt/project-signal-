@@ -1,6 +1,8 @@
 import HelpDialog from './HelpDialog';
 import { productAreaCopy, type ProductArea } from './productHelp';
 import PrivatePhoto from './PrivatePhoto';
+import SponsoredFeedCard from './SponsoredFeedCard';
+import { placeFeedAds, useFeedAds } from '../lib/feedAds';
 import {uploadAppPhoto} from '../services/messagingApi';
 import {isAndroidDevice} from '../lib/deviceNotifications';
 import { formatStatus } from '../lib/presentation';
@@ -76,6 +78,10 @@ export default function ProductAreaScreen({ area, user, onAccount, onArea }: { a
   const [reportBusy, setReportBusy] = useState(false);
   const [reportReason, setReportReason] = useState<ReportReasonCode>('other');
   const [reportDetails, setReportDetails] = useState('');
+  // Native in-feed sponsor cards appear only in the News and Earn browse lists.
+  // Detail screens, application forms, rewards, payouts and Crypto stay ad-free.
+  const newsAds = useFeedAds('news', user, { enabled: area === 'news' && !selectedNewsId });
+  const marketAds = useFeedAds('markets', user, { enabled: area === 'earn' && !selectedCampaignId });
 
   const load = async () => {
     const id = ++loadId.current;
@@ -383,12 +389,12 @@ export default function ProductAreaScreen({ area, user, onAccount, onArea }: { a
           {user && staffQueue?.roles?.some((role: string) => ['editor','admin'].includes(role)) && selectedNews.status !== 'retracted' && <section className="panel product-workspace-panel news-editor-tools"><h3>Editorial actions</h3><form className="product-workspace-form" onSubmit={e => void submitAction(e,'revise_news_article',{id:selectedNews.id,revisionType:'correction'})}><label>Corrected headline<input name="title" required minLength={8} maxLength={180} defaultValue={selectedNews.title}/></label><label>Corrected story<textarea name="body" required minLength={40} maxLength={8000} defaultValue={selectedNews.body}/></label><label>Reason for correction<textarea name="reason" required minLength={8} maxLength={1000}/></label><button className="primary-button" disabled={busy}>Publish correction</button></form><form className="product-workspace-form" onSubmit={e => void submitAction(e,'revise_news_article',{id:selectedNews.id,revisionType:'retraction'})}><label>Reason to retract<textarea name="reason" required minLength={8} maxLength={1000}/></label><button className="text-button" disabled={busy}>Retract story</button></form></section>}
         </> : <>
           <div className="compact-section-head"><div className="compact-section-head-copy"><span className="eyebrow">NEWS</span><h2>Reviewed news</h2><p>Stories checked by editors.</p></div><span className="compact-section-head-icon"><Newspaper size={20}/></span></div>
-          {audienceNews.length ? <div className="news-story-grid">{audienceNews.map(item => <article className="news-story-card" key={item.id}>
-            <div className="news-story-card-top"><span className="product-data-pill">{item.category_key}</span><span className="product-data-pill">{item.audience === 'student' ? 'Student news' : 'Regular news'}</span><time dateTime={item.published_at}>{new Date(item.published_at).toLocaleDateString()}</time></div>
-            <h3>{item.title}</h3>
-            <p>{item.status === 'retracted' ? item.retraction_note || 'This story has been withdrawn.' : item.body.slice(0,210) + (item.body.length>210?'…':'')}</p>
-            <div className="news-story-card-footer"><span className={`news-status-tag status-${item.status}`}>{item.status === 'retracted' ? 'Retracted' : item.status === 'corrected' ? 'Corrected' : 'Published'}</span><button type="button" className="primary-button" onClick={() => setSelectedNewsId(item.id)}>Read story <ArrowRight size={15}/></button></div>
-          </article>)}</div> : <div className="empty-state compact-empty" role="status"><div className="empty-illustration"><Newspaper size={23}/></div><h4>No reviewed stories yet</h4><p>Stories appear here after editorial review.</p></div>}
+          {audienceNews.length ? <div className="news-story-grid">{placeFeedAds(audienceNews, newsAds).map(entry => entry.type === 'item' ? <article className="news-story-card" key={entry.item.id}>
+            <div className="news-story-card-top"><span className="product-data-pill">{entry.item.category_key}</span><span className="product-data-pill">{entry.item.audience === 'student' ? 'Student news' : 'Regular news'}</span><time dateTime={entry.item.published_at}>{new Date(entry.item.published_at).toLocaleDateString()}</time></div>
+            <h3>{entry.item.title}</h3>
+            <p>{entry.item.status === 'retracted' ? entry.item.retraction_note || 'This story has been withdrawn.' : entry.item.body.slice(0,210) + (entry.item.body.length>210?'…':'')}</p>
+            <div className="news-story-card-footer"><span className={`news-status-tag status-${entry.item.status}`}>{entry.item.status === 'retracted' ? 'Retracted' : entry.item.status === 'corrected' ? 'Corrected' : 'Published'}</span><button type="button" className="primary-button" onClick={() => setSelectedNewsId(entry.item.id)}>Read story <ArrowRight size={15}/></button></div>
+          </article> : <SponsoredFeedCard key={entry.key} ad={entry.ad}/>)} </div> : <div className="empty-state compact-empty" role="status"><div className="empty-illustration"><Newspaper size={23}/></div><h4>No reviewed stories yet</h4><p>Stories appear here after editorial review.</p></div>}
         </>}
       </section>
       <section className="panel product-workspace-panel news-submit-panel">
@@ -457,7 +463,7 @@ export default function ProductAreaScreen({ area, user, onAccount, onArea }: { a
           </> : <>
             <h3>Funded campaigns</h3>
             <p>Open a campaign to review its requirements, reward terms and evidence instructions before applying.</p>
-            {campaigns.length ? <div className="product-workspace-grid">{campaigns.map(c => <article className="product-data-card" key={c.id}><div className="product-data-meta"><span className="product-data-pill">{c.campaign_type.replaceAll('_',' ')}</span><time dateTime={c.ends_at}>Closes {new Date(c.ends_at).toLocaleDateString()}</time></div><h3>{c.title}</h3><p>{c.description}</p><p><b>Reward:</b> {naira(c.reward_kobo)} for approved work.</p>{applications.some(a => a.campaign_id === c.id) ? <span className="product-data-pill">Already applied</span> : <span className="product-data-pill">Open for applications</span>}<button type="button" className="primary-button" onClick={() => setSelectedCampaignId(c.id)}>View campaign <ArrowRight size={15}/></button></article>)}</div> : <div className="product-empty">There are no open, fully funded campaigns right now.</div>}
+            {campaigns.length ? <div className="product-workspace-grid">{placeFeedAds(campaigns, marketAds).map(entry => entry.type === 'item' ? <article className="product-data-card" key={entry.item.id}><div className="product-data-meta"><span className="product-data-pill">{entry.item.campaign_type.replaceAll('_',' ')}</span><time dateTime={entry.item.ends_at}>Closes {new Date(entry.item.ends_at).toLocaleDateString()}</time></div><h3>{entry.item.title}</h3><p>{entry.item.description}</p><p><b>Reward:</b> {naira(entry.item.reward_kobo)} for approved work.</p>{applications.some(a => a.campaign_id === entry.item.id) ? <span className="product-data-pill">Already applied</span> : <span className="product-data-pill">Open for applications</span>}<button type="button" className="primary-button" onClick={() => setSelectedCampaignId(entry.item.id)}>View campaign <ArrowRight size={15}/></button></article> : <SponsoredFeedCard key={entry.key} ad={entry.ad}/>)} </div> : <div className="product-empty">There are no open, fully funded campaigns right now.</div>}
           </>}
           <div className="product-status-message">{adultVerified ? 'Adult eligibility is verified for this account.' : 'Adult verification is required to apply. A self-confirmation checkbox is not enough.'}</div>
         </section>

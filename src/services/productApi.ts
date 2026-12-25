@@ -2,13 +2,79 @@ import { feedback } from '../lib/feedback';
 import { readAppFeed } from './feedApi';
 import { supabase } from '../lib/supabase';
 
-export type SocialPost = { id:string; author_id:string; author_name:string; body:string; media_id:string|null; created_at:string; like_count:number; comment_count:number; liked_by_me:boolean };
+export type SocialPost = { id:string; author_id:string; author_name:string; author_handle?:string|null; body:string; media_id:string|null; created_at:string; edited_at?:string|null; like_count:number; comment_count:number; liked_by_me:boolean; saved_by_me?:boolean };
+export type SocialComment = { id:string; post_id?:string; author_id:string; parent_id?:string|null; body:string; created_at:string; profiles:{display_name:string|null}|null };
 export type SocialBusinessListing = { id:string; business_name:string; category_key:string; description:string; broad_area:string; price_note:string|null };
 export type SocialProfile = { id:string; display_name:string|null; created_at:string; username?:string|null; bio?:string|null; school_attended?:string|null; relationship_status?:string|null; location_label?:string|null; photo_url?:string|null; followers_count:number; following_count:number; posts_count:number; is_following:boolean; businesses:SocialBusinessListing[] };
-export const fetchSocialPosts = (followingOnly=false) => list<SocialPost>(followingOnly?'social_following_post_feed':'social_post_feed','id,author_id,author_name,body,media_id,created_at,like_count,comment_count,liked_by_me',50,true);
+export type FeedAdSurface = 'discover' | 'news' | 'markets' | 'sponsor';
+export type FeedAdTier = 'free' | 'plus' | 'premium';
+export type FeedAd = { id:string; sponsor_name:string; headline:string; body:string; cta_label:string; destination_url:string; label:'Sponsored' | 'Promoted' };
+export type FeedAdPolicy = { tier:FeedAdTier; every:number; max_ads:number; ads:FeedAd[] };
+export const fetchSocialPosts = (followingOnly=false) => list<SocialPost>(followingOnly?'social_following_post_feed':'social_post_feed','id,author_id,author_name,author_handle,body,media_id,created_at,edited_at,like_count,comment_count,liked_by_me,saved_by_me',50,true);
 export async function fetchSocialProfile(userId:string):Promise<SocialProfile>{const result=await productAction<{data:SocialProfile}>({action:'get_social_profile',userId});return result.data;}
-export async function fetchSocialComments(postId:string){const result=await productAction<{data:{id:string;author_id:string;body:string;created_at:string;profiles:{display_name:string|null}|null}[]}>({action:'get_social_comments',postId});return result.data??[];}
+export async function fetchSocialComments(postId:string):Promise<SocialComment[]>{const result=await productAction<{data:SocialComment[]}>({action:'get_social_comments',postId});return Array.isArray(result?.data)?result.data:[];}
 export async function fetchSocialConnections(userId:string,kind:'followers'|'following'){const result=await productAction<{data:{id:string;display_name:string}[]}>({action:'get_social_connections',userId,kind});return result.data??[];}
+export async function createSocialComment(postId:string, body:string, parentId?: string | null):Promise<{id:string; post_id?:string; parent_id?:string|null}> {
+  const result = await productAction<{data:{id:string; post_id?:string; parent_id?:string|null}}>({action:'create_social_comment',postId,body,...(parentId?{parentId}:{})});
+  return result.data;
+}
+export async function setSocialPostSave(postId:string, saved:boolean):Promise<{post_id?:string; saved:boolean}> {
+  const result = await productAction<{data:{post_id?:string; saved:boolean}}>({action:'set_social_post_save',postId,saved});
+  return result.data;
+}
+export async function setSocialPostHide(postId:string, hidden:boolean):Promise<{post_id?:string; hidden:boolean}> {
+  const result = await productAction<{data:{post_id?:string; hidden:boolean}}>({action:'set_social_post_hide',postId,hidden});
+  return result.data;
+}
+export async function setSocialAuthorMute(userId:string, muted:boolean):Promise<{author_id?:string; muted:boolean}> {
+  const result = await productAction<{data:{author_id?:string; muted:boolean}}>({action:'set_social_author_mute',userId,muted});
+  return result.data;
+}
+export async function updateSocialPost(postId:string, body:string):Promise<{id?:string; body?:string; edited_at?:string|null}> {
+  const result = await productAction<{data:{id?:string; body?:string; edited_at?:string|null}}>({action:'update_social_post',postId,body});
+  return result.data;
+}
+export async function deleteSocialPost(postId:string):Promise<{id?:string; status?:string}> {
+  const result = await productAction<{data:{id?:string; status?:string}}>({action:'delete_social_post',postId});
+  return result.data;
+}
+const feedAdDefaults: Record<FeedAdTier,{every:number;max_ads:number}> = { free:{every:5,max_ads:2}, plus:{every:10,max_ads:1}, premium:{every:10,max_ads:0} };
+function normalizeFeedAd(value: unknown): FeedAd | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const row = value as Record<string, unknown>;
+  const strings = ['id','sponsor_name','headline','body','cta_label','destination_url','label'] as const;
+  if (!strings.every(key => typeof row[key] === 'string' && String(row[key]).trim().length > 0)) return null;
+  const label = row.label === 'Sponsored' || row.label === 'Promoted' ? row.label : null;
+  if (!label) return null;
+  const destination = String(row.destination_url).trim();
+  try { if (new URL(destination).protocol !== 'https:') return null; } catch { return null; }
+  return {
+    id: String(row.id).trim(),
+    sponsor_name: String(row.sponsor_name).trim().slice(0,120),
+    headline: String(row.headline).trim().slice(0,140),
+    body: String(row.body).trim().slice(0,400),
+    cta_label: String(row.cta_label).trim().slice(0,40),
+    destination_url: destination,
+    label,
+  };
+}
+export function normalizeFeedAdPolicy(raw: unknown): FeedAdPolicy {
+  const fallback: FeedAdPolicy = { tier:'free', ...feedAdDefaults.free, ads:[] };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fallback;
+  const source = raw as Record<string, unknown>;
+  const tier: FeedAdTier = source.tier === 'plus' || source.tier === 'premium' || source.tier === 'free' ? source.tier : 'free';
+  const defaults = feedAdDefaults[tier];
+  const rawEvery = Number(source.every);
+  const rawMax = Number(source.max_ads);
+  const every = Number.isFinite(rawEvery) && rawEvery >= defaults.every ? Math.min(50, Math.trunc(rawEvery)) : defaults.every;
+  const max_ads = tier === 'premium' ? 0 : Number.isFinite(rawMax) && rawMax >= 0 ? Math.min(defaults.max_ads, Math.trunc(rawMax)) : defaults.max_ads;
+  const ads = Array.isArray(source.ads) ? Array.from(new Map(source.ads.map(normalizeFeedAd).filter((ad): ad is FeedAd => Boolean(ad)).map(ad => [ad.id, ad])).values()).slice(0,10) : [];
+  return { tier, every, max_ads, ads };
+}
+export async function fetchFeedAds(surface:FeedAdSurface, limit=5): Promise<FeedAdPolicy> {
+  const result = await productAction<{data?:unknown}>({action:'get_feed_ads',surface,limit});
+  return normalizeFeedAdPolicy(result?.data);
+}
 
 export type ProductArea = 'services' | 'communities' | 'news' | 'earn' | 'crypto';
 export type ServiceListing = { id: string; business_name: string; category_key: string; description: string; broad_area: string; price_note: string | null; status: string; review_reason: string | null; created_at: string; updated_at?: string };

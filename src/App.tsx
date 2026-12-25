@@ -191,8 +191,9 @@ function App() {
 
   useEffect(() => {
     window.history.scrollRestoration = 'manual';
-    // Preserve a valid incoming deep link (for example /#account) on first load.
-    window.history.replaceState({ screen }, '', `#${screen}`);
+    // Preserve a valid incoming deep link (for example /#account) and any shared
+    // query parameters (for example ?post=…#social) on first load.
+    window.history.replaceState({ screen }, '', `${window.location.pathname}${window.location.search}#${screen}`);
     const onBack = (event: PopStateEvent) => {
       // Back/close performed by our own drawer close helper: consume it.
       if (closingDrawerRef.current) {

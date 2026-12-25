@@ -1,4 +1,6 @@
 import PrivatePhoto from './PrivatePhoto';
+import SponsoredFeedCard from './SponsoredFeedCard';
+import { placeFeedAds, useFeedAds } from '../lib/feedAds';
 import { uploadAppPhoto } from '../services/messagingApi';
 import { fetchInstitutions, type Institution } from '../services/institutionApi';
 import {
@@ -78,6 +80,9 @@ export default function SponsorPortalScreen({ user, onAccount }: { user: User | 
   const [schoolFilter, setSchoolFilter] = useState('');
   const [stateFilter, setStateFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  // Sponsored cards sit between reviewed contributions in the public showcase only.
+  // The private sponsor workspace never shows ads.
+  const showcaseAds = useFeedAds('sponsor', user, { enabled: tab === 'showcase', refreshKey: showcaseRevision });
 
   const [organisationName, setOrganisationName] = useState('');
   const [benefactorType, setBenefactorType] = useState<SponsorBenefactorType>('Company');
@@ -317,28 +322,28 @@ export default function SponsorPortalScreen({ user, onAccount }: { user: User | 
             <h3>No contributions match these filters</h3><p>Try another school, state or category.</p>
             <button type="button" className="text-button" onClick={clearFilters}>Clear filters</button>
           </div>
-          : <div className="sponsor-showcase-grid">{filteredShowcase.map((item) => (
-            <article className="sponsor-showcase-card" key={item.id}>
-              <SponsorCover id={item.id} description={`Contribution to ${item.institution_name} in ${item.state_name}`}/>
+          : <div className="sponsor-showcase-grid">{placeFeedAds(filteredShowcase, showcaseAds).map((entry) => entry.type === 'item' ? (
+            <article className="sponsor-showcase-card" key={entry.item.id}>
+              <SponsorCover id={entry.item.id} description={`Contribution to ${entry.item.institution_name} in ${entry.item.state_name}`}/>
               <div className="sponsor-showcase-card-body">
                 <div className="sponsor-card-head">
-                  <span className="sponsor-card-sponsor">{item.sponsor_name}</span>
-                  <span className="sponsor-type-badge">{item.benefactor_type}</span>
+                  <span className="sponsor-card-sponsor">{entry.item.sponsor_name}</span>
+                  <span className="sponsor-type-badge">{entry.item.benefactor_type}</span>
                 </div>
-                <h3>{item.item_title} · {item.quantity}</h3>
-                <p className="sponsor-meta"><MapPin size={14} aria-hidden="true"/> {item.institution_name} · {item.state_name}</p>
+                <h3>{entry.item.item_title} · {entry.item.quantity}</h3>
+                <p className="sponsor-meta"><MapPin size={14} aria-hidden="true"/> {entry.item.institution_name} · {entry.item.state_name}</p>
                 <div className="sponsor-card-tags">
-                  <span className="product-data-pill">{item.support_type}</span>
-                  <span className={`sponsor-status ${item.status}`}>{item.status === 'fulfilled' ? <><ShieldCheck size={13}/> Verified & fulfilled</> : <><ShieldCheck size={13}/> Verified</>}</span>
+                  <span className="product-data-pill">{entry.item.support_type}</span>
+                  <span className={`sponsor-status ${entry.item.status}`}>{entry.item.status === 'fulfilled' ? <><ShieldCheck size={13}/> Verified & fulfilled</> : <><ShieldCheck size={13}/> Verified</>}</span>
                 </div>
                 <div className="sponsor-card-foot">
-                  <span>Worth <b className="sponsor-value">{formatAmount(item.estimated_value_kobo, item.currency)}</b></span>
-                  <small>{new Date(item.published_at).toLocaleDateString()}{item.fulfilled_at ? ` · Fulfilled ${new Date(item.fulfilled_at).toLocaleDateString()}` : ''}</small>
+                  <span>Worth <b className="sponsor-value">{formatAmount(entry.item.estimated_value_kobo, entry.item.currency)}</b></span>
+                  <small>{new Date(entry.item.published_at).toLocaleDateString()}{entry.item.fulfilled_at ? ` · Fulfilled ${new Date(entry.item.fulfilled_at).toLocaleDateString()}` : ''}</small>
                 </div>
-                {item.has_photo && <PrivatePhoto id={item.id} sponsor/>}
+                {entry.item.has_photo && <PrivatePhoto id={entry.item.id} sponsor/>}
               </div>
             </article>
-          ))}</div>}
+          ) : <SponsoredFeedCard key={entry.key} ad={entry.ad}/>)} </div>}
       </section>
     ) : (
       <section id="sponsor-panel-workspace" className="sponsor-panel sponsor-workspace" role="tabpanel" aria-labelledby="sponsor-tab-workspace">

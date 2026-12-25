@@ -81,39 +81,43 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-social-business.mjs
-      - name: Browser test 09 - product
+      - name: Browser test 09 - social interactions
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: deno run -A --node-modules-dir=auto tests/browser-social-interactions.mjs
+      - name: Browser test 10 - product
         if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-product.mjs
-      - name: Browser test 10 - submissions
+      - name: Browser test 11 - submissions
         if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-submissions.mjs
-      - name: Browser test 11 - product actions
+      - name: Browser test 12 - product actions
         if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-product-actions.mjs
-      - name: Browser test 12 - reliability
+      - name: Browser test 13 - reliability
         if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-reliability.mjs
-      - name: Browser test 13 - screen guides
+      - name: Browser test 14 - screen guides
         if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-screen-guides.mjs
-      - name: Browser test 14 - session lock
+      - name: Browser test 15 - session lock
         if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-session-lock.mjs
-      - name: Browser test 15 - sponsor portal
+      - name: Browser test 16 - sponsor portal
         if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-sponsor.mjs
-      - name: Browser test 16 - UI polish
+      - name: Browser test 17 - UI polish
         if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-ui-polish.mjs
-      - name: Browser test 17 - news reporter
+      - name: Browser test 18 - news reporter
         if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-news-reporter.mjs

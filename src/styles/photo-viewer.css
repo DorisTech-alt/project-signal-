@@ -1,0 +1,14 @@
+/* Full-screen private photo viewer: pinch zoom, zoom controls and swipe-down dismissal. Token-based only. */
+.chat-photo-expand{display:block;max-width:100%;padding:0;border:0;background:none;border-radius:calc(var(--radius) * 0.625);cursor:zoom-in}
+.chat-photo-expand:focus-visible{outline:2px solid var(--ux-focus);outline-offset:2px}
+.photo-viewer{position:fixed;inset:0;z-index:20000;display:grid;grid-template-rows:auto minmax(0,1fr);gap:calc(var(--radius) * 0.75);padding:calc(var(--radius) * 0.75 + var(--ux-mobile-safe-top,0px)) calc(var(--radius) * 0.75) calc(var(--radius) * 0.75 + var(--ux-mobile-safe-bottom,0px));background:color-mix(in srgb,var(--ink) 94%,transparent)}
+.photo-viewer:focus{outline:none}
+.photo-viewer-bar{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--radius) * 0.625);flex-wrap:wrap}
+.photo-viewer-tools{display:flex;align-items:center;gap:calc(var(--radius) * 0.5)}
+.photo-viewer-tools button,.photo-viewer-close{display:inline-flex;align-items:center;justify-content:center;gap:calc(var(--radius) * 0.4375);min-height:calc(var(--radius) * 2.75);min-width:calc(var(--radius) * 2.75);padding:calc(var(--radius) * 0.5) calc(var(--radius) * 0.75);border:1px solid color-mix(in srgb,var(--surface) 30%,transparent);border-radius:calc(var(--radius) * 0.75);background:color-mix(in srgb,var(--ink) 45%,transparent);color:var(--surface);font-size:var(--ux-mobile-caption);font-weight:750;cursor:pointer}
+.photo-viewer-tools button:hover:not(:disabled),.photo-viewer-close:hover{background:color-mix(in srgb,var(--ink) 25%,transparent)}
+.photo-viewer-tools button:disabled{opacity:.45;cursor:not-allowed}
+.photo-viewer-tools button:focus-visible,.photo-viewer-close:focus-visible{outline:2px solid var(--surface);outline-offset:2px}
+.photo-viewer-stage{position:relative;display:grid;place-items:center;min-height:0;overflow:hidden;touch-action:none}
+.photo-viewer-image{max-width:100%;max-height:100%;object-fit:contain;border-radius:calc(var(--radius) * 0.75);user-select:none;-webkit-user-drag:none;will-change:transform}
+@media(prefers-reduced-motion:reduce){.photo-viewer-image{will-change:auto}}
