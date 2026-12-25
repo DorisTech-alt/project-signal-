@@ -48,6 +48,16 @@ assert.deepEqual(await page.locator('.settings-group-heading h2').allTextContent
 assert.equal(await page.getByText('Unavailable',{exact:true}).count(),0,'Settings rows must not show raw unavailable values');assert.equal(await page.getByText('Not linked yet',{exact:true}).count(),2,'Unconfigured legal links are honestly labelled');
 await page.locator('.settings-row').filter({hasText:'Notifications'}).click();await page.getByRole('heading',{name:'Notifications',exact:true}).waitFor();await page.locator('.page-heading').waitFor({state:'detached'});assert.equal(await page.locator('.settings-detail-heading').count(),1);assert.equal(await page.getByRole('button',{name:'Back to Settings',exact:true}).count(),1);
 assert.equal(await page.locator('.settings-notification-controls button[role="switch"]').count(),4);assert.equal(await page.locator('.settings-notification-controls button[role="switch"]:disabled').count(),4);
+await page.evaluate(()=>document.documentElement.style.setProperty('--safe-area-inset-top','28px'));
+const safeLayout=await page.evaluate(()=>{
+ const topbar=document.querySelector('.topbar'),heading=document.querySelector('.settings-detail-heading');
+ if(!topbar||!heading)return null;
+ const topbarBox=topbar.getBoundingClientRect(),headingBox=heading.getBoundingClientRect();
+ const topbarStyle=getComputedStyle(topbar),headingStyle=getComputedStyle(heading);
+ return {topbarPaddingTop:parseFloat(topbarStyle.paddingTop),topbarHeight:topbarBox.height,headingPosition:headingStyle.position,headingTop:parseFloat(headingStyle.top),headingInset:headingBox.top-topbarBox.bottom};
+});
+assert.ok(safeLayout&&safeLayout.topbarPaddingTop>=27.5&&safeLayout.topbarHeight>=54+27.5&&safeLayout.headingPosition==='sticky'&&Math.abs(safeLayout.headingTop-safeLayout.topbarHeight)<=1&&safeLayout.headingInset>=-1,`Settings sub-page must respect injected Android safe-area insets: ${JSON.stringify(safeLayout)}`);
+await page.evaluate(()=>document.documentElement.style.removeProperty('--safe-area-inset-top'));
 await page.getByRole('button',{name:'Back to Settings',exact:true}).click();await page.getByRole('heading',{name:'Account / Profile',exact:true}).waitFor();
 await page.locator('.settings-row').filter({hasText:'Edit profile'}).click();await page.getByLabel('Full name',{exact:true}).waitFor();
 const profileText=await page.locator('.profile-editor').innerText();for(const retired of ['Retry','Choose a photo destination.','Upload photo','Display name'])assert.equal(profileText.includes(retired),false,`Retired profile copy must not appear: ${retired}`);
@@ -59,10 +69,76 @@ assert.equal(await page.locator('#profile-username').inputValue(),'test_member')
 assert.deepEqual(await page.locator('.profile-visibility-row label').allTextContents(),['About','School attended','Relationship status','City / Area','State','Profile photo']);
 assert.deepEqual(await page.locator('.profile-visibility select').first().locator('option').allTextContents(),['Public','Community','Only me']);
 assert.equal(await page.locator('.profile-visibility select').count(),6,'Every profile visibility field has its own select');
+const visibilityLayout=()=>page.evaluate(()=>{
+ const card=document.querySelector('.profile-visibility');
+ const rows=[...document.querySelectorAll('.profile-visibility-row')];
+ const cardBox=card?.getBoundingClientRect();
+ return {
+  cardCount:document.querySelectorAll('.profile-visibility').length,
+  rowCount:rows.length,
+  cardFits:Boolean(cardBox)&&cardBox.left>=-1&&cardBox.right<=innerWidth+1,
+  rowsHorizontal:rows.every(row=>{
+   const label=row.querySelector('label'),select=row.querySelector('select');
+   if(!label||!select)return false;
+   const lb=label.getBoundingClientRect(),sb=select.getBoundingClientRect(),rb=row.getBoundingClientRect();
+   return lb.left>=rb.left-1&&lb.right<=sb.left+1&&sb.right<=rb.right+1;
+  }),
+  compactSelects:rows.length>0&&rows.every(row=>{
+   const selectBox=row.querySelector('select').getBoundingClientRect(),rowBox=row.getBoundingClientRect();
+   return selectBox.width<=rowBox.width*0.6&&selectBox.height>=48;
+  }),
+  touchTargets:rows.length>0&&rows.every(row=>{
+   const rowBox=row.getBoundingClientRect(),selectBox=row.querySelector('select').getBoundingClientRect();
+   return rowBox.height>=48&&selectBox.height>=48;
+  }),
+  uniformSelects:rows.length>0&&rows.every(row=>Math.abs(row.querySelector('select').getBoundingClientRect().height-rows[0].querySelector('select').getBoundingClientRect().height)<=1),
+  dividers:rows.slice(1).every(row=>parseFloat(getComputedStyle(row).borderTopWidth)>0),
+  labelSize:rows[0]?parseFloat(getComputedStyle(rows[0].querySelector('label')).fontSize):0,
+  title:document.querySelector('.profile-visibility-title')?.textContent??'',
+ };
+});
+const compactVisibility=await visibilityLayout();
+assert.ok(compactVisibility.cardCount===1&&compactVisibility.title==='Who can see these details?'&&compactVisibility.cardFits&&compactVisibility.rowsHorizontal&&compactVisibility.compactSelects&&compactVisibility.touchTargets&&compactVisibility.uniformSelects&&compactVisibility.dividers&&compactVisibility.labelSize>=13&&compactVisibility.labelSize<=14,`Profile visibility rows must be compact 48dp horizontal controls inside one card: ${JSON.stringify(compactVisibility)}`);
+const locationSwitch=page.getByRole('switch',{name:'Allow Project Signal to use your location',exact:true});
+const locationEnabledCopy='Location enabled. Your public profile shows city or area only.';
+const locationDeniedCopy='Location is off. You can still enter your city manually.';
+await context.clearPermissions();
+await locationSwitch.click();
+await page.getByText(locationDeniedCopy,{exact:true}).waitFor();
+assert.equal(await locationSwitch.getAttribute('aria-checked'),'false');
+assert.equal(await page.locator('.profile-editor-feedback').count(),1,'Location denial renders one feedback message');
+assert.equal(await page.locator('.profile-editor-feedback.error').count(),1);
+assert.equal(await page.locator('.profile-editor-feedback.success').count(),0);
+assert.equal(await page.getByText(locationEnabledCopy,{exact:true}).count(),0,'Stale success copy must be cleared on denial');
+await context.grantPermissions(['geolocation'],{origin:'https://localhost'});
+await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+await page.getByText(locationEnabledCopy,{exact:true}).waitFor();
+await page.waitForFunction(()=>document.querySelector('[role="switch"][aria-label="Allow Project Signal to use your location"]')?.getAttribute('aria-checked')==='true');
+assert.equal(await locationSwitch.getAttribute('aria-checked'),'true');
+assert.equal(await page.locator('.profile-editor-feedback').count(),1,'Granting permission replaces the error with one confirmation');
+assert.equal(await page.locator('.profile-editor-feedback.error').count(),0,'Prior location denial error must clear on grant');
+assert.equal(await page.locator('.profile-editor-feedback.success').count(),1);
+assert.equal(await page.getByText(locationDeniedCopy,{exact:true}).count(),0);
+await context.clearPermissions();
+await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+await page.getByText(locationDeniedCopy,{exact:true}).waitFor();
+await page.waitForFunction(()=>document.querySelector('[role="switch"][aria-label="Allow Project Signal to use your location"]')?.getAttribute('aria-checked')==='false');
+assert.equal(await locationSwitch.getAttribute('aria-checked'),'false','Revoking permission in system settings resets the toggle');
+assert.equal(await page.locator('.profile-editor-feedback').count(),1);
+assert.equal(await page.locator('.profile-editor-feedback.error').count(),1);
+assert.equal(await page.getByText(locationEnabledCopy,{exact:true}).count(),0,'Stale location success must clear after revocation');
+await context.grantPermissions(['geolocation'],{origin:'https://localhost'});
+await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+await page.getByText(locationEnabledCopy,{exact:true}).waitFor();
+await page.waitForFunction(()=>document.querySelector('[role="switch"][aria-label="Allow Project Signal to use your location"]')?.getAttribute('aria-checked')==='true');
+assert.equal(await page.locator('.profile-editor-feedback').count(),1);
+assert.equal(await page.locator('.profile-editor-feedback.error').count(),0);
+assert.equal(await page.locator('.profile-editor-feedback.success').count(),1);
 await page.getByText('Coordinates stay private. Your public profile shows city or area only.',{exact:true}).waitFor();
 await page.locator('#profile-display-name').fill('Updated Test Member');await page.locator('#profile-username').fill('updated_member');await page.locator('#profile-bio').fill('Updated fixture bio');await page.locator('#profile-school').fill('Updated College');await page.locator('#profile-relationship').selectOption('in_a_relationship');await page.locator('#profile-city').fill('Ikeja');await page.locator('#profile-state').fill('Lagos');await page.locator('#profile-country').fill('Nigeria');
 await page.locator('#profile-visibility-bio').selectOption('only_me');
-await page.getByRole('switch',{name:'Allow Project Signal to use your location',exact:true}).click();await page.getByText('Location enabled. Your public profile shows only your city or area.',{exact:true}).waitFor();await page.getByRole('switch',{name:'Allow Project Signal to use your location',exact:true}).waitFor({state:'visible'});assert.equal(await page.getByRole('switch',{name:'Allow Project Signal to use your location',exact:true}).getAttribute('aria-checked'),'true');
+assert.equal(await locationSwitch.getAttribute('aria-checked'),'true');
+await page.getByText(locationEnabledCopy,{exact:true}).waitFor();
 await page.getByRole('button',{name:'Save changes',exact:true}).click();await page.getByText('Profile saved.',{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Retry',exact:true}).count(),0,'Edit Profile must not show a floating retry control');
 assert.equal(lastProfileSave.username,'updated_member');assert.equal(lastProfileSave.relationshipStatus,'in_a_relationship');assert.equal(lastProfileSave.visibility.bio,'only_me');assert.equal(lastProfileSave.locationPermission,true);assert.equal(lastProfileSave.latitude,6.6018);assert.equal(lastProfileSave.longitude,3.3515);
 for(const width of [320,360,390,412,1440]){
@@ -78,7 +154,7 @@ for(const width of [320,360,390,412,1440]){
   });
   const selectsUniform=[...document.querySelectorAll('.profile-visibility select')].every(select=>{
    const height=select.getBoundingClientRect().height;
-   return Math.abs(height-44)<=1;
+   return Math.abs(height-48)<=1;
   });
   return {
    documentFits:document.documentElement.scrollWidth<=innerWidth,
@@ -87,7 +163,8 @@ for(const width of [320,360,390,412,1440]){
    offenders,labelsAbove,selectsUniform,
   };
  });
- assert.ok(layout.documentFits&&layout.bodyFits&&layout.formFits&&layout.offenders.length===0&&layout.labelsAbove&&layout.selectsUniform,`Profile editor layout break at ${width}px: ${JSON.stringify(layout)}`);
+ const compact=await visibilityLayout();
+ assert.ok(layout.documentFits&&layout.bodyFits&&layout.formFits&&layout.offenders.length===0&&layout.labelsAbove&&layout.selectsUniform&&compact.cardFits&&compact.rowsHorizontal&&compact.compactSelects&&compact.touchTargets&&compact.dividers,`Profile editor layout break at ${width}px: ${JSON.stringify({layout,compact})}`);
 }
 await page.setViewportSize({width:390,height:844});
 await page.getByRole('button',{name:'Back to Settings',exact:true}).click();await page.getByRole('heading',{name:'Account / Profile',exact:true}).waitFor();

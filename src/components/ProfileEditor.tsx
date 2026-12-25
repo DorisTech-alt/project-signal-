@@ -1,8 +1,14 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Capacitor } from '@capacitor/core';
 import SettingsToggle from './SettingsToggle';
 import { supabase } from '../lib/supabase';
-import { currentLocationPermission, readLocationCoordinates, requestLocationCoordinates } from '../lib/locationPermission';
+import {
+  currentLocationPermission,
+  onAppResume,
+  readLocationCoordinates,
+  requestLocationAccess,
+  type LocationCoordinates,
+} from '../lib/locationPermission';
 import { pickProfilePhoto } from '../lib/profilePhoto';
 import {
   fetchProfileDetails, fetchProfilePhoto, saveProfileDetails, uploadProfilePhoto,
@@ -30,6 +36,13 @@ const visibilityOptions: { value: ProfileVisibility; label: string }[] = [
   { value: 'only_me', label: 'Only me' },
 ];
 
+type LocationStatus = 'idle' | 'checking' | 'granted' | 'denied' | 'error';
+type Feedback = { tone: 'success' | 'error'; text: string };
+
+const LOCATION_ENABLED_COPY = 'Location enabled. Your public profile shows city or area only.';
+const LOCATION_DENIED_COPY = 'Location is off. You can still enter your city manually.';
+const LOCATION_ERROR_COPY = 'Location could not be checked. You can still enter your city manually.';
+
 export default function ProfileEditor({ userId, fallbackName = '' }: { userId: string; fallbackName?: string }) {
   const [details, setDetails] = useState<ProfileDetails | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -43,17 +56,41 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
   const [country, setCountry] = useState('Nigeria');
   const [visibility, setVisibility] = useState<Record<string, ProfileVisibility>>({});
   const [locationPermission, setLocationPermission] = useState(false);
-  const [coordinates, setCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [locationStatus, setLocationStatus] = useState<LocationStatus>('idle');
+  const [coordinates, setCoordinates] = useState<LocationCoordinates | null>(null);
   const [photoMenuOpen, setPhotoMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+
+  const mountedRef = useRef(true);
+  const loadRequestRef = useRef(0);
+  const resumeCheckRef = useRef(false);
+  const locationPermissionRef = useRef(false);
+  const locationStatusRef = useRef<LocationStatus>('idle');
+  const locationIntentRef = useRef(false);
+
+  const applyLocationPermission = (next: boolean) => {
+    locationPermissionRef.current = next;
+    setLocationPermission(next);
+  };
+  const applyLocationStatus = (next: LocationStatus) => {
+    locationStatusRef.current = next;
+    setLocationStatus(next);
+  };
 
   const load = async () => {
-    setLoading(true); setError('');
+    const request = ++loadRequestRef.current;
+    const isCurrent = () => mountedRef.current && request === loadRequestRef.current;
+    setLoading(true);
+    setFeedback(null);
+    applyLocationPermission(false);
+    applyLocationStatus('idle');
+    locationIntentRef.current = false;
+    setCoordinates(null);
     try {
       const [profile, photo] = await Promise.all([fetchProfileDetails(), fetchProfilePhoto()]);
+      if (!isCurrent()) return;
       setDetails(profile);
       setDisplayName(profile.displayName ?? fallbackName);
       setUsername(profile.username ?? '');
@@ -64,26 +101,99 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
       setStateName(profile.stateName ?? '');
       setCountry(profile.country || 'Nigeria');
       setVisibility(profile.visibility ?? {});
-      setLocationPermission(profile.locationPermission);
+      applyLocationPermission(profile.locationPermission);
+      locationIntentRef.current = profile.locationPermission;
       setPhotoUrl(photo);
-      if (profile.locationPermission) setCoordinates(await readLocationCoordinates());
+      if (profile.locationPermission) {
+        applyLocationStatus('checking');
+        const permission = await currentLocationPermission();
+        if (!isCurrent()) return;
+        if (permission === 'granted') {
+          const position = await readLocationCoordinates();
+          if (!isCurrent()) return;
+          if (position) {
+            setCoordinates(position);
+            applyLocationStatus('granted');
+          } else {
+            applyLocationPermission(false);
+            applyLocationStatus('error');
+            setFeedback({ tone: 'error', text: LOCATION_ERROR_COPY });
+          }
+        } else {
+          applyLocationPermission(false);
+          applyLocationStatus('denied');
+          setFeedback({ tone: 'error', text: LOCATION_DENIED_COPY });
+        }
+      } else {
+        applyLocationStatus('idle');
+      }
     } catch (cause) {
-      setError(!navigator.onLine ? "You're offline. Check your connection and try again." : cause instanceof Error ? cause.message : 'Your profile could not be loaded.');
-    } finally { setLoading(false); }
+      if (!isCurrent()) return;
+      setFeedback({ tone: 'error', text: !navigator.onLine ? "You're offline. Check your connection and try again." : cause instanceof Error ? cause.message : 'Your profile could not be loaded.' });
+    } finally {
+      if (isCurrent()) setLoading(false);
+    }
   };
 
-  useEffect(() => { void load(); }, [userId]);
+  useEffect(() => {
+    void load();
+    return () => { loadRequestRef.current += 1; };
+  }, [userId]);
+
+  const syncLocationOnResume = async () => {
+    if (!mountedRef.current || resumeCheckRef.current || locationStatusRef.current === 'checking') return;
+    resumeCheckRef.current = true;
+    try {
+      const permission = await currentLocationPermission();
+      if (!mountedRef.current) return;
+      if (permission === 'granted') {
+        if (!locationIntentRef.current) return;
+        if (locationPermissionRef.current && locationStatusRef.current === 'granted') return;
+        applyLocationStatus('checking');
+        const position = await readLocationCoordinates();
+        if (!mountedRef.current) return;
+        if (position) {
+          setCoordinates(position);
+          applyLocationPermission(true);
+          applyLocationStatus('granted');
+          setFeedback({ tone: 'success', text: LOCATION_ENABLED_COPY });
+        } else {
+          applyLocationPermission(false);
+          applyLocationStatus('error');
+          setFeedback({ tone: 'error', text: LOCATION_ERROR_COPY });
+        }
+        return;
+      }
+      if (locationPermissionRef.current || locationStatusRef.current === 'granted') {
+        applyLocationPermission(false);
+        setCoordinates(null);
+        applyLocationStatus('denied');
+        setFeedback({ tone: 'error', text: LOCATION_DENIED_COPY });
+      }
+    } finally {
+      resumeCheckRef.current = false;
+    }
+  };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const stop = onAppResume(() => { void syncLocationOnResume(); });
+    return () => {
+      mountedRef.current = false;
+      stop();
+    };
+  }, []);
 
   const handlePhoto = async (file: File | null) => {
     if (!file) return;
-    setBusy(true); setError(''); setMessage('');
+    setBusy(true); setFeedback(null);
     try {
       await uploadProfilePhoto(file);
       setPhotoUrl(await fetchProfilePhoto());
       setDetails(current => current ? { ...current, hasPhoto: true } : current);
-      setMessage('Profile photo saved.');
+      setFeedback({ tone: 'success', text: 'Profile photo saved.' });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Your profile photo could not be saved.');
+      setFeedback({ tone: 'error', text: cause instanceof Error ? cause.message : 'Your profile photo could not be saved.' });
     } finally { setBusy(false); }
   };
 
@@ -91,26 +201,46 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
     setPhotoMenuOpen(false);
     const file = await pickProfilePhoto(source);
     if (file) await handlePhoto(file);
-    else { setError(''); setMessage(''); }
+    else setFeedback(null);
   };
   const nativePhotoPicker = Capacitor.getPlatform() !== 'web';
 
   const handleLocationToggle = async (enabled: boolean) => {
-    setError(''); setMessage('');
-    if (!enabled) { setLocationPermission(false); setCoordinates(null); return; }
-    if (await currentLocationPermission() === 'granted') {
-      const position = await readLocationCoordinates();
-      if (position) { setCoordinates(position); setLocationPermission(true); setMessage('Location enabled. Your public profile shows only your city or area.'); return; }
+    setFeedback(null);
+    if (!enabled) {
+      locationIntentRef.current = false;
+      applyLocationPermission(false);
+      applyLocationStatus('idle');
+      setCoordinates(null);
+      return;
     }
-    const position = await requestLocationCoordinates();
-    if (position) { setCoordinates(position); setLocationPermission(true); setMessage('Location enabled. Your public profile shows only your city or area.'); }
-    else setError('Location access was not granted. Your precise location is not stored.');
+    locationIntentRef.current = true;
+    applyLocationPermission(false);
+    applyLocationStatus('checking');
+    const result = await requestLocationAccess();
+    if (!mountedRef.current) return;
+    if (result.status === 'granted') {
+      setCoordinates(result.coordinates);
+      applyLocationPermission(true);
+      applyLocationStatus('granted');
+      setFeedback({ tone: 'success', text: LOCATION_ENABLED_COPY });
+    } else if (result.status === 'denied') {
+      setCoordinates(null);
+      applyLocationPermission(false);
+      applyLocationStatus('denied');
+      setFeedback({ tone: 'error', text: LOCATION_DENIED_COPY });
+    } else {
+      setCoordinates(null);
+      applyLocationPermission(false);
+      applyLocationStatus('error');
+      setFeedback({ tone: 'error', text: LOCATION_ERROR_COPY });
+    }
   };
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!supabase || busy) return;
-    setBusy(true); setError(''); setMessage('');
+    setBusy(true); setFeedback(null);
     try {
       const cleanName = displayName.trim();
       if (cleanName && cleanName !== (details?.displayName ?? fallbackName)) {
@@ -131,13 +261,14 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
         longitude: locationPermission ? coordinates?.longitude ?? null : null,
       });
       setDetails(saved);
-      setMessage('Profile saved.');
+      setFeedback({ tone: 'success', text: 'Profile saved.' });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Your profile could not be saved. Try again.');
+      setFeedback({ tone: 'error', text: cause instanceof Error ? cause.message : 'Your profile could not be saved. Try again.' });
     } finally { setBusy(false); }
   };
 
   const initials = (displayName || fallbackName || 'P').slice(0, 2).toUpperCase();
+  const locationChecking = locationStatus === 'checking';
 
   return <section className="settings-detail-card profile-editor">
     {loading ? <p className="profile-editor-loading" role="status">Loading your profile…</p> : <form className="product-workspace-form profile-editor-form" onSubmit={event => void save(event)}>
@@ -165,14 +296,19 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
       <div className="profile-editor-field"><label htmlFor="profile-city">City / Area</label><input id="profile-city" type="text" maxLength={80} value={city} disabled={busy} onChange={event => setCity(event.target.value)} placeholder="e.g. Ikeja"/></div>
       <div className="profile-editor-field"><label htmlFor="profile-state">State</label><input id="profile-state" type="text" maxLength={60} value={stateName} disabled={busy} onChange={event => setStateName(event.target.value)} placeholder="e.g. Lagos"/></div>
       <div className="profile-editor-field"><label htmlFor="profile-country">Country</label><input id="profile-country" type="text" maxLength={80} required value={country} disabled={busy} onChange={event => setCountry(event.target.value)}/></div>
-      <div className="preference-row profile-location-row">
+      <div className="preference-row profile-location-row" data-location-status={locationStatus}>
         <span><b>Allow Project Signal to use your location</b><small>Coordinates stay private. Your public profile shows city or area only.</small></span>
-        <SettingsToggle checked={locationPermission} disabled={busy} label="Allow Project Signal to use your location" onChange={next => void handleLocationToggle(next)}/>
+        <SettingsToggle checked={locationPermission} disabled={busy || locationChecking} label="Allow Project Signal to use your location" onChange={next => void handleLocationToggle(next)}/>
       </div>
-      <fieldset className="profile-visibility"><legend>Who can see these details?</legend>{visibilityFields.map(field => <div className="profile-visibility-row" key={field.key}><label htmlFor={`profile-visibility-${field.key}`}>{field.label}</label><select id={`profile-visibility-${field.key}`} value={visibility[field.key] ?? 'public'} disabled={busy} onChange={event => setVisibility(current => ({ ...current, [field.key]: event.target.value as ProfileVisibility }))}>{visibilityOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>)}</fieldset>
-      {error && <p className="profile-editor-feedback error" role="alert">{error}</p>}
-      {message && <p className="profile-editor-feedback success" role="status">{message}</p>}
-      <button type="submit" className="primary-button profile-editor-save" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
+      <div className="profile-visibility" role="group" aria-labelledby="profile-visibility-title">
+        <p className="profile-visibility-title" id="profile-visibility-title">Who can see these details?</p>
+        {visibilityFields.map(field => <div className="profile-visibility-row" key={field.key}>
+          <label htmlFor={`profile-visibility-${field.key}`}>{field.label}</label>
+          <select id={`profile-visibility-${field.key}`} value={visibility[field.key] ?? 'public'} disabled={busy} onChange={event => setVisibility(current => ({ ...current, [field.key]: event.target.value as ProfileVisibility }))}>{visibilityOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+        </div>)}
+      </div>
+      {feedback && <p className={`profile-editor-feedback ${feedback.tone}`} role={feedback.tone === 'error' ? 'alert' : 'status'}>{feedback.text}</p>}
+      <button type="submit" className="primary-button profile-editor-save" disabled={busy || locationChecking}>{busy ? 'Saving…' : 'Save changes'}</button>
     </form>}
   </section>;
 }
