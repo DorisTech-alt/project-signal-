@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase';
 export type SocialPost = { id:string; author_id:string; author_name:string; author_handle?:string|null; body:string; media_id:string|null; created_at:string; edited_at?:string|null; like_count:number; comment_count:number; liked_by_me:boolean; saved_by_me?:boolean };
 export type SocialComment = { id:string; post_id?:string; author_id:string; parent_id?:string|null; body:string; created_at:string; profiles:{display_name:string|null}|null };
 export type SocialBusinessListing = { id:string; business_name:string; category_key:string; description:string; broad_area:string; price_note:string|null };
-export type SocialProfile = { id:string; display_name:string|null; created_at:string; username?:string|null; bio?:string|null; school_attended?:string|null; relationship_status?:string|null; location_label?:string|null; photo_url?:string|null; followers_count:number; following_count:number; posts_count:number; is_following:boolean; businesses:SocialBusinessListing[] };
+export type SocialProfile = { id:string; display_name:string|null; created_at:string; username?:string|null; bio?:string|null; school_attended?:string|null; relationship_status?:string|null; location_label?:string|null; photo_url?:string|null; early_supporter?:boolean; followers_count:number; following_count:number; posts_count:number; is_following:boolean; businesses:SocialBusinessListing[] };
 export type FeedAdSurface = 'discover' | 'news' | 'markets' | 'sponsor';
 export type FeedAdTier = 'free' | 'plus' | 'premium';
 export type FeedAd = { id:string; sponsor_name:string; headline:string; body:string; cta_label:string; destination_url:string; label:'Sponsored' | 'Promoted' };

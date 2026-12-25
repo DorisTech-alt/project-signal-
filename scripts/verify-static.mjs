@@ -91,6 +91,17 @@ const billingScreen = await readFile(new URL('src/components/BillingScreen.tsx',
 const billingStyles = await readFile(new URL('src/styles/billing.css', root), 'utf8');
 const playBilling = await readFile(new URL('src/lib/playBilling.ts', root), 'utf8');
 const billingBrowser = await readFile(new URL('tests/browser-billing.mjs', root), 'utf8');
+const earlyAccessApi = await readFile(new URL('src/services/earlyAccessApi.ts', root), 'utf8');
+const earlyAccessPanel = await readFile(new URL('src/components/EarlyAccessPanel.tsx', root), 'utf8');
+const earlySupporterBadge = await readFile(new URL('src/components/EarlySupporterBadge.tsx', root), 'utf8');
+const earlyAccessAdminApi = await readFile(new URL('src/services/earlyAccessAdminApi.ts', root), 'utf8');
+const earlyAccessAdminPanel = await readFile(new URL('src/components/EarlyAccessAdminPanel.tsx', root), 'utf8');
+const earlyAccessStyles = await readFile(new URL('src/styles/early-access.css', root), 'utf8');
+const earlyAccessTest = await readFile(new URL('scripts/test-early-access.mjs', root), 'utf8');
+const earlyAccessBrowser = await readFile(new URL('tests/browser-early-access.mjs', root), 'utf8');
+const adminConsole = await readFile(new URL('src/components/AdminConsole.tsx', root), 'utf8');
+const authAccess = await readFile(new URL('src/components/AuthAccess.tsx', root), 'utf8');
+const signUpScreen = await readFile(new URL('src/components/SignUpScreen.tsx', root), 'utf8');
 
 assert.ok(app.includes('readInitialScreen') && app.includes('restorableScreens'), 'Safe deep links must restore on refresh while transient drafts remain non-restorable.');
 assert.ok(!app.includes("if (_event === 'SIGNED_IN')"), 'Successful sign-in must not unexpectedly redirect users away from Account.');
@@ -98,7 +109,7 @@ for (const obsolete of obsoleteMigrationFiles) assert.ok(!migrationFiles.include
 for (const testFile of [
   'browser-auth.mjs', 'browser-settings.mjs', 'browser-kyc.mjs', 'browser-messaging.mjs', 'browser-social-photos.mjs', 'browser-social-business.mjs', 'browser-social-interactions.mjs',
   'browser-session-lock.mjs', 'browser-screen-guides.mjs', 'browser-product-actions.mjs',
-  'browser-reliability.mjs', 'browser-submissions.mjs', 'browser-sponsor.mjs', 'browser-ui-polish.mjs', 'browser-news-reporter.mjs', 'browser-billing.mjs',
+  'browser-reliability.mjs', 'browser-submissions.mjs', 'browser-sponsor.mjs', 'browser-ui-polish.mjs', 'browser-news-reporter.mjs', 'browser-billing.mjs', 'browser-early-access.mjs',
 ]) {
   const testSource = await readFile(new URL(`tests/${testFile}`, root), 'utf8');
   assert.ok(testSource.includes('https://localhost/#account'), `${testFile} must explicitly open the Account route before testing account/authentication UI.`);
@@ -427,7 +438,7 @@ assert.ok(sponsoredCard.includes('Sponsored') && sponsoredCard.includes('Promote
 assert.ok(communityWorkspace.includes("useFeedAds('news'") && communityWorkspace.includes("useFeedAds('markets'") && communityWorkspace.includes('placeFeedAds(audienceNews, newsAds)') && communityWorkspace.includes('placeFeedAds(campaigns, marketAds)'), 'News and Earn browse lists must place native ads.');
 assert.ok(communityWorkspace.includes("area === 'news' && !selectedNewsId") && communityWorkspace.includes("area === 'earn' && !selectedCampaignId"), 'Ad hooks must stay off while a news story or campaign detail is open.');
 assert.ok(sponsorScreen.includes("useFeedAds('sponsor'") && sponsorScreen.includes('placeFeedAds(filteredShowcase, showcaseAds)') && sponsorScreen.includes("enabled: tab === 'showcase'"), 'The sponsor showcase must place ads only while the showcase tab is active.');
-for (const cssName of [['feed-ads.css', feedAdsCss], ['photo-viewer.css', viewerCss], ['billing.css', billingStyles]]) {
+for (const cssName of [['feed-ads.css', feedAdsCss], ['photo-viewer.css', viewerCss], ['billing.css', billingStyles], ['early-access.css', earlyAccessStyles]]) {
   assert.ok(cssName[1].includes('var(--') && !/#[0-9a-fA-F]{3,8}\b/.test(cssName[1]) && !/rgba\(/.test(cssName[1]), `${cssName[0]} must be token-driven without raw colors.`);
   assert.ok(!/(?:padding|gap|margin):[^;]*(?<![\d.])(?:[1-9]\d*(?:\.\d+)?(?:px|rem|em))/.test(cssName[1]), `${cssName[0]} must not use hardcoded spacing.`);
 }
@@ -494,6 +505,39 @@ assert.ok(!/revoke[^;]+admin_list_waitlist[^;]+from public,anon,authenticated;\s
 assert.ok(productFunction.includes("'get_waitlist_signups'") && productFunction.includes("'update_waitlist_signup'") && productFunction.includes("'get_early_access_grants'") && productFunction.includes("'generate_early_access_grants'") && productFunction.includes("Administrator access with two-step verification is required to manage the waitlist.") && productFunction.includes('early_supporter: Boolean(badge)'), 'Product API must expose server-gated Early Access admin actions and the social Early Supporter badge.');
 assert.ok(databaseScript.includes('waitlist accepts a normalized signup and returns joined') && databaseScript.includes('invite email mismatch is rejected') && databaseScript.includes('expired invite code cannot be redeemed') && databaseScript.includes('combined grant applies priority verification server-side') && databaseScript.includes('login auto-apply redeems a matching active email grant') && databaseScript.includes('browser cannot unlock the Early Supporter badge directly'), 'Database tests must cover waitlist, invite redemption, expiry, mismatch, server-side privileges and badge rendering.');
 assert.ok(deployScript.includes("name==='early_access_waitlist'") && deployScript.includes('earlyAccessStateSql') && deployScript.includes('Early Access waitlist and grant tables stay service-role only'), 'Deployment guards must cover the Early Access waitlist migration and its browser-access restrictions.');
+
+// Early Access client redemption, auto-apply, badge surfacing and web-only admin console.
+for (const marker of [
+  "redeem_early_access", "apply_early_access_for_current_user", "get_my_early_access_status",
+  "p_invite_code", "invite_code_expired", "invite_email_mismatch", "invite_already_redeemed",
+  "invite_code_unavailable", "invalid_invite_code", "unconfirmed",
+  "This invite code has expired.", "This invite code has already been used.",
+  "This invite code is for a different email address. Sign in with the matching account or use another code.",
+  "This invite code is not valid. Check the code and try again.",
+  "The server did not confirm that invite code. Please try again.",
+  "Couldn't load your early access status. Check your connection and try again.",
+  "Couldn't check your early access grants. Please try again.",
+]) {
+  assert.ok(earlyAccessApi.includes(marker), `Missing Early Access client marker: ${marker}`);
+}
+assert.ok(earlyAccessApi.includes('p_invite_code') && earlyAccessApi.includes('p_invite_code: normalizeInviteCode(rawCode)'), 'Redemption must send the normalized invite code as p_invite_code.');
+assert.ok(!/localStorage|sessionStorage|document\.cookie|isEarlySupporter\s*=\s*true\s*;/.test(earlyAccessApi), 'Early Access client must rely on server status and never unlock or persist privileges locally.');
+assert.ok(earlyAccessPanel.includes('early-access-invite-code') && earlyAccessPanel.includes("Redeem code") && earlyAccessPanel.includes("Redeeming…") && earlyAccessPanel.includes("Check again") && earlyAccessPanel.includes("signal:early-access-updated") && earlyAccessPanel.includes("not a guaranteed paid product, payout or investment") && earlyAccessPanel.includes("never unlocked on your device") && earlyAccessPanel.includes("You're offline. Connect to the internet to redeem an invite code.") && !earlyAccessPanel.includes("Try again") && !/localStorage|sessionStorage/.test(earlyAccessPanel), 'Early Access panel must redeem through the server, show honest perk copy and avoid local unlock or billing retry label clashes.');
+assert.ok(earlySupporterBadge.includes('Early Supporter') && earlySupporterBadge.includes('data-early-supporter-badge') && earlySupporterBadge.includes("import '../styles/early-access.css'"), 'Early Supporter badge must be a shared rendered component.');
+assert.ok(signUpScreen.includes('signup-invite-code') && signUpScreen.includes('Have an invite code? Optional') && signUpScreen.includes('later in Settings'), 'Signup must offer an optional non-blocking invite code field.');
+assert.ok(authAccess.includes('auth-invite-code') && authAccess.includes('Invite code (optional)') && authAccess.includes('redeemEarlyAccess(code, client)') && authAccess.includes('Account ready. Invite code not applied:') && authAccess.includes("setInviteCode('')") && authAccess.indexOf('redeemEarlyAccess(code, client)') < authAccess.indexOf('await adopt(session)'), 'Onboarding must redeem an optional invite code before session adoption without blocking account setup.');
+assert.ok(app.includes('applyEarlyAccessForCurrentUser') && app.includes("window.dispatchEvent(new CustomEvent('signal:toast'") && app.includes('Early Access perks were added to your account.') && app.includes("window.addEventListener('signal:toast'") && app.includes('.catch(() => {});'), 'Login must best-effort auto-apply matching email grants and show a server-confirmed toast.');
+assert.ok(billingScreen.includes("import EarlyAccessPanel from './EarlyAccessPanel'") && billingScreen.includes('<EarlyAccessPanel />'), 'Plan & Billing must embed the Early Access invite panel.');
+assert.ok(profileEditor.includes("import EarlySupporterBadge from './EarlySupporterBadge'") && profileEditor.includes('profile-editor-badge-row') && profileEditor.includes('Saved to your account.') && profileEditor.includes("window.addEventListener('signal:early-access-updated'") && profileEditor.includes('details?.earlySupporter ?? false'), 'Profile editing must surface the server badge and preserve it across saves.');
+assert.ok(profileApi.includes('earlySupporter: boolean') && profileApi.includes('fallbackEarlySupporter') && profileApi.includes('normalizeProfileDetails'), 'Profile API must preserve the server Early Supporter flag across omitted save responses.');
+assert.ok(socialComponent.includes("import EarlySupporterBadge from './EarlySupporterBadge'") && socialComponent.includes('profile.early_supporter===true&&<EarlySupporterBadge compact/>') && productService.includes('early_supporter?:boolean'), 'Social profiles must render the compact Early Supporter badge only from server data.');
+assert.ok(adminConsole.includes("import EarlyAccessAdminPanel from './EarlyAccessAdminPanel'") && adminConsole.includes('<EarlyAccessAdminPanel roles={roles} aal={aal}/>'), 'Admin console must mount Early Access administration.');
+assert.ok(earlyAccessAdminPanel.includes('!isAndroidDevice() && Capacitor.getPlatform() === \'web\'') && earlyAccessAdminPanel.includes("aal === 'aal2' && roles.includes('admin')") && earlyAccessAdminPanel.includes('Export waitlist CSV') && earlyAccessAdminPanel.includes('signal-early-access-waitlist.csv') && earlyAccessAdminPanel.includes('Generate invite code') && earlyAccessAdminPanel.includes('Generating…') && earlyAccessAdminPanel.includes('never in the mobile app') && !/localStorage|sessionStorage/.test(earlyAccessAdminPanel), 'Early Access admin tools must be web-only, admin+AAL2 gated and never present in the APK.');
+for (const marker of ['get_waitlist_signups', 'update_waitlist_signup', 'get_early_access_grants', 'generate_early_access_grants', 'buildWaitlistCsv', 'spreadsheetSafe', 'Generate between 1 and 50 invite codes.', 'Enter a valid email address.', 'The server did not confirm the generated invite codes. Please try again.']) assert.ok(earlyAccessAdminApi.includes(marker), `Missing Early Access admin API marker: ${marker}`);
+assert.ok(earlyAccessStyles.includes('Manrope') && earlyAccessStyles.includes('prefers-reduced-motion') && earlyAccessStyles.includes('var(--ux-mobile-safe-bottom, 0px)') && !/font-family[^;]*\bInter\b/i.test(earlyAccessStyles), 'Early Access styles must be Manrope, token-driven, safe-area aware and reduced-motion friendly.');
+assert.ok(!earlyAccessBrowser.includes("--single-process") && earlyAccessBrowser.includes('runSignupSuccessFlow') && earlyAccessBrowser.includes('runLoginAutoApplyFlow') && earlyAccessBrowser.includes('runBillingPanelFlow') && earlyAccessBrowser.includes('runProfileBadgeFlow') && earlyAccessBrowser.includes('runSocialBadgeFlow') && earlyAccessBrowser.includes('runAdminConsoleFlow') && earlyAccessBrowser.includes('runNonAdminStaffFlow'), 'Early Access browser coverage must exercise signup, login auto-apply, billing panel, badges and web-only admin flows.');
+assert.ok(denoTasks.includes('"test:early-access"') && denoTasks.includes('tests/browser-early-access.mjs') && androidCi.includes('tests/browser-early-access.mjs'), 'Early Access unit and browser tests must run locally and in CI.');
+assert.ok(earlyAccessTest.includes('redeemEarlyAccess') && earlyAccessTest.includes('applyEarlyAccessForCurrentUser') && earlyAccessTest.includes('invite_code_expired') && earlyAccessTest.includes('invite_email_mismatch'), 'Early Access unit tests must cover redemption, expiry, mismatch and auto-apply.');
 
 // Early Access public landing page, waitlist form and legal destinations.
 const landingHtml = await readFile(new URL('web/landing/index.html', root), 'utf8');

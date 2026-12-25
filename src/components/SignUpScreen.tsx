@@ -9,9 +9,11 @@ type SignUpScreenProps = {
   isOffline?: boolean;
   errorMessage?: string;
   statusMessage?: string;
+  inviteCode?: string;
   onNameChange: (value: string) => void;
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
+  onInviteCodeChange?: (value: string) => void;
   onSubmit: () => void;
   onLogin: () => void;
   onHelp: () => void;
@@ -26,9 +28,11 @@ export default function SignUpScreen({
   isOffline = false,
   errorMessage,
   statusMessage,
+  inviteCode = '',
   onNameChange,
   onEmailChange,
   onPasswordChange,
+  onInviteCodeChange,
   onSubmit,
   onLogin,
   onHelp,
@@ -122,6 +126,23 @@ export default function SignUpScreen({
             />
           </label>
           <small id="signup-password-help" className="auth-field-help">Use at least 8 characters.</small>
+
+          <label htmlFor="signup-invite-code">
+            Have an invite code? Optional
+            <input
+              id="signup-invite-code"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={40}
+              placeholder="SIGNAL-XXXXXXXX"
+              value={inviteCode}
+              disabled={isSubmitting}
+              aria-describedby="signup-invite-code-help"
+              onChange={(event) => onInviteCodeChange?.(event.currentTarget.value)}
+            />
+          </label>
+          <small id="signup-invite-code-help" className="auth-field-help">You can add or redeem an invite code later in Settings.</small>
 
           <button
             type="submit"

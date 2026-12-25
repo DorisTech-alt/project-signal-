@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Capacitor } from '@capacitor/core';
 import SettingsToggle from './SettingsToggle';
+import EarlySupporterBadge from './EarlySupporterBadge';
 import { supabase } from '../lib/supabase';
 import {
   currentLocationPermission,
@@ -140,6 +141,20 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
     return () => { loadRequestRef.current += 1; };
   }, [userId]);
 
+  useEffect(() => {
+    // Refresh only the server-backed badge flag so unsaved profile edits stay intact.
+    const refreshBadge = () => {
+      void fetchProfileDetails()
+        .then((profile) => {
+          if (!mountedRef.current) return;
+          setDetails(current => current ? { ...current, earlySupporter: profile.earlySupporter === true } : current);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener('signal:early-access-updated', refreshBadge);
+    return () => window.removeEventListener('signal:early-access-updated', refreshBadge);
+  }, []);
+
   const syncLocationOnResume = async () => {
     if (!mountedRef.current || resumeCheckRef.current || locationStatusRef.current === 'checking') return;
     resumeCheckRef.current = true;
@@ -259,7 +274,7 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
         locationPermission,
         latitude: locationPermission ? coordinates?.latitude ?? null : null,
         longitude: locationPermission ? coordinates?.longitude ?? null : null,
-      });
+      }, details?.earlySupporter ?? false);
       setDetails(saved);
       setFeedback({ tone: 'success', text: 'Profile saved.' });
     } catch (cause) {
@@ -288,6 +303,10 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
           </label>}
         </div>
       </div>
+      {details?.earlySupporter === true && <div className="profile-editor-badge-row">
+        <EarlySupporterBadge />
+        <small>Saved to your account.</small>
+      </div>}
       <div className="profile-editor-field"><label htmlFor="profile-display-name">Full name</label><input id="profile-display-name" type="text" autoComplete="name" maxLength={80} required value={displayName} disabled={busy} onChange={event => setDisplayName(event.target.value)}/></div>
       <div className="profile-editor-field"><label htmlFor="profile-username">Username or handle (optional)</label><input id="profile-username" type="text" autoComplete="username" minLength={3} maxLength={30} pattern="[a-zA-Z0-9_]{3,30}" value={username} disabled={busy} onChange={event => setUsername(event.target.value)} placeholder="letters, numbers or underscores"/></div>
       <div className="profile-editor-field"><label htmlFor="profile-bio">Bio / About (optional)</label><textarea id="profile-bio" maxLength={300} rows={3} value={bio} disabled={busy} onChange={event => setBio(event.target.value)} placeholder="A short introduction"/></div>

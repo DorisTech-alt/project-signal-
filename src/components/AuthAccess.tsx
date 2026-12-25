@@ -5,6 +5,7 @@ import { createAuthFlowClient, supabase } from '../lib/supabase';
 import { deviceAccess, installationSecret } from '../lib/deviceAccess';
 import { feedback } from '../lib/feedback';
 import { fetchInstitutions, type Institution } from '../services/institutionApi';
+import { redeemEarlyAccess } from '../services/earlyAccessApi';
 import SignUpScreen from './SignUpScreen';
 import EmailVerification, { type EmailVerificationErrorKind } from './EmailVerification';
 
@@ -57,6 +58,7 @@ export default function AuthAccess({
   const [confirm, setConfirm] = useState('');
   const [accountType, setAccountType] = useState<'regular' | 'student'>('regular');
   const [institutionName, setInstitutionName] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [institutions, setInstitutions] = useState<Institution[]>([]);
   const [directoryLoaded, setDirectoryLoaded] = useState(false);
   const [directoryError, setDirectoryError] = useState('');
@@ -149,6 +151,7 @@ export default function AuthAccess({
     setMessage('');
     setAccountType('regular');
     setInstitutionName('');
+    setInviteCode('');
     setInstitutions([]);
     setDirectoryLoaded(false);
     setDirectoryError('');
@@ -265,7 +268,28 @@ export default function AuthAccess({
           p_institution_name: institutionNameValue,
         });
         if (result.error) throw new Error('Account details could not be saved. Try again.');
+
+        // Redeem an optional invite code before adopting the session so any failure
+        // stays non-blocking and the account can still finish setup.
+        let inviteToast = '';
+        const code = inviteCode.trim();
+        if (code) {
+          try {
+            await redeemEarlyAccess(code, client);
+            window.dispatchEvent(new Event('signal:early-access-updated'));
+            inviteToast = 'Invite code redeemed. Your Early Access perks are now on your account.';
+          } catch (cause) {
+            const detail = cause instanceof Error && cause.message
+              ? cause.message
+              : "We couldn't redeem that invite code. Check the code and try again.";
+            inviteToast = `Account ready. Invite code not applied: ${detail}`;
+          }
+        }
+        setInviteCode('');
         await adopt(session);
+        if (inviteToast) {
+          window.dispatchEvent(new CustomEvent('signal:toast', { detail: inviteToast }));
+        }
         return;
       }
 
@@ -476,9 +500,11 @@ export default function AuthAccess({
         isOffline={typeof navigator !== 'undefined' && !navigator.onLine}
         errorMessage={error}
         statusMessage={message}
+        inviteCode={inviteCode}
         onNameChange={setName}
         onEmailChange={setEmail}
         onPasswordChange={setPassword}
+        onInviteCodeChange={setInviteCode}
         onSubmit={() => void start()}
         onLogin={() => reset('login')}
         onHelp={onHelp}
@@ -627,6 +653,24 @@ export default function AuthAccess({
                   )}
                 </div>
               )}
+              <div className="auth-invite-field">
+                <label htmlFor="auth-invite-code">Invite code (optional)</label>
+                <input
+                  id="auth-invite-code"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  maxLength={40}
+                  placeholder="SIGNAL-XXXXXXXX"
+                  value={inviteCode}
+                  disabled={busy}
+                  aria-describedby="auth-invite-code-help"
+                  onChange={(event) => setInviteCode(event.target.value)}
+                />
+                <small id="auth-invite-code-help" className="auth-field-help">
+                  Have an invite code? Add it before continuing to apply Early Access perks. You can also redeem it later in Settings.
+                </small>
+              </div>
             </>
           )}
 

@@ -34,6 +34,7 @@ import { isSupabaseConfigured, supabase, supabaseProjectUrl } from './lib/supaba
 import { deviceAccess } from './lib/deviceAccess';
 import { fetchPublicNeedSummaries, fetchPublicProposals, type PublicNeedSummary, type PublicProposal } from './services/publicFeed';
 import { setProposalInterest } from './services/proposalApi';
+import { applyEarlyAccessForCurrentUser } from './services/earlyAccessApi';
 import { getContactConsentStatus, readPrivateContactDetails, savePrivateContactDetails, setContactConsent, type ContactConsentStatus, type ContactScope, type PrivateContactDetails } from './services/contactApi';
 import { submitReport, type ReportReasonCode } from './services/reportApi';
 import { fetchOwnedProviderProposals, getConsentedContact, type ConsentedContact, type OwnedProviderProposal } from './services/providerApi';
@@ -173,7 +174,21 @@ function App() {
     const accept = async (session: Session | null, stamp: number) => {
       let verified = false;
       try { verified = Boolean(session && await deviceAccess(session, { action: 'status' })); } catch { /* Fail closed when the device service is unavailable. */ }
-      if (active && stamp === revision) { setCurrentUser(verified ? session!.user : null); setAuthLoading(false); }
+      if (active && stamp === revision) {
+        setCurrentUser(verified ? session!.user : null);
+        setAuthLoading(false);
+        if (verified && session) {
+          // Matching email grants are applied by the server after sign-in. This is
+          // best-effort and must never block or fail account access.
+          void applyEarlyAccessForCurrentUser()
+            .then((result) => {
+              if (!active || stamp !== revision || result.applied <= 0) return;
+              window.dispatchEvent(new Event('signal:early-access-updated'));
+              window.dispatchEvent(new CustomEvent('signal:toast', { detail: 'Early Access perks were added to your account.' }));
+            })
+            .catch(() => {});
+        }
+      }
     };
     void supabase.auth.getSession().then(({ data }) => { if (revision === 0) void accept(data.session, revision); })
       .catch(() => { if (active && revision === 0) { setCurrentUser(null); setAuthLoading(false); } });
@@ -245,6 +260,14 @@ function App() {
     noticeTimer.current = window.setTimeout(() => setNotice(''), 4200);
   };
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
+  useEffect(() => {
+    const showToast = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      if (typeof detail === 'string' && detail.trim()) toast(detail.trim());
+    };
+    window.addEventListener('signal:toast', showToast);
+    return () => window.removeEventListener('signal:toast', showToast);
+  }, []);
 
   const title = useMemo(() => ({
     home: 'Home', create: 'Describe a need',

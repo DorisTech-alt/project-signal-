@@ -17,7 +17,18 @@ export type ProfileDetails = {
   visibility: Record<string, ProfileVisibility>;
   locationPermission: boolean;
   hasPhoto: boolean;
+  earlySupporter: boolean;
 };
+
+function normalizeProfileDetails(value: unknown, fallbackEarlySupporter = false): ProfileDetails {
+  const raw = value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Partial<ProfileDetails>
+    : {};
+  const earlySupporter = typeof raw.earlySupporter === 'boolean'
+    ? raw.earlySupporter === true
+    : fallbackEarlySupporter === true;
+  return { ...(raw as ProfileDetails), earlySupporter };
+}
 
 async function profileAction<T>(payload: Record<string, unknown>): Promise<T> {
   if (!supabase) throw new Error('Online services are unavailable. Please try again later.');
@@ -40,7 +51,7 @@ async function profileAction<T>(payload: Record<string, unknown>): Promise<T> {
 
 export async function fetchProfileDetails(): Promise<ProfileDetails> {
   const result = await profileAction<{ data: ProfileDetails }>({ action: 'get_profile_details' });
-  return result.data;
+  return normalizeProfileDetails(result.data);
 }
 
 export async function saveProfileDetails(payload: {
@@ -48,10 +59,10 @@ export async function saveProfileDetails(payload: {
   relationshipStatus: RelationshipStatus | null; city: string | null;
   stateName: string | null; country: string; visibility: Record<string, ProfileVisibility>;
   locationPermission: boolean; latitude: number | null; longitude: number | null;
-}): Promise<ProfileDetails> {
+}, fallbackEarlySupporter = false): Promise<ProfileDetails> {
   const result = await profileAction<{ data: ProfileDetails }>({ action: 'save_profile_details', ...payload });
   feedback('success');
-  return result.data;
+  return normalizeProfileDetails(result.data, fallbackEarlySupporter);
 }
 
 export async function uploadProfilePhoto(file: File): Promise<void> {
