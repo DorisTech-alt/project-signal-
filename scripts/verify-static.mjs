@@ -80,6 +80,10 @@ const screenshotSettings = await readFile(new URL('src/components/ScreenshotSett
 const profileApi = await readFile(new URL('src/services/profileApi.ts', root), 'utf8');
 const newsReporterPanel = await readFile(new URL('src/components/NewsReporterReviewPanel.tsx', root), 'utf8');
 const newsReporterBrowser = await readFile(new URL('tests/browser-news-reporter.mjs', root), 'utf8');
+const billingScreen = await readFile(new URL('src/components/BillingScreen.tsx', root), 'utf8');
+const billingStyles = await readFile(new URL('src/styles/billing.css', root), 'utf8');
+const playBilling = await readFile(new URL('src/lib/playBilling.ts', root), 'utf8');
+const billingBrowser = await readFile(new URL('tests/browser-billing.mjs', root), 'utf8');
 
 assert.ok(app.includes('readInitialScreen') && app.includes('restorableScreens'), 'Safe deep links must restore on refresh while transient drafts remain non-restorable.');
 assert.ok(!app.includes("if (_event === 'SIGNED_IN')"), 'Successful sign-in must not unexpectedly redirect users away from Account.');
@@ -87,7 +91,7 @@ for (const obsolete of obsoleteMigrationFiles) assert.ok(!migrationFiles.include
 for (const testFile of [
   'browser-auth.mjs', 'browser-settings.mjs', 'browser-kyc.mjs', 'browser-messaging.mjs', 'browser-social-photos.mjs', 'browser-social-business.mjs', 'browser-social-interactions.mjs',
   'browser-session-lock.mjs', 'browser-screen-guides.mjs', 'browser-product-actions.mjs',
-  'browser-reliability.mjs', 'browser-submissions.mjs', 'browser-sponsor.mjs', 'browser-ui-polish.mjs', 'browser-news-reporter.mjs',
+  'browser-reliability.mjs', 'browser-submissions.mjs', 'browser-sponsor.mjs', 'browser-ui-polish.mjs', 'browser-news-reporter.mjs', 'browser-billing.mjs',
 ]) {
   const testSource = await readFile(new URL(`tests/${testFile}`, root), 'utf8');
   assert.ok(testSource.includes('https://localhost/#account'), `${testFile} must explicitly open the Account route before testing account/authentication UI.`);
@@ -399,7 +403,7 @@ assert.ok(sponsoredCard.includes('Sponsored') && sponsoredCard.includes('Promote
 assert.ok(communityWorkspace.includes("useFeedAds('news'") && communityWorkspace.includes("useFeedAds('markets'") && communityWorkspace.includes('placeFeedAds(audienceNews, newsAds)') && communityWorkspace.includes('placeFeedAds(campaigns, marketAds)'), 'News and Earn browse lists must place native ads.');
 assert.ok(communityWorkspace.includes("area === 'news' && !selectedNewsId") && communityWorkspace.includes("area === 'earn' && !selectedCampaignId"), 'Ad hooks must stay off while a news story or campaign detail is open.');
 assert.ok(sponsorScreen.includes("useFeedAds('sponsor'") && sponsorScreen.includes('placeFeedAds(filteredShowcase, showcaseAds)') && sponsorScreen.includes("enabled: tab === 'showcase'"), 'The sponsor showcase must place ads only while the showcase tab is active.');
-for (const cssName of [['feed-ads.css', feedAdsCss], ['photo-viewer.css', viewerCss]]) {
+for (const cssName of [['feed-ads.css', feedAdsCss], ['photo-viewer.css', viewerCss], ['billing.css', billingStyles]]) {
   assert.ok(cssName[1].includes('var(--') && !/#[0-9a-fA-F]{3,8}\b/.test(cssName[1]) && !/rgba\(/.test(cssName[1]), `${cssName[0]} must be token-driven without raw colors.`);
   assert.ok(!/(?:padding|gap|margin):[^;]*(?<![\d.])(?:[1-9]\d*(?:\.\d+)?(?:px|rem|em))/.test(cssName[1]), `${cssName[0]} must not use hardcoded spacing.`);
 }
@@ -409,5 +413,22 @@ assert.ok(socialComponent.includes("You're offline. Check your connection.") && 
 assert.ok(deployScript.includes('20261224040000') && deployScript.includes("'social_interactions_and_feed_ads'"), 'Deployment guards must cover the social interactions and feed ads migration.');
 assert.ok(databaseScript.includes('read_feed_ads') && databaseScript.includes('blocked members cannot reply to each other') && databaseScript.includes('Premium tier shows no cards') && databaseScript.includes('browser cannot call the ad policy RPC'), 'Database tests must cover social interactions and feed ad policy.');
 assert.ok(denoTasks.includes('tests/browser-social-interactions.mjs') && androidCi.includes('tests/browser-social-interactions.mjs') && socialInteractionsBrowser.includes('Sponsored') && socialInteractionsBrowser.includes('Replies') && socialInteractionsBrowser.includes("Couldn't like. Try again."), 'Social interactions browser coverage must run locally and in CI.');
+
+// Plan & Billing: server-backed entitlements with an honest pending payment state.
+assert.ok(productFunction.includes("'get_billing_status'") && /from\('ad_reduction_entitlements'\)/.test(productFunction) && productFunction.includes(".eq('user_id', user.id)") && productFunction.includes("'Your plan could not be loaded.'"), 'Billing status must be read server-side from the signed-in user entitlement.');
+for (const marker of ['BillingTier', 'BillingStatus', 'normalizeBillingStatus', 'fetchBillingStatus', "'get_billing_status'"]) assert.ok(productService.includes(marker), `Missing billing client contract marker: ${marker}`);
+assert.ok(playBilling.includes('PlayBillingAdapter') && playBilling.includes('PLAY_STORE_SUBSCRIPTIONS_URL') && playBilling.includes('package=ng.projectsignal.app') && /getPlayBillingAdapter\(\): PlayBillingAdapter \| null[\s\S]*return null;/.test(playBilling), 'Billing must stay in a pending state until a real Google Play adapter is configured.');
+assert.ok(!/localStorage\.setItem\([^)]*(purchase|entitlement|tier)/i.test(billingScreen) && !/mock|fake|simulate/i.test(billingScreen), 'Billing must never fake a purchase or local unlock.');
+for (const marker of [
+  'Payment setup in progress. Purchases are not active yet.', 'Your plan', 'Manage on Google Play', 'Restore purchases',
+  'Monthly', 'Yearly', 'Basic', 'Plus', 'Premium', 'Current plan', 'Upgrade to Plus', 'Upgrade to Premium',
+  'Switch via Play Store', 'Manage via Play Store', 'Price pending · monthly', 'Price pending · yearly',
+  "Couldn't load your plan. Try again.", "You're offline. Showing your last saved plan.", 'signal:billing:status:v1',
+  'billing-skeleton', 'billing-tier-card', 'billing-pending-banner', 'billing-offline-banner', 'billing-inline-error',
+]) assert.ok(billingScreen.includes(marker), `Missing Billing UI marker: ${marker}`);
+assert.ok(billingScreen.includes("import '../styles/billing.css'") && billingStyles.includes('.settings-plan-badge') && billingStyles.includes('var(--ux-mobile-safe-bottom, 0px)') && billingStyles.includes('prefers-reduced-motion') && billingStyles.includes('font-family: Manrope') && !/font-family[^;]*\bInter\b/i.test(billingStyles), 'Billing styles must be Manrope, token-driven, responsive and safe-area aware.');
+assert.ok(accountSections.includes("import BillingScreen from './BillingScreen'") && accountSections.includes("billing: 'Plan & Billing'") && accountSections.includes("badge=\"Premium\"") && accountSections.includes("{view === 'billing' && <BillingScreen />}") && accountSections.includes("navigate('billing')"), 'Settings must expose a visible Plan & Billing entry with a Premium badge that opens the Billing page.');
+assert.ok(denoTasks.includes('tests/browser-billing.mjs') && androidCi.includes('tests/browser-billing.mjs'), 'Billing browser coverage must run locally and in CI.');
+for (const marker of ['Plan & Billing', 'Premium', 'Payment setup in progress. Purchases are not active yet.', 'Current plan', 'Upgrade to Plus', 'Upgrade to Premium', 'Price pending', 'Manage on Google Play', 'Restore purchases', 'Monthly', 'Yearly', 'get_billing_status', 'signal:billing:status:v1', "Couldn't load your plan. Try again.", 'Try again', '320', '1440']) assert.ok(billingBrowser.includes(marker), `Missing Billing browser coverage marker: ${marker}`);
 
 console.log(`Static verification passed: ${svgFiles.length} Figma import screens, Capacitor Android configuration and no-PWA checks, ${configuredFunctions.length} configured Edge Functions, safe public feeds, proposal interest/report forms, requester consent UI, provider-owned proposal listing and audited contact access, idempotent privacy-rights intake, Sponsor Portal showcase/review separation, Supabase client guardrails, SQL/RLS/idempotency/audit markers.`);

@@ -75,6 +75,24 @@ export async function fetchFeedAds(surface:FeedAdSurface, limit=5): Promise<Feed
   const result = await productAction<{data?:unknown}>({action:'get_feed_ads',surface,limit});
   return normalizeFeedAdPolicy(result?.data);
 }
+export type BillingTier = 'free' | 'plus' | 'premium';
+export type BillingStatus = { tier: BillingTier; status: 'active' | 'expired' | 'revoked' | 'none'; starts_at: string | null; ends_at: string | null };
+function isoDateOrNull(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? new Date(time).toISOString() : null;
+}
+export function normalizeBillingStatus(raw: unknown): BillingStatus {
+  const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+  const rawStatus = source.status;
+  const status: BillingStatus['status'] = rawStatus === 'active' || rawStatus === 'expired' || rawStatus === 'revoked' || rawStatus === 'none' ? rawStatus : 'none';
+  const tier: BillingTier = status === 'active' && (source.tier === 'plus' || source.tier === 'premium') ? source.tier : 'free';
+  return { tier, status, starts_at: isoDateOrNull(source.starts_at), ends_at: isoDateOrNull(source.ends_at) };
+}
+export async function fetchBillingStatus(): Promise<BillingStatus> {
+  const result = await productAction<{data?:unknown}>({action:'get_billing_status'});
+  return normalizeBillingStatus(result?.data);
+}
 
 export type ProductArea = 'services' | 'communities' | 'news' | 'earn' | 'crypto';
 export type ServiceListing = { id: string; business_name: string; category_key: string; description: string; broad_area: string; price_note: string | null; status: string; review_reason: string | null; created_at: string; updated_at?: string };

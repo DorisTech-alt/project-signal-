@@ -5,12 +5,13 @@ import { ArrowLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import packageMetadata from '../../package.json';
 import { productAction } from '../services/productApi';
 import { enableDeviceNotifications, isAndroidDevice } from '../lib/deviceNotifications';
+import BillingScreen from './BillingScreen';
 import DeleteAccountAction from './DeleteAccountAction';
 import ProfileEditor from './ProfileEditor';
 import SettingsToggle from './SettingsToggle';
 
 type InitialTab = 'profile' | 'security' | 'verification' | 'staff';
-type View = 'home' | 'profile' | 'password' | 'verification' | 'security' | 'staff' | 'notifications' | 'appearance' | 'privacy' | 'about';
+type View = 'home' | 'profile' | 'password' | 'verification' | 'billing' | 'security' | 'staff' | 'notifications' | 'appearance' | 'privacy' | 'about';
 
 type NativeNotificationStatus = {
   appEnabled: boolean;
@@ -37,6 +38,7 @@ const viewTitles: Record<Exclude<View, 'home'>, string> = {
   profile: 'Edit profile',
   password: 'Change password',
   verification: 'Verification',
+  billing: 'Plan & Billing',
   security: 'Security',
   staff: 'Staff tools',
   notifications: 'Notifications',
@@ -58,11 +60,14 @@ function externalLink(value: unknown) {
 const privacyPolicyUrl = externalLink(import.meta.env.VITE_PRIVACY_POLICY_URL);
 const termsUrl = externalLink(import.meta.env.VITE_TERMS_URL);
 
-function SettingsRow({ title, detail, onClick }: { title: string; detail: string; onClick: () => void }) {
+function SettingsRow({ title, detail, badge, onClick }: { title: string; detail: string; badge?: string; onClick: () => void }) {
   return (
     <button type="button" className="settings-row" onClick={onClick}>
       <span className="settings-row-copy">
-        <strong>{title}</strong>
+        <span className="settings-row-title">
+          <strong>{title}</strong>
+          {badge && <span className="settings-plan-badge">{badge}</span>}
+        </span>
         <small>{detail}</small>
       </span>
       <ChevronRight size={17} aria-hidden="true" />
@@ -340,6 +345,7 @@ export default function AccountSections({
         {view === 'profile' && (profile ?? <ProfileEditor userId={userId} fallbackName={fallbackName} />)}
         {view === 'password' && changePassword}
         {view === 'verification' && verification}
+        {view === 'billing' && <BillingScreen />}
         {view === 'security' && security}
         {view === 'notifications' && <NotificationCategorySettings />}
         {view === 'appearance' && (
@@ -369,6 +375,7 @@ export default function AccountSections({
           <SettingsRow title="Edit profile" detail="Photo, username, about and visibility." onClick={() => navigate('profile')} />
           <SettingsRow title="Change password" detail="Choose a new password for your account." onClick={() => navigate('password')} />
           <SettingsRow title="Verification" detail="View your identity and student verification." onClick={() => navigate('verification')} />
+          <SettingsRow title="Plan & Billing" detail="Compare Basic, Plus and Premium." badge="Premium" onClick={() => navigate('billing')} />
           <SettingsRow title="Security" detail="Manage two-step verification." onClick={() => navigate('security')} />
           {webStaffTools && canStaff && <SettingsRow title="Staff tools" detail="Open the staff review area." onClick={() => navigate('staff')} />}
         </div>
