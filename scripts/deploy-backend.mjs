@@ -146,7 +146,7 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   const sql=await readFile('supabase/migrations/20261219090000_social_experience_foundation.sql');
   const schema=sql.replace(/^(?:--[^\n]*\n)*begin;\s*/,'').replace(/commit;\s*$/,'');
   const quote=value=>"'"+value.replace(/'/g,"''")+"'";
-  await query('begin;\n'+schema+'\ninsert into supabase_migrations.schema_migrations(version,name,statements) values(\'20261219090000\',\'social_experience_foundation\',array['+quote(sql)+']);\\ncommit;');
+  await query(`begin;\n${schema}\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261219090000','social_experience_foundation',array[${quote(sql)}]);\ncommit;`);
   socialState=(await query(socialStateSql))[0];
   if(!socialState||!socialObjects.every(key=>socialState[key]===true))throw new Error('Social schema checks failed. Stop and review deployment before continuing.');
   log('Social experience schema, feed views, notifications and device-session policies verified.');
@@ -172,47 +172,6 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   if(!socialPhotoState||!socialPhotoObjects.every(key=>socialPhotoState[key]===true))throw new Error('Social photo schema checks failed. Stop and review deployment before continuing.');
   log('Social photo media binding and private upload schema verified.');
  }
- const socialInteractionsStateSql = `select
-  exists(select 1 from information_schema.columns where table_schema='public' and table_name='social_posts' and column_name='edited_at') as post_edited,
-  exists(select 1 from information_schema.columns where table_schema='public' and table_name='social_comments' and column_name='parent_id') as comment_parent,
-  to_regclass('public.social_post_saves') is not null as save_table,
-  to_regclass('public.social_post_hides') is not null as hide_table,
-  to_regclass('public.social_author_mutes') is not null as mute_table,
-  to_regclass('public.feed_ad_campaigns') is not null as ad_campaigns,
-  to_regclass('public.ad_reduction_entitlements') is not null as ad_entitlements,
-  to_regprocedure('public.create_social_comment(uuid,uuid,text,uuid)') is not null as threaded_comment,
-  to_regprocedure('public.set_social_post_save(uuid,uuid,boolean)') is not null as save_action,
-  to_regprocedure('public.set_social_post_hide(uuid,uuid,boolean)') is not null as hide_action,
-  to_regprocedure('public.set_social_author_mute(uuid,uuid,boolean)') is not null as mute_action,
-  to_regprocedure('public.update_social_post(uuid,uuid,text)') is not null as edit_action,
-  to_regprocedure('public.delete_social_post(uuid,uuid)') is not null as delete_action,
-  to_regprocedure('public.read_feed_ads(uuid,text,integer)') is not null as feed_ads_action,
-  (select count(*)::int from pg_policies where schemaname='public' and tablename in ('social_post_saves','social_post_hides','social_author_mutes','feed_ad_campaigns','ad_reduction_entitlements') and policyname='verified_device_required' and permissive='RESTRICTIVE')=5 as device_gate;`;
- let socialInteractionsState=(await query(socialInteractionsStateSql))[0];
- const socialInteractionsRecorded=history.some(m=>m.name==='social_interactions_and_feed_ads');
- const socialInteractionsObjects=['post_edited','comment_parent','save_table','hide_table','mute_table','ad_campaigns','ad_entitlements','threaded_comment','save_action','hide_action','mute_action','edit_action','delete_action','feed_ads_action','device_gate'];
- if(socialInteractionsRecorded){
-  if(!socialInteractionsState||!socialInteractionsObjects.every(key=>socialInteractionsState[key]===true))throw new Error('Social interactions migration history exists but its schema or access controls are incomplete. Stop and review.');
-  log('Social interactions and feed ad migration is already installed; skipping schema changes.');
- }else{
-  if(socialInteractionsState&&socialInteractionsObjects.some(key=>socialInteractionsState[key]===true))throw new Error('Social interaction objects exist without a matching migration record. Automatic replay is blocked.');
-  if(!apply)throw new Error('Social interactions and feed ads migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
-  const sql=await readFile('supabase/migrations/20261224040000_social_interactions_and_feed_ads.sql');
-  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
-  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
-  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261224040000','social_interactions_and_feed_ads',array[${quote(sql)}]);\ncommit;`);
-  socialInteractionsState=(await query(socialInteractionsStateSql))[0];
-  if(!socialInteractionsState||!socialInteractionsObjects.every(key=>socialInteractionsState[key]===true))throw new Error('Social interactions and feed ads schema checks failed. Stop and review deployment before continuing.');
-  log('Social saves, hides, mutes, threaded comments, post edit/delete and feed ad policy RPCs verified.');
- }
- const socialInteractionGrants=(await query(`select
-  has_table_privilege('authenticated','public.social_post_saves','SELECT') as browser_saves,
-  has_table_privilege('authenticated','public.feed_ad_campaigns','SELECT') as browser_ads,
-  has_table_privilege('authenticated','public.ad_reduction_entitlements','SELECT') as browser_entitlements,
-  has_function_privilege('authenticated','public.read_feed_ads(uuid,text,integer)','EXECUTE') as browser_ads_read,
-  has_function_privilege('authenticated','public.set_social_post_save(uuid,uuid,boolean)','EXECUTE') as browser_save_rpc;`))[0];
- if(!socialInteractionGrants||['browser_saves','browser_ads','browser_entitlements','browser_ads_read','browser_save_rpc'].some(key=>socialInteractionGrants[key]!==false))throw new Error('Unexpected browser access to social interaction or feed ad data. Stop and review.');
- log('Social interaction tables and feed ad policy remain server-only.');
  const studentDirectoryStateSql = `select
   to_regclass('public.institutions') is not null as institution_table,
   to_regclass('public.institution_campuses') is not null as campus_table,
@@ -298,6 +257,77 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   has_function_privilege('authenticated','public.review_student_verification(uuid,uuid,text,text,text)','EXECUTE') as review_rpc;`))[0];
  if(!studentAcademicGrants||studentAcademicGrants.application_read!==false||studentAcademicGrants.application_insert!==false||studentAcademicGrants.application_update!==false||studentAcademicGrants.document_read!==false||studentAcademicGrants.document_insert!==false||studentAcademicGrants.document_update!==false||studentAcademicGrants.start_rpc!==false||studentAcademicGrants.review_rpc!==false)throw new Error('Unexpected browser grants for student academic verification. Stop and review.');
  log('Student academic tables and review entry points remain server-only.');
+ const kycCorrectionStateSql = `select
+  to_regclass('public.kyc_submissions') is not null as submission_table,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='kyc_documents' and column_name='submission_id') as document_submission,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='kyc_documents' and column_name='document_type') as document_type,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='kyc_documents' and column_name='storage_path') as storage_path,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='kyc_object_cleanup' and column_name='bucket_id') as cleanup_bucket,
+  exists(select 1 from pg_constraint where conrelid='public.kyc_documents'::regclass and conname='kyc_document_type_allowed') as document_type_check,
+  exists(select 1 from pg_trigger where tgrelid='public.kyc_applications'::regclass and tgname='sync_kyc_submission_after_application_write' and not tgisinternal) as submission_trigger,
+  exists(select 1 from pg_trigger where tgrelid='public.kyc_documents'::regclass and tgname='sync_kyc_document_contract_before_write' and not tgisinternal) as document_trigger,
+  to_regprocedure('public.kyc_get_submission()') is not null as get_submission,
+  to_regprocedure('public.kyc_request_resubmission(uuid,text,text)') is not null as request_resubmission,
+  to_regprocedure('public.kyc_submit_correction(uuid,text,text)') is not null as submit_correction,
+  exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='kyc_cleanup_candidates' and pg_get_function_identity_arguments(p.oid)='' and pg_get_function_result(p.oid) like '%bucket_id%') as cleanup_bucket_result,
+  exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='app_private' and p.proname='queue_kyc_object_delete' and pg_get_function_identity_arguments(p.oid)='' and pg_get_functiondef(p.oid) like '%bucket_id%') as cleanup_queue_bucket,
+  exists(select 1 from pg_policies where schemaname='public' and tablename='kyc_submissions' and policyname='verified_device_required' and permissive='RESTRICTIVE') as device_gate,
+  exists(select 1 from storage.buckets where id='kyc-documents' and not public and file_size_limit=4194304 and allowed_mime_types @> array['image/jpeg','image/png','image/webp']) as private_bucket;`;
+ let kycCorrectionState=(await query(kycCorrectionStateSql))[0];
+ const kycCorrectionRecorded=history.some(m=>m.name==='kyc_document_correction');
+ const kycCorrectionObjects=['submission_table','document_submission','document_type','storage_path','cleanup_bucket','document_type_check','submission_trigger','document_trigger','get_submission','request_resubmission','submit_correction','cleanup_bucket_result','cleanup_queue_bucket','device_gate','private_bucket'];
+ if(kycCorrectionRecorded){
+  if(!kycCorrectionState||!kycCorrectionObjects.every(key=>kycCorrectionState[key]===true))throw new Error('KYC document correction migration history exists but its schema or access controls are incomplete. Stop and review.');
+  log('KYC document correction migration is already installed; skipping schema changes.');
+ }else{
+  if(kycCorrectionState&&kycCorrectionObjects.some(key=>kycCorrectionState[key]===true))throw new Error('KYC correction objects exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('KYC document correction migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261222170000_kyc_document_correction.sql');
+  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261222170000','kyc_document_correction',array[${quote(sql)}]);\ncommit;`);
+  kycCorrectionState=(await query(kycCorrectionStateSql))[0];
+  if(!kycCorrectionState||!kycCorrectionObjects.every(key=>kycCorrectionState[key]===true))throw new Error('KYC document correction schema checks failed. Stop and review deployment before continuing.');
+  log('KYC submissions, document correction RPCs, cleanup bucket tracking and private upload bucket verified.');
+ }
+ const kycCorrectionGrants=(await query(`select
+  has_table_privilege('authenticated','public.kyc_submissions','SELECT') as browser_submissions,
+  has_table_privilege('authenticated','public.kyc_documents','SELECT') as browser_documents,
+  has_function_privilege('anon','public.kyc_get_submission()','EXECUTE') as anon_get_submission,
+  has_function_privilege('authenticated','public.kyc_get_submission()','EXECUTE') as browser_get_submission,
+  has_function_privilege('authenticated','public.kyc_request_resubmission(uuid,text,text)','EXECUTE') as browser_request_resubmission,
+  has_function_privilege('authenticated','public.kyc_submit_correction(uuid,text,text)','EXECUTE') as browser_submit_correction,
+  has_function_privilege('authenticated','public.kyc_cleanup_candidates()','EXECUTE') as browser_cleanup,
+  has_function_privilege('anon','public.kyc_request_resubmission(uuid,text,text)','EXECUTE') as anon_request_resubmission,
+  has_function_privilege('anon','public.kyc_submit_correction(uuid,text,text)','EXECUTE') as anon_submit_correction;`))[0];
+ if(!kycCorrectionGrants||kycCorrectionGrants.browser_submissions!==false||kycCorrectionGrants.browser_documents!==false||kycCorrectionGrants.anon_get_submission!==false||kycCorrectionGrants.anon_request_resubmission!==false||kycCorrectionGrants.anon_submit_correction!==false||kycCorrectionGrants.browser_get_submission!==true||kycCorrectionGrants.browser_request_resubmission!==true||kycCorrectionGrants.browser_submit_correction!==true||kycCorrectionGrants.browser_cleanup!==false)throw new Error('Unexpected KYC correction access grants. Stop and review.');
+ log('KYC correction tables, cleanup worker and applicant/staff RPC grants verified.');
+ const notificationStateSql=`select
+  exists(select 1 from pg_constraint where conrelid='public.app_notifications'::regclass and conname='app_notifications_kind_check' and pg_get_constraintdef(oid) like '%activity%' and pg_get_constraintdef(oid) like '%reminder%') as category_constraint,
+  exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='claim_push_batch' and pg_get_function_identity_arguments(p.oid)='' and pg_get_function_result(p.oid)='jsonb' and pg_get_functiondef(p.oid) like '%''kind''%') as worker_kind;`;
+ let notificationState=(await query(notificationStateSql))[0];
+ const notificationRecorded=history.some(m=>m.name==='notification_category_channels');
+ const notificationObjects=['category_constraint','worker_kind'];
+ if(notificationRecorded){
+  if(!notificationState||!notificationObjects.every(key=>notificationState[key]===true))throw new Error('Notification category migration history exists but its schema or worker contract is incomplete. Stop and review.');
+  log('Notification category channels migration is already installed; skipping schema changes.');
+ }else{
+  if(notificationState&&notificationObjects.some(key=>notificationState[key]===true))throw new Error('Notification category objects exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('Notification category channels migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261222190000_notification_category_channels.sql');
+  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261222190000','notification_category_channels',array[${quote(sql)}]);\ncommit;`);
+  notificationState=(await query(notificationStateSql))[0];
+  if(!notificationState||!notificationObjects.every(key=>notificationState[key]===true))throw new Error('Notification category channel schema checks failed. Stop and review deployment before continuing.');
+  log('Notification category kinds and push worker kind payload verified.');
+ }
+ const notificationGrants=(await query(`select
+  has_table_privilege('authenticated','public.app_notifications','SELECT') as category_notices,
+  has_function_privilege('anon','public.claim_push_batch()','EXECUTE') as anon_worker,
+  has_function_privilege('authenticated','public.claim_push_batch()','EXECUTE') as browser_worker;`))[0];
+ if(!notificationGrants||notificationGrants.category_notices!==false||notificationGrants.anon_worker!==false||notificationGrants.browser_worker!==false)throw new Error('Unexpected notification category grants. Stop and review.');
+ log('Notification categories remain server-only; push worker execution is service-role only.');
  const socialGrants=(await query(`select
   has_table_privilege('authenticated','public.social_posts','SELECT') as browser_posts,
   has_table_privilege('authenticated','public.social_post_likes','SELECT') as browser_likes,
@@ -337,6 +367,124 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   if(!sponsorState||!sponsorObjects.every(key=>sponsorState[key]===true))throw new Error('Sponsor portal schema checks failed. Stop and review deployment before continuing.');
   log('Sponsor profiles, private requests, review RPCs and public showcase view verified.');
  }
+ const taxonomySlugs=['developers','frontend-developers','backend-developers','software-engineers','phone-laptop-repair','barbers','hairdressers','wig-sellers','pedicurists','plumbers','electricians','vulcanizers','dispatch-riders','gadget-electronics-sellers','student-groups','food-sellers','catering-services'];
+ const taxonomyStateSql=`select (select count(*)::int from public.communities where status='published' and slug in (${taxonomySlugs.map(s=>`'${s}'`).join(',')})) as subgroup_count,
+  (select count(*)::int from public.communities where status='published') as published_count;`;
+ let taxonomyState=(await query(taxonomyStateSql))[0];
+ const taxonomyRecorded=history.some(m=>m.name==='community_taxonomy');
+ if(taxonomyRecorded){
+  if(!taxonomyState||taxonomyState.subgroup_count!==taxonomySlugs.length)throw new Error('Community taxonomy migration history exists but its Nigerian subgroups are incomplete. Stop and review.');
+  log('Nigerian community taxonomy is already installed; skipping schema changes.');
+ }else{
+  if(taxonomyState&&taxonomyState.subgroup_count>0)throw new Error('Nigerian community subgroups exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('Nigerian community taxonomy migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261224010000_community_taxonomy.sql');
+  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261224010000','community_taxonomy',array[${quote(sql)}]);\ncommit;`);
+  taxonomyState=(await query(taxonomyStateSql))[0];
+  if(!taxonomyState||taxonomyState.subgroup_count!==taxonomySlugs.length)throw new Error('Community taxonomy checks failed. Stop and review deployment before continuing.');
+  log('Nigerian community taxonomy subgroups verified.');
+ }
+ const reporterStateSql = `select
+  to_regclass('public.news_reporter_applications') is not null as reporter_table,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='news_submissions' and column_name='audience') as submission_audience,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='news_articles' and column_name='audience') as article_audience,
+  to_regprocedure('public.apply_news_reporter(uuid,text)') is not null as apply_action,
+  to_regprocedure('public.review_news_reporter(uuid,uuid,text,text)') is not null as review_action,
+  exists(select 1 from pg_trigger where tgname='news_reporter_submission_guard' and not tgisinternal) as submission_guard,
+  exists(select 1 from pg_constraint where conrelid='public.profiles'::regclass and pg_get_constraintdef(oid) like '%''regular''%' and pg_get_constraintdef(oid) like '%''student''%') as free_base_accounts,
+  exists(select 1 from pg_policies where schemaname='public' and tablename='news_reporter_applications' and policyname='verified_device_required' and permissive='RESTRICTIVE') as device_gate;`;
+ let reporterState=(await query(reporterStateSql))[0];
+ const reporterRecorded=history.some(m=>m.name==='news_reporter_group');
+ const reporterObjects=['reporter_table','submission_audience','article_audience','apply_action','review_action','submission_guard','free_base_accounts','device_gate'];
+ if(reporterRecorded){
+  if(!reporterState||!reporterObjects.every(key=>reporterState[key]===true))throw new Error('News reporter migration history exists but its schema or access controls are incomplete. Stop and review.');
+  log('News reporter group migration is already installed; skipping schema changes.');
+ }else{
+  const reporterSchemaObjects=reporterObjects.filter(key=>key!=='free_base_accounts');
+  if(reporterState&&reporterSchemaObjects.some(key=>reporterState[key]===true))throw new Error('News reporter objects exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('News reporter group migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261224020000_news_reporter_group.sql');
+  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261224020000','news_reporter_group',array[${quote(sql)}]);\ncommit;`);
+  reporterState=(await query(reporterStateSql))[0];
+  if(!reporterState||!reporterObjects.every(key=>reporterState[key]===true))throw new Error('News reporter group checks failed. Stop and review deployment before continuing.');
+  log('Free base accounts, verified reporter group, news audience and submission guard verified.');
+ }
+ const reporterGrants=(await query(`select
+  has_table_privilege('authenticated','public.news_reporter_applications','SELECT') as browser_applications,
+  has_function_privilege('authenticated','public.apply_news_reporter(uuid,text)','EXECUTE') as browser_apply,
+  has_function_privilege('authenticated','public.review_news_reporter(uuid,uuid,text,text)','EXECUTE') as browser_review;`))[0];
+ if(!reporterGrants||['browser_applications','browser_apply','browser_review'].some(key=>reporterGrants[key]!==false))throw new Error('Unexpected browser access to news reporter tables or RPCs. Stop and review.');
+ const profileStateSql = `select
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='username') as expanded_profile,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='visibility') as visibility_controls,
+  to_regclass('public.private_profile_locations') is not null as private_location,
+  to_regprocedure('public.get_profile_details(uuid)') is not null as get_profile,
+  to_regprocedure('public.save_profile_details(uuid,text,text,text,text,text,text,text,jsonb,boolean,double precision,double precision)') is not null as save_profile,
+  to_regprocedure('public.save_profile_photo(uuid,uuid)') is not null as save_photo,
+  exists(select 1 from pg_policies where schemaname='public' and tablename='private_profile_locations' and policyname='verified_device_required' and permissive='RESTRICTIVE') as location_device_gate;`;
+ let profileState=(await query(profileStateSql))[0];
+ const profileRecorded=history.some(m=>m.name==='profile_expansion');
+ const profileObjects=['expanded_profile','visibility_controls','private_location','get_profile','save_profile','save_photo','location_device_gate'];
+ if(profileRecorded){
+  if(!profileState||!profileObjects.every(key=>profileState[key]===true))throw new Error('Profile expansion migration history exists but its schema or access controls are incomplete. Stop and review.');
+  log('Profile expansion migration is already installed; skipping schema changes.');
+ }else{
+  if(profileState&&profileObjects.some(key=>profileState[key]===true))throw new Error('Profile expansion objects exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('Profile expansion migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261224030000_profile_expansion.sql');
+  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261224030000','profile_expansion',array[${quote(sql)}]);\ncommit;`);
+  profileState=(await query(profileStateSql))[0];
+  if(!profileState||!profileObjects.every(key=>profileState[key]===true))throw new Error('Profile expansion migration checks failed. Stop and review deployment before continuing.');
+  log('Expanded profiles, visibility controls and private location storage verified.');
+ }
+ const socialInteractionsStateSql = `select
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='social_posts' and column_name='edited_at') as post_edited,
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='social_comments' and column_name='parent_id') as comment_parent,
+  to_regclass('public.social_post_saves') is not null as save_table,
+  to_regclass('public.social_post_hides') is not null as hide_table,
+  to_regclass('public.social_author_mutes') is not null as mute_table,
+  to_regclass('public.feed_ad_campaigns') is not null as ad_campaigns,
+  to_regclass('public.ad_reduction_entitlements') is not null as ad_entitlements,
+  to_regprocedure('public.create_social_comment(uuid,uuid,text,uuid)') is not null as threaded_comment,
+  to_regprocedure('public.set_social_post_save(uuid,uuid,boolean)') is not null as save_action,
+  to_regprocedure('public.set_social_post_hide(uuid,uuid,boolean)') is not null as hide_action,
+  to_regprocedure('public.set_social_author_mute(uuid,uuid,boolean)') is not null as mute_action,
+  to_regprocedure('public.update_social_post(uuid,uuid,text)') is not null as edit_action,
+  to_regprocedure('public.delete_social_post(uuid,uuid)') is not null as delete_action,
+  to_regprocedure('public.read_feed_ads(uuid,text,integer)') is not null as feed_ads_action,
+  (select count(*)::int from pg_policies where schemaname='public' and tablename in ('social_post_saves','social_post_hides','social_author_mutes','feed_ad_campaigns','ad_reduction_entitlements') and policyname='verified_device_required' and permissive='RESTRICTIVE')=5 as device_gate;`;
+ let socialInteractionsState=(await query(socialInteractionsStateSql))[0];
+ const socialInteractionsRecorded=history.some(m=>m.name==='social_interactions_and_feed_ads');
+ const socialInteractionsObjects=['post_edited','comment_parent','save_table','hide_table','mute_table','ad_campaigns','ad_entitlements','threaded_comment','save_action','hide_action','mute_action','edit_action','delete_action','feed_ads_action','device_gate'];
+ if(socialInteractionsRecorded){
+  if(!socialInteractionsState||!socialInteractionsObjects.every(key=>socialInteractionsState[key]===true))throw new Error('Social interactions migration history exists but its schema or access controls are incomplete. Stop and review.');
+  log('Social interactions and feed ad migration is already installed; skipping schema changes.');
+ }else{
+  if(socialInteractionsState&&socialInteractionsObjects.some(key=>socialInteractionsState[key]===true))throw new Error('Social interaction objects exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('Social interactions and feed ads migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261224040000_social_interactions_and_feed_ads.sql');
+  const schema=sql.replace(/^(?:--[^\n]*\n)*begin;\s*/,'').replace(/commit;\s*$/,'');
+  if(schema===sql)throw new Error('Social interactions migration format changed; review it before deploying.');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261224040000','social_interactions_and_feed_ads',array[${quote(sql)}]);\ncommit;`);
+  socialInteractionsState=(await query(socialInteractionsStateSql))[0];
+  if(!socialInteractionsState||!socialInteractionsObjects.every(key=>socialInteractionsState[key]===true))throw new Error('Social interactions and feed ads schema checks failed. Stop and review deployment before continuing.');
+  log('Social saves, hides, mutes, threaded comments, post edit/delete and feed ad policy RPCs verified.');
+ }
+ const socialInteractionGrants=(await query(`select
+  has_table_privilege('authenticated','public.social_post_saves','SELECT') as browser_saves,
+  has_table_privilege('authenticated','public.feed_ad_campaigns','SELECT') as browser_ads,
+  has_table_privilege('authenticated','public.ad_reduction_entitlements','SELECT') as browser_entitlements,
+  has_function_privilege('authenticated','public.read_feed_ads(uuid,text,integer)','EXECUTE') as browser_ads_read,
+  has_function_privilege('authenticated','public.set_social_post_save(uuid,uuid,boolean)','EXECUTE') as browser_save_rpc;`))[0];
+ if(!socialInteractionGrants||['browser_saves','browser_ads','browser_entitlements','browser_ads_read','browser_save_rpc'].some(key=>socialInteractionGrants[key]!==false))throw new Error('Unexpected browser access to social interaction or feed ad data. Stop and review.');
+ log('Social interaction tables and feed ad policy remain server-only.');
  const sponsorExpansionStateSql = `select
   exists(select 1 from information_schema.columns where table_schema='public' and table_name='sponsor_profiles' and column_name='benefactor_type') as benefactor_type,
   exists(select 1 from information_schema.columns where table_schema='public' and table_name='sponsor_profiles' and column_name='title_role') as title_role,
@@ -379,81 +527,6 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   has_function_privilege('authenticated','public.review_sponsor_request(uuid,uuid,text,text)','EXECUTE') as browser_review_request;`))[0];
  if(!sponsorGrants||['browser_profiles','browser_requests','browser_showcase','browser_save_profile','browser_create_request','browser_review_request'].some(key=>sponsorGrants[key]!==false))throw new Error('Unexpected browser access to sponsor tables or RPCs. Stop and review.');
  log('Sponsor profiles, contribution requests and review entry points remain server-only.');
- const taxonomySlugs=['developers','frontend-developers','backend-developers','software-engineers','phone-laptop-repair','barbers','hairdressers','wig-sellers','pedicurists','plumbers','electricians','vulcanizers','dispatch-riders','gadget-electronics-sellers','student-groups','food-sellers','catering-services'];
- const taxonomyStateSql=`select (select count(*)::int from public.communities where status='published' and slug in (${taxonomySlugs.map(s=>`'${s}'`).join(',')})) as subgroup_count,
-  (select count(*)::int from public.communities where status='published') as published_count;`;
- let taxonomyState=(await query(taxonomyStateSql))[0];
- const taxonomyRecorded=history.some(m=>m.name==='community_taxonomy');
- if(taxonomyRecorded){
-  if(!taxonomyState||taxonomyState.subgroup_count!==taxonomySlugs.length)throw new Error('Community taxonomy migration history exists but its Nigerian subgroups are incomplete. Stop and review.');
-  log('Nigerian community taxonomy is already installed; skipping schema changes.');
- }else{
-  if(taxonomyState&&taxonomyState.subgroup_count>0)throw new Error('Nigerian community subgroups exist without a matching migration record. Automatic replay is blocked.');
-  if(!apply)throw new Error('Nigerian community taxonomy migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
-  const sql=await readFile('supabase/migrations/20261224010000_community_taxonomy.sql');
-  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
-  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
-  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261224010000','community_taxonomy',array[${quote(sql)}]);\ncommit;`);
-  taxonomyState=(await query(taxonomyStateSql))[0];
-  if(!taxonomyState||taxonomyState.subgroup_count!==taxonomySlugs.length)throw new Error('Community taxonomy checks failed. Stop and review deployment before continuing.');
-  log('Nigerian community taxonomy subgroups verified.');
- }
- const reporterStateSql = `select
-  to_regclass('public.news_reporter_applications') is not null as reporter_table,
-  exists(select 1 from information_schema.columns where table_schema='public' and table_name='news_submissions' and column_name='audience') as submission_audience,
-  exists(select 1 from information_schema.columns where table_schema='public' and table_name='news_articles' and column_name='audience') as article_audience,
-  to_regprocedure('public.apply_news_reporter(uuid,text)') is not null as apply_action,
-  to_regprocedure('public.review_news_reporter(uuid,uuid,text,text)') is not null as review_action,
-  exists(select 1 from pg_trigger where tgname='news_reporter_submission_guard' and not tgisinternal) as submission_guard,
-  exists(select 1 from pg_constraint where conrelid='public.profiles'::regclass and pg_get_constraintdef(oid) like '%''regular''%' and pg_get_constraintdef(oid) like '%''student''%') as free_base_accounts,
-  exists(select 1 from pg_policies where schemaname='public' and tablename='news_reporter_applications' and policyname='verified_device_required' and permissive='RESTRICTIVE') as device_gate;`;
- let reporterState=(await query(reporterStateSql))[0];
- const reporterRecorded=history.some(m=>m.name==='news_reporter_group');
- const reporterObjects=['reporter_table','submission_audience','article_audience','apply_action','review_action','submission_guard','free_base_accounts','device_gate'];
- if(reporterRecorded){
-  if(!reporterState||!reporterObjects.every(key=>reporterState[key]===true))throw new Error('News reporter migration history exists but its schema or access controls are incomplete. Stop and review.');
-  log('News reporter group migration is already installed; skipping schema changes.');
- }else{
-  if(reporterState&&reporterObjects.some(key=>reporterState[key]===true))throw new Error('News reporter objects exist without a matching migration record. Automatic replay is blocked.');
-  if(!apply)throw new Error('News reporter group migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
-  const sql=await readFile('supabase/migrations/20261224020000_news_reporter_group.sql');
-  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
-  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
-  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261224020000','news_reporter_group',array[${quote(sql)}]);\ncommit;`);
-  reporterState=(await query(reporterStateSql))[0];
-  if(!reporterState||!reporterObjects.every(key=>reporterState[key]===true))throw new Error('News reporter group checks failed. Stop and review deployment before continuing.');
-  log('Free base accounts, verified reporter group, news audience and submission guard verified.');
- }
- const reporterGrants=(await query(`select
-  has_table_privilege('authenticated','public.news_reporter_applications','SELECT') as browser_applications,
-  has_function_privilege('authenticated','public.apply_news_reporter(uuid,text)','EXECUTE') as browser_apply,
-  has_function_privilege('authenticated','public.review_news_reporter(uuid,uuid,text,text)','EXECUTE') as browser_review;`))[0];
- if(!reporterGrants||['browser_applications','browser_apply','browser_review'].some(key=>reporterGrants[key]!==false))throw new Error('Unexpected browser access to news reporter tables or RPCs. Stop and review.');
- const profileStateSql = `select
-  exists(select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='username') as expanded_profile,
-  exists(select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='visibility') as visibility_controls,
-  to_regclass('public.private_profile_locations') is not null as private_location,
-  to_regprocedure('public.get_profile_details(uuid)') is not null as get_profile,
-  to_regprocedure('public.save_profile_details(uuid,text,text,text,text,text,text,text,jsonb,boolean,double precision,double precision)') is not null as save_profile,
-  to_regprocedure('public.save_profile_photo(uuid,uuid)') is not null as save_photo,
-  exists(select 1 from pg_policies where schemaname='public' and tablename='private_profile_locations' and policyname='verified_device_required' and permissive='RESTRICTIVE') as location_device_gate;`;
- let profileState=(await query(profileStateSql))[0];
- const profileRecorded=history.some(m=>m.name==='profile_expansion');
- const profileObjects=['expanded_profile','visibility_controls','private_location','get_profile','save_profile','save_photo','location_device_gate'];
- if(profileRecorded){
-  if(!profileState||!profileObjects.every(key=>profileState[key]===true))throw new Error('Profile expansion migration history exists but its schema or access controls are incomplete. Stop and review.');
-  log('Profile expansion migration is already installed; skipping schema changes.');
- }else{
-  if(profileState&&profileObjects.some(key=>profileState[key]===true))throw new Error('Profile expansion objects exist without a matching migration record. Automatic replay is blocked.');
-  if(!apply)throw new Error('Profile expansion migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
-  const sql=await readFile('supabase/migrations/20261224030000_profile_expansion.sql');
-  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
-  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
-  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261224030000','profile_expansion',array[${quote(sql)}]);\ncommit;`);
-  profileState=(await query(profileStateSql))[0];
-  if(!profileState||!profileObjects.every(key=>profileState[key]===true))throw new Error('Profile expansion migration checks failed. Stop and review deployment before continuing.');
-  log('Expanded profiles, visibility controls and private location storage verified.');
- }
  const profileGrants=(await query(`select
   has_table_privilege('authenticated','public.private_profile_locations','SELECT') as browser_location,
   has_function_privilege('authenticated','public.save_profile_details(uuid,text,text,text,text,text,text,text,jsonb,boolean,double precision,double precision)','EXECUTE') as browser_save,

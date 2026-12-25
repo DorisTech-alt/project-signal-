@@ -49,13 +49,17 @@ jobs:
             exit 1
           fi
           echo "SUPABASE_CLI_PROJECT_REF=$project_ref" >> "$GITHUB_ENV"
-      - name: Deploy reviewed functions
+      - name: Deploy configured functions
         run: |
-          supabase functions deploy public-feed --project-ref "$SUPABASE_CLI_PROJECT_REF" --use-api
-          supabase functions deploy device-access --project-ref "$SUPABASE_CLI_PROJECT_REF" --use-api
-          supabase functions deploy messaging-api --project-ref "$SUPABASE_CLI_PROJECT_REF" --use-api
-          supabase functions deploy kyc-api --project-ref "$SUPABASE_CLI_PROJECT_REF" --use-api
-          supabase functions deploy product-api --project-ref "$SUPABASE_CLI_PROJECT_REF" --use-api
+          functions="$(sed -n 's/^\[functions\.\([^]]*\)\]$/\1/p' supabase/config.toml)"
+          if [ -z "$functions" ]; then
+            echo "No Edge Functions found in supabase/config.toml." >&2
+            exit 1
+          fi
+          for fn in $functions; do
+            echo "Deploying $fn"
+            supabase functions deploy "$fn" --project-ref "$SUPABASE_CLI_PROJECT_REF" --use-api
+          done
       - name: Verify deployment access controls
         run: deno run --allow-env=SUPABASE_ACCESS_TOKEN,SUPABASE_PROJECT_REF --allow-read=supabase/migrations --allow-net=api.supabase.com scripts/deploy-backend.mjs
       - name: Check app feeds against the deployed backend
