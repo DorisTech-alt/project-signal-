@@ -74,6 +74,7 @@ const uxPolish = await readFile(new URL('src/styles/ux-polish.css', root), 'utf8
 const reporterMigration = await readFile(new URL('supabase/migrations/20261224020000_news_reporter_group.sql', root), 'utf8');
 const profileMigration = await readFile(new URL('supabase/migrations/20261224030000_profile_expansion.sql', root), 'utf8');
 const sponsorExpansionMigration = await readFile(new URL('supabase/migrations/20261224050000_sponsor_portal_expansion.sql', root), 'utf8');
+const earlyAccessMigration = await readFile(new URL('supabase/migrations/20261225010000_early_access_waitlist.sql', root), 'utf8');
 const sponsorStyles = await readFile(new URL('src/styles/sponsor.css', root), 'utf8');
 const backendDocs = await readFile(new URL('docs/BACKEND-DEPLOYMENT.md', root), 'utf8');
 const settingsBrowser = await readFile(new URL('tests/browser-settings.mjs', root), 'utf8');
@@ -205,18 +206,19 @@ assert.ok(!/grant\s+select\s+on\s+public\.(?:audit_events|moderation_cases|moder
 assert.ok(!/grant\s+insert\s+on\s+public\.needs\s+to\s+authenticated/i.test(migration), 'Needs must be inserted through the server-side submission path.');
 assert.ok(!/grant\s+update\s*\([^)]*\)\s+on\s+public\.needs\s+to\s+authenticated/i.test(migration), 'Need edits must be server-side and audited.');
 assert.ok(envExample.includes('NEVER place the following in this file'), 'Environment example must warn against secret leakage.');
-assert.ok(backendReadme.includes('must not be replayed') && backendReadme.includes('twenty-nine migration files') && backendReadme.includes('all twenty-nine migrations recorded') && backendReadme.includes('all twenty-five configured Edge Functions redeployed') && backendReadme.includes('51782312906') && backendReadme.includes('sponsor-portal-expansion') && backendReadme.includes('social-interactions-and-feed-ads') && backendReadme.includes('20261104040507_professional_communities.sql') && backendReadme.includes('20261104040517_community_category_revoke.sql'), 'Backend setup must identify the connected deployment, verified production state and prevent migration replay.');
-assert.ok(backendDocs.includes('twenty-nine migration files') && backendDocs.includes('All twenty-nine have been applied and recorded') && backendDocs.includes('51782312906') && backendDocs.includes('KYC document correction') && backendDocs.includes('notification category channels') && backendDocs.includes('social interactions and feed ads') && backendDocs.includes('profile expansion') && backendDocs.includes('sponsor portal expansion') && backendDocs.includes('all twenty-five Edge Functions configured'), 'Backend deployment docs must match the packaged migrations, deployed functions and verified production state.');
+assert.ok(backendReadme.includes('must not be replayed') && backendReadme.includes('thirty migration files') && backendReadme.includes('all twenty-nine previously packaged migrations recorded') && backendReadme.includes('all twenty-five configured Edge Functions redeployed') && backendReadme.includes('51782312906') && backendReadme.includes('early-access-waitlist') && backendReadme.includes('pending deployment') && backendReadme.includes('sponsor-portal-expansion') && backendReadme.includes('social-interactions-and-feed-ads') && backendReadme.includes('20261104040507_professional_communities.sql') && backendReadme.includes('20261104040517_community_category_revoke.sql'), 'Backend setup must identify the connected deployment, verified production state, pending early-access migration and prevent migration replay.');
+assert.ok(backendDocs.includes('thirty migration files') && backendDocs.includes('Twenty-nine migration files have been applied and recorded') && backendDocs.includes('early-access-waitlist') && backendDocs.includes('pending deployment') && backendDocs.includes('51782312906') && backendDocs.includes('KYC document correction') && backendDocs.includes('notification category channels') && backendDocs.includes('social interactions and feed ads') && backendDocs.includes('profile expansion') && backendDocs.includes('sponsor portal expansion') && backendDocs.includes('all twenty-five Edge Functions configured'), 'Backend deployment docs must match the packaged migrations, deployed functions, pending early-access migration and verified production state.');
 const kycCorrectionIndex = deployScript.indexOf("'20261222170000'");
 const notificationCategoryIndex = deployScript.indexOf("'20261222190000'");
 const sponsorPortalIndex = deployScript.indexOf("'20261223010000'");
 const profileExpansionIndex = deployScript.indexOf("'20261224030000'");
 const socialInteractionsIndex = deployScript.indexOf("'20261224040000'");
 const sponsorExpansionIndex = deployScript.indexOf("'20261224050000'");
-assert.ok(kycCorrectionIndex > 0 && kycCorrectionIndex < notificationCategoryIndex && notificationCategoryIndex < sponsorPortalIndex && sponsorPortalIndex < profileExpansionIndex && profileExpansionIndex < socialInteractionsIndex && socialInteractionsIndex < sponsorExpansionIndex, 'Backend deployment guards must apply pending migrations in filename version order, with profile expansion before social interactions and sponsor expansion last.');
+const earlyAccessIndex = deployScript.indexOf("'20261225010000'");
+assert.ok(kycCorrectionIndex > 0 && kycCorrectionIndex < notificationCategoryIndex && notificationCategoryIndex < sponsorPortalIndex && sponsorPortalIndex < profileExpansionIndex && profileExpansionIndex < socialInteractionsIndex && socialInteractionsIndex < sponsorExpansionIndex && sponsorExpansionIndex < earlyAccessIndex, 'Backend deployment guards must apply pending migrations in filename version order, with profile expansion before social interactions, sponsor expansion and early access waitlist last.');
 assert.ok(deployScript.includes("name==='kyc_document_correction'") && deployScript.includes("name==='notification_category_channels'") && deployScript.includes('kyc_get_submission') && deployScript.includes('kyc_submit_correction') && deployScript.includes('kyc_cleanup_candidates') && deployScript.includes('app_notifications_kind_check') && deployScript.includes('claim_push_batch'), 'Backend deployment guards must cover the KYC document correction and notification category channel migrations.');
 assert.ok(deploymentGuardTest.includes('kycCorrectionPartial') && deploymentGuardTest.includes('notificationPartial') && deploymentGuardTest.includes('badKycGrants') && deploymentGuardTest.includes('badNotificationGrants') && deploymentGuardTest.includes('Pending migrations must be applied in filename version order'), 'Backend deployment tests must cover KYC correction and notification category guards and migration ordering.');
-assert.ok(deployPgliteTest.includes("expectedPending") && deployPgliteTest.includes('kyc_document_correction') && deployPgliteTest.includes('notification_category_channels') && deployPgliteTest.includes('sponsor_portal_expansion') && deployPgliteTest.includes('assert.equal(writes, 8') && denoTasks.includes('test:deploy-pglite'), 'The full deploy-path PGlite test must apply all eight pending migrations in order and run in the test suite.');
+assert.ok(deployPgliteTest.includes("expectedPending") && deployPgliteTest.includes('kyc_document_correction') && deployPgliteTest.includes('notification_category_channels') && deployPgliteTest.includes('sponsor_portal_expansion') && deployPgliteTest.includes('early_access_waitlist') && deployPgliteTest.includes('assert.equal(writes, 9') && denoTasks.includes('test:deploy-pglite'), 'The full deploy-path PGlite test must apply all nine pending migrations in order and run in the test suite.');
 assert.ok(kycCorrectionMigration.includes('kyc_submissions') && kycCorrectionMigration.includes('kyc_get_submission') && kycCorrectionMigration.includes('kyc_request_resubmission') && kycCorrectionMigration.includes('kyc_submit_correction') && kycCorrectionMigration.includes("'kyc-documents'") && kycCorrectionMigration.includes('revoke all on function public.kyc_get_submission() from public,anon'), 'KYC document correction migration must package private submissions, correction RPCs and the private upload bucket policy.');
 assert.ok(notificationCategoryMigration.includes("'activity','reminder'") && notificationCategoryMigration.includes("'kind',n.kind") && notificationCategoryMigration.includes('claim_push_batch') && notificationCategoryMigration.includes('grant execute on function public.claim_push_batch() to service_role'), 'Notification category migration must add activity/reminder kinds and return kind to the service-role push worker.');
 assert.ok(backendWorkflow.includes('deno task test') && backendWorkflow.includes('scripts/deploy-backend.mjs --apply') && backendWorkflow.includes('functions="$(sed -n') && backendWorkflow.includes('supabase functions deploy "$fn"') && !/supabase functions deploy public-feed --project-ref/.test(backendWorkflow), 'Backend workflow must run tests, guarded migrations and deploy every configured Edge Function rather than a stale subset.');
@@ -403,7 +405,7 @@ const feedAdsCss = await readFile(new URL('src/styles/feed-ads.css', root), 'utf
 const viewerCss = await readFile(new URL('src/styles/photo-viewer.css', root), 'utf8');
 const privatePhoto = await readFile(new URL('src/components/PrivatePhoto.tsx', root), 'utf8');
 const socialInteractionsBrowser = await readFile(new URL('tests/browser-social-interactions.mjs', root), 'utf8');
-assert.equal(migrationFiles.filter(f => f.endsWith('.sql')).length, 29, 'Migration count must stay in sync with the backend docs.');
+assert.equal(migrationFiles.filter(f => f.endsWith('.sql')).length, 30, 'Migration count must stay in sync with the backend docs.');
 for (const marker of [
   'create table public.social_post_saves', 'create table public.social_post_hides', 'create table public.social_author_mutes',
   'create table public.feed_ad_campaigns', 'create table public.ad_reduction_entitlements',
@@ -452,5 +454,45 @@ assert.ok(billingScreen.includes("import '../styles/billing.css'") && billingSty
 assert.ok(accountSections.includes("import BillingScreen from './BillingScreen'") && accountSections.includes("billing: 'Plan & Billing'") && accountSections.includes("badge=\"Premium\"") && accountSections.includes("{view === 'billing' && <BillingScreen />}") && accountSections.includes("navigate('billing')"), 'Settings must expose a visible Plan & Billing entry with a Premium badge that opens the Billing page.');
 assert.ok(denoTasks.includes('tests/browser-billing.mjs') && androidCi.includes('tests/browser-billing.mjs'), 'Billing browser coverage must run locally and in CI.');
 for (const marker of ['Plan & Billing', 'Premium', 'Payment setup in progress. Purchases are not active yet.', 'Current plan', 'Upgrade to Plus', 'Upgrade to Premium', 'Price pending', 'Manage on Google Play', 'Restore purchases', 'Monthly', 'Yearly', 'get_billing_status', 'signal:billing:status:v1', "Couldn't load your plan. Try again.", 'Try again', '320', '1440']) assert.ok(billingBrowser.includes(marker), `Missing Billing browser coverage marker: ${marker}`);
+
+// Early Access waitlist, invite redemption, server-side privileges and web-only admin actions.
+for (const marker of [
+  'create table public.waitlist_signups',
+  'create table public.early_access_grants',
+  'create table public.profile_badges',
+  'create table public.user_early_access_privileges',
+  "badge_key in ('early_supporter')",
+  "privilege_type in ('early_supporter','priority_verification','plus_trial_days','boost_credit','combined')",
+  'create policy verified_device_required on public.waitlist_signups',
+  'create policy verified_device_required on public.early_access_grants',
+  'create policy verified_device_required on public.profile_badges',
+  'create policy verified_device_required on public.user_early_access_privileges',
+  'revoke all on public.waitlist_signups,public.early_access_grants,public.profile_badges,public.user_early_access_privileges from public,anon,authenticated;',
+  'create function public.join_waitlist(',
+  'waitlist_consent_required',
+  'already_on_waitlist',
+  'create function public.redeem_early_access(p_invite_code text)',
+  'invite_code_expired',
+  'invite_email_mismatch',
+  'invite_already_redeemed',
+  'create function public.apply_early_access_for_current_user()',
+  'create function public.get_my_early_access_status()',
+  'create function public.admin_list_waitlist(',
+  'create function public.admin_update_waitlist_status(',
+  'create function public.admin_generate_early_access_grant(',
+  'create function public.admin_generate_invite_codes(',
+  'create function public.admin_list_early_access_grants(',
+  'grant execute on function public.join_waitlist(text,text,text,text,text,text,boolean) to anon,authenticated,service_role;',
+  'grant execute on function public.redeem_early_access(text) to authenticated,service_role;',
+  'grant execute on function public.apply_early_access_for_current_user() to authenticated,service_role;',
+  'grant execute on function public.get_my_early_access_status() to authenticated,service_role;',
+  'grant execute on function public.admin_list_waitlist(uuid,text,integer) to service_role;',
+  'earlySupporter',
+]) assert.ok(earlyAccessMigration.includes(marker), `Missing Early Access database security marker: ${marker}`);
+assert.ok(!/grant[^;]+on public\.(?:waitlist_signups|early_access_grants|profile_badges|user_early_access_privileges)[^;]*to\s+(?:anon|authenticated)/i.test(earlyAccessMigration), 'Early Access waitlist, grants, badges and privileges must never grant browser table access.');
+assert.ok(!/revoke[^;]+admin_list_waitlist[^;]+from public,anon,authenticated;\s*grant[^;]+to\s+authenticated/i.test(earlyAccessMigration), 'Early Access admin RPCs must stay service-role only.');
+assert.ok(productFunction.includes("'get_waitlist_signups'") && productFunction.includes("'update_waitlist_signup'") && productFunction.includes("'get_early_access_grants'") && productFunction.includes("'generate_early_access_grants'") && productFunction.includes("Administrator access with two-step verification is required to manage the waitlist.") && productFunction.includes('early_supporter: Boolean(badge)'), 'Product API must expose server-gated Early Access admin actions and the social Early Supporter badge.');
+assert.ok(databaseScript.includes('waitlist accepts a normalized signup and returns joined') && databaseScript.includes('invite email mismatch is rejected') && databaseScript.includes('expired invite code cannot be redeemed') && databaseScript.includes('combined grant applies priority verification server-side') && databaseScript.includes('login auto-apply redeems a matching active email grant') && databaseScript.includes('browser cannot unlock the Early Supporter badge directly'), 'Database tests must cover waitlist, invite redemption, expiry, mismatch, server-side privileges and badge rendering.');
+assert.ok(deployScript.includes("name==='early_access_waitlist'") && deployScript.includes('earlyAccessStateSql') && deployScript.includes('Early Access waitlist and grant tables stay service-role only'), 'Deployment guards must cover the Early Access waitlist migration and its browser-access restrictions.');
 
 console.log(`Static verification passed: ${svgFiles.length} Figma import screens, Capacitor Android configuration and no-PWA checks, ${configuredFunctions.length} configured Edge Functions, safe public feeds, proposal interest/report forms, requester consent UI, provider-owned proposal listing and audited contact access, idempotent privacy-rights intake, Sponsor Portal showcase/review separation, Supabase client guardrails, SQL/RLS/idempotency/audit markers.`);

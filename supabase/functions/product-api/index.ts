@@ -58,9 +58,9 @@ async function handleProductRequest(req: Request): Promise<Response> {
     const body = await parseJsonObject(req);
     const action = text(body.action, 2, 60, 'Action');
     const caller = admin as any;
-    const supportedActions = new Set(["get_account_access", "get_billing_status", "get_operations_queue", "review_privacy_request", "manage_account_access", "record_account_verification", "create_service_listing", "manage_owned_service_listing", "create_service_inquiry", "get_my_service_inquiries", "send_service_message", "update_service_inquiry_status", "submit_service_review", "review_service_review", "review_service_listing", "create_community", "publish_community", "join_community", "leave_community", "request_community_occupation_access", "get_my_community_occupation_access", "review_community_occupation_request", "moderate_community_post", "moderate_community_member", "create_community_post", "submit_news", "resubmit_news_submission", "review_news_submission", "revise_news_article", "create_campaign", "review_earning_campaign", "get_my_age_status", "apply_campaign", "submit_campaign_evidence", "submit_campaign_appeal", "review_campaign_appeal", "review_campaign_application", "review_campaign_evidence", "confirm_campaign_funding", "get_reward_balance", "request_payout", "review_payout", "create_crypto_campaign", "set_crypto_campaign_status", "get_product_review_queue", "unblock_user", "block_user_from_post", "block_user", "create_social_post", "set_social_post_like", "create_social_comment", "set_user_follow", "get_social_profile", "get_social_comments", "get_social_connections", "set_social_post_save", "set_social_post_hide", "set_social_author_mute", "update_social_post", "delete_social_post", "get_feed_ads", "get_student_verification", "start_student_verification", "reserve_student_verification_document", "complete_student_verification_document", "submit_student_verification", "withdraw_student_verification", "get_student_verification_queue", "read_student_verification_document", "review_student_verification", "get_sponsor_workspace", "save_sponsor_profile", "create_sponsor_request", "get_sponsor_review_queue", "review_sponsor_request", "get_news_reporter_status", "apply_news_reporter", "get_news_reporter_queue", "review_news_reporter", "get_profile_details", "save_profile_details", "save_profile_photo", "get_profile_photo"]);
+    const supportedActions = new Set(["get_account_access", "get_billing_status", "get_operations_queue", "review_privacy_request", "manage_account_access", "record_account_verification", "create_service_listing", "manage_owned_service_listing", "create_service_inquiry", "get_my_service_inquiries", "send_service_message", "update_service_inquiry_status", "submit_service_review", "review_service_review", "review_service_listing", "create_community", "publish_community", "join_community", "leave_community", "request_community_occupation_access", "get_my_community_occupation_access", "review_community_occupation_request", "moderate_community_post", "moderate_community_member", "create_community_post", "submit_news", "resubmit_news_submission", "review_news_submission", "revise_news_article", "create_campaign", "review_earning_campaign", "get_my_age_status", "apply_campaign", "submit_campaign_evidence", "submit_campaign_appeal", "review_campaign_appeal", "review_campaign_application", "review_campaign_evidence", "confirm_campaign_funding", "get_reward_balance", "request_payout", "review_payout", "create_crypto_campaign", "set_crypto_campaign_status", "get_product_review_queue", "unblock_user", "block_user_from_post", "block_user", "create_social_post", "set_social_post_like", "create_social_comment", "set_user_follow", "get_social_profile", "get_social_comments", "get_social_connections", "set_social_post_save", "set_social_post_hide", "set_social_author_mute", "update_social_post", "delete_social_post", "get_feed_ads", "get_student_verification", "start_student_verification", "reserve_student_verification_document", "complete_student_verification_document", "submit_student_verification", "withdraw_student_verification", "get_student_verification_queue", "read_student_verification_document", "review_student_verification", "get_sponsor_workspace", "save_sponsor_profile", "create_sponsor_request", "get_sponsor_review_queue", "review_sponsor_request", "get_news_reporter_status", "apply_news_reporter", "get_news_reporter_queue", "review_news_reporter", "get_profile_details", "save_profile_details", "save_profile_photo", "get_profile_photo", "get_waitlist_signups", "update_waitlist_signup", "get_early_access_grants", "generate_early_access_grants"]);
     if (!supportedActions.has(action)) throw new HttpError(400, 'We could not complete that request.');
-    const staffActions = new Set(['get_product_review_queue','get_operations_queue','record_account_verification','review_privacy_request','manage_account_access','review_service_review','review_service_listing','create_community','publish_community','review_community_occupation_request','moderate_community_post','moderate_community_member','review_news_submission','revise_news_article','review_earning_campaign','review_campaign_appeal','review_campaign_application','review_campaign_evidence','confirm_campaign_funding','review_payout','create_crypto_campaign','set_crypto_campaign_status','get_student_verification_queue','read_student_verification_document','review_student_verification','get_sponsor_review_queue','review_sponsor_request','get_news_reporter_queue','review_news_reporter']);
+    const staffActions = new Set(['get_product_review_queue','get_operations_queue','record_account_verification','review_privacy_request','manage_account_access','review_service_review','review_service_listing','create_community','publish_community','review_community_occupation_request','moderate_community_post','moderate_community_member','review_news_submission','revise_news_article','review_earning_campaign','review_campaign_appeal','review_campaign_application','review_campaign_evidence','confirm_campaign_funding','review_payout','create_crypto_campaign','set_crypto_campaign_status','get_student_verification_queue','read_student_verification_document','review_student_verification','get_sponsor_review_queue','review_sponsor_request','get_news_reporter_queue','review_news_reporter','get_waitlist_signups','update_waitlist_signup','get_early_access_grants','generate_early_access_grants']);
     if (staffActions.has(action)) { requireStaffSession(roles, aal); await consumeLimit(admin, `user:${user.id}`, 'api:admin'); }
     else if (!action.startsWith('get_')) { await consumeLimit(admin, `user:${user.id}`, 'api:write'); await consumeLimit(admin, `user:${user.id}`, `product:${action}`); }
 
@@ -826,6 +826,57 @@ async function handleProductRequest(req: Request): Promise<Response> {
       return jsonResponse({ data }, 200, req);
     }
 
+    if (action === 'get_waitlist_signups') {
+      if (!roles.includes('admin') || aal !== 'aal2') throw new HttpError(403, 'Administrator access with two-step verification is required to manage the waitlist.');
+      const status = body.status == null || body.status === '' ? null : text(body.status, 5, 12, 'Waitlist status');
+      if (status && !['waiting','invited','accepted','declined'].includes(status)) throw new HttpError(400, 'Choose a listed waitlist status.');
+      const { data, error } = await caller.rpc('admin_list_waitlist', { p_actor_id: user.id, p_status: status, p_limit: 500 });
+      if (error) throw new HttpError(error.code === '42501' ? 403 : 409, 'The waitlist could not be loaded.');
+      return jsonResponse({ data }, 200, req);
+    }
+    if (action === 'update_waitlist_signup') {
+      if (!roles.includes('admin') || aal !== 'aal2') throw new HttpError(403, 'Administrator access with two-step verification is required to manage the waitlist.');
+      const id = uuid(body.id, 'Waitlist signup');
+      const status = text(body.status, 5, 12, 'Waitlist status');
+      if (!['waiting','invited','accepted','declined'].includes(status)) throw new HttpError(400, 'Choose a listed waitlist status.');
+      const { data, error } = await caller.rpc('admin_update_waitlist_status', { p_actor_id: user.id, p_signup_id: id, p_status: status });
+      if (error) throw new HttpError(error.code === '42501' ? 403 : error.code === 'P0002' ? 404 : 409, 'The waitlist status could not be updated.');
+      return jsonResponse({ data }, 200, req);
+    }
+    if (action === 'get_early_access_grants') {
+      if (!roles.includes('admin') || aal !== 'aal2') throw new HttpError(403, 'Administrator access with two-step verification is required to manage early access grants.');
+      const { data, error } = await caller.rpc('admin_list_early_access_grants', { p_actor_id: user.id, p_limit: 500 });
+      if (error) throw new HttpError(error.code === '42501' ? 403 : 409, 'Early access grants could not be loaded.');
+      return jsonResponse({ data }, 200, req);
+    }
+    if (action === 'generate_early_access_grants') {
+      if (!roles.includes('admin') || aal !== 'aal2') throw new HttpError(403, 'Administrator access with two-step verification is required to generate early access grants.');
+      const privilegeType = text(body.privilegeType, 5, 30, 'Privilege type');
+      if (!['early_supporter','priority_verification','plus_trial_days','boost_credit','combined'].includes(privilegeType)) throw new HttpError(400, 'Choose a listed privilege type.');
+      const privilegeValue = body.privilegeValue && typeof body.privilegeValue === 'object' && !Array.isArray(body.privilegeValue) ? body.privilegeValue as Record<string, unknown> : {};
+      if (JSON.stringify(privilegeValue).length > 2000) throw new HttpError(400, 'Privilege settings are too long.');
+      const email = body.email == null || body.email === '' ? null : text(body.email, 5, 254, 'Email').toLowerCase();
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'Enter a valid email address.');
+      let expiresAt: string | null = null;
+      if (body.expiresAt != null && body.expiresAt !== '') {
+        const parsed = Date.parse(String(body.expiresAt));
+        if (!Number.isFinite(parsed) || parsed <= Date.now()) throw new HttpError(400, 'Choose a future expiry date.');
+        expiresAt = new Date(parsed).toISOString();
+      }
+      const count = body.count == null || body.count === '' ? 1 : Math.trunc(Number(body.count));
+      if (!Number.isFinite(count) || count < 1 || count > 50) throw new HttpError(400, 'Generate between 1 and 50 invite codes.');
+      if (count > 1 && email) throw new HttpError(400, 'Email-bound grants are generated one at a time.');
+      const inviteCode = body.inviteCode == null || body.inviteCode === '' ? null : text(body.inviteCode, 6, 40, 'Invite code').toUpperCase();
+      if (count > 1) {
+        const { data, error } = await caller.rpc('admin_generate_invite_codes', { p_actor_id: user.id, p_count: count, p_privilege_type: privilegeType, p_privilege_value: privilegeValue, p_expires_at: expiresAt });
+        if (error) throw new HttpError(error.code === '42501' ? 403 : error.code === '22023' ? 400 : 409, 'Invite codes could not be generated.');
+        return jsonResponse({ data }, 201, req);
+      }
+      const { data, error } = await caller.rpc('admin_generate_early_access_grant', { p_actor_id: user.id, p_email: email, p_privilege_type: privilegeType, p_privilege_value: privilegeValue, p_expires_at: expiresAt, p_invite_code: inviteCode });
+      if (error) throw new HttpError(error.code === '42501' ? 403 : error.code === '23505' ? 409 : error.code === '22023' ? 400 : 409, 'The early access grant could not be generated.');
+      return jsonResponse({ data }, 201, req);
+    }
+
     if (action === 'get_social_profile') {
       const profileId = uuid(body.userId, 'Profile');
       const { data: profile, error: profileError } = await admin.from('profiles')
@@ -847,6 +898,8 @@ async function handleProductRequest(req: Request): Promise<Response> {
         .eq('owner_id', profileId).eq('status', 'approved')
         .order('created_at', { ascending: false }).limit(3);
       if (businessError) throw new Error('Business profile details could not be loaded.');
+      const { data: badge, error: badgeError } = await admin.from('profile_badges').select('badge_key').eq('user_id', profileId).eq('badge_key', 'early_supporter').maybeSingle();
+      if (badgeError) throw new Error('Profile details could not be loaded.');
       const visibility = profile.visibility && typeof profile.visibility === 'object' ? profile.visibility as Record<string, string> : {};
       const canSee = (key: string) => profileId === user.id || visibility[key] === 'public' || visibility[key] === 'community';
       const city = canSee('city') ? profile.city : null;
@@ -866,6 +919,7 @@ async function handleProductRequest(req: Request): Promise<Response> {
         relationship_status: canSee('relationship_status') ? profile.relationship_status : null,
         location_label: city || stateName ? [city, stateName].filter(Boolean).join(', ') : null,
         photo_url: photoUrl,
+        early_supporter: Boolean(badge),
       };
       return jsonResponse({ data: { ...visibleProfile, followers_count: followers ?? 0, following_count: following ?? 0, posts_count: posts ?? 0, is_following: Boolean(relation), businesses: businesses ?? [] } }, 200, req);
     }

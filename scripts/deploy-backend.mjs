@@ -518,6 +518,53 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   if(!sponsorExpansionState||!sponsorExpansionObjects.every(key=>sponsorExpansionState[key]===true))throw new Error('Sponsor Portal expansion checks failed. Stop and review deployment before continuing.');
   log('Sponsor Portal benefactor, support type, country and currency expansion verified.');
  }
+ const earlyAccessStateSql = `select
+  to_regclass('public.waitlist_signups') is not null as waitlist_table,
+  to_regclass('public.early_access_grants') is not null as grants_table,
+  to_regclass('public.profile_badges') is not null as badge_table,
+  to_regclass('public.user_early_access_privileges') is not null as privilege_table,
+  to_regprocedure('public.join_waitlist(text,text,text,text,text,text,boolean)') is not null as join_waitlist,
+  to_regprocedure('public.redeem_early_access(text)') is not null as redeem_access,
+  to_regprocedure('public.apply_early_access_for_current_user()') is not null as apply_access,
+  to_regprocedure('public.get_my_early_access_status()') is not null as early_status,
+  to_regprocedure('public.admin_list_waitlist(uuid,text,integer)') is not null as admin_list,
+  to_regprocedure('public.admin_update_waitlist_status(uuid,uuid,text)') is not null as admin_update,
+  to_regprocedure('public.admin_generate_early_access_grant(uuid,text,text,jsonb,timestamptz,text)') is not null as admin_grant,
+  to_regprocedure('public.admin_generate_invite_codes(uuid,integer,text,jsonb,timestamptz)') is not null as admin_codes,
+  (select count(*)::int from pg_policies where schemaname='public' and tablename in ('waitlist_signups','early_access_grants','profile_badges','user_early_access_privileges') and policyname='verified_device_required' and permissive='RESTRICTIVE')=4 as device_gate,
+  exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='get_profile_details' and pg_get_functiondef(p.oid) like '%earlySupporter%') as profile_badge_field;`;
+ let earlyAccessState=(await query(earlyAccessStateSql))[0];
+ const earlyAccessRecorded=history.some(m=>m.name==='early_access_waitlist');
+ const earlyAccessObjects=['waitlist_table','grants_table','badge_table','privilege_table','join_waitlist','redeem_access','apply_access','early_status','admin_list','admin_update','admin_grant','admin_codes','device_gate','profile_badge_field'];
+ if(earlyAccessRecorded){
+  if(!earlyAccessState||!earlyAccessObjects.every(key=>earlyAccessState[key]===true))throw new Error('Early access waitlist migration history exists but its schema or access controls are incomplete. Stop and review.');
+  log('Early access waitlist migration is already installed; skipping schema changes.');
+ }else{
+  if(earlyAccessState&&earlyAccessObjects.some(key=>earlyAccessState[key]===true))throw new Error('Early access waitlist objects exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('Early access waitlist migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261225010000_early_access_waitlist.sql');
+  const schema=sql.replace(/^(?:--[^\n]*\n)*begin;\s*/,'').replace(/commit;\s*$/,'');
+  if(schema===sql)throw new Error('Early access waitlist migration format changed; review it before deploying.');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261225010000','early_access_waitlist',array[${quote(sql)}]);\ncommit;`);
+  earlyAccessState=(await query(earlyAccessStateSql))[0];
+  if(!earlyAccessState||!earlyAccessObjects.every(key=>earlyAccessState[key]===true))throw new Error('Early access waitlist schema checks failed. Stop and review deployment before continuing.');
+  log('Early Access waitlist, invite redemption, server-side privileges and admin guards verified.');
+ }
+ const earlyAccessGrants=(await query(`select
+  has_table_privilege('authenticated','public.waitlist_signups','SELECT') as browser_waitlist,
+  has_table_privilege('authenticated','public.early_access_grants','SELECT') as browser_grants,
+  has_table_privilege('authenticated','public.profile_badges','SELECT') as browser_badges,
+  has_table_privilege('authenticated','public.user_early_access_privileges','SELECT') as browser_privileges,
+  has_function_privilege('anon','public.join_waitlist(text,text,text,text,text,text,boolean)','EXECUTE') as public_join,
+  has_function_privilege('anon','public.redeem_early_access(text)','EXECUTE') as anon_redeem,
+  has_function_privilege('authenticated','public.redeem_early_access(text)','EXECUTE') as user_redeem,
+  has_function_privilege('authenticated','public.apply_early_access_for_current_user()','EXECUTE') as user_apply,
+  has_function_privilege('authenticated','public.get_my_early_access_status()','EXECUTE') as user_status,
+  has_function_privilege('authenticated','public.admin_list_waitlist(uuid,text,integer)','EXECUTE') as browser_admin_list,
+  has_function_privilege('authenticated','public.admin_generate_early_access_grant(uuid,text,text,jsonb,timestamptz,text)','EXECUTE') as browser_admin_grant;`))[0];
+ if(!earlyAccessGrants||['browser_waitlist','browser_grants','browser_badges','browser_privileges','anon_redeem','browser_admin_list','browser_admin_grant'].some(key=>earlyAccessGrants[key]!==false)||earlyAccessGrants.public_join!==true||['user_redeem','user_apply','user_status'].some(key=>earlyAccessGrants[key]!==true))throw new Error('Unexpected browser access to early access waitlist, grants or privileges. Stop and review.');
+ log('Early Access waitlist and grant tables stay service-role only; public join and authenticated redemption grants verified.');
  const sponsorGrants=(await query(`select
   has_table_privilege('authenticated','public.sponsor_profiles','SELECT') as browser_profiles,
   has_table_privilege('authenticated','public.sponsor_requests','SELECT') as browser_requests,

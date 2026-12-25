@@ -17,7 +17,8 @@ let installed=false,recorded=false,writes=0,granted=false,
  sponsorExpansionInstalled=false,sponsorExpansionRecorded=false,sponsorExpansionPartial=false,
  taxonomyInstalled=false,taxonomyRecorded=false,
  reporterInstalled=false,reporterRecorded=false,
- profileInstalled=false,profileRecorded=false,badProfileGrants=false;
+ profileInstalled=false,profileRecorded=false,badProfileGrants=false,
+ earlyAccessInstalled=false,earlyAccessRecorded=false,earlyAccessPartial=false,badEarlyAccessGrants=false;
 const appliedVersions=[];
 const queryFn=async sql=>{
  if(sql.startsWith('select version'))return [
@@ -37,7 +38,8 @@ const queryFn=async sql=>{
   ...(reporterRecorded?[{version:'20261224020000',name:'news_reporter_group'}]:[]),
   ...(profileRecorded?[{version:'20261224030000',name:'profile_expansion'}]:[]),
   ...(socialInteractionsRecorded?[{version:'20261224040000',name:'social_interactions_and_feed_ads'}]:[]),
-  ...(sponsorExpansionRecorded?[{version:'20261224050000',name:'sponsor_portal_expansion'}]:[])
+  ...(sponsorExpansionRecorded?[{version:'20261224050000',name:'sponsor_portal_expansion'}]:[]),
+  ...(earlyAccessRecorded?[{version:'20261225010000',name:'early_access_waitlist'}]:[])
  ];
  if(sql.includes(' as device_installed'))return [{device_installed:deviceInstalled,device_action:deviceInstalled,device_policy:deviceInstalled}];
  if(sql.includes(' as trust_read'))return [{trust_read:false,trust_write:false,ungated_tables:0}];
@@ -83,6 +85,12 @@ const queryFn=async sql=>{
  if(sql.includes(' as category_constraint'))return [{category_constraint:notificationInstalled||notificationPartial,worker_kind:notificationInstalled}];
  if(sql.includes(' as category_notices'))return [{category_notices:false,anon_worker:badNotificationGrants,browser_worker:false}];
  if(sql.includes(' as browser_posts'))return [{browser_posts:false,browser_likes:false,browser_comments:false,browser_follows:false,browser_feed:false,browser_write:false,browser_media:false,browser_photo_write:false}];
+ if(sql.includes(' as waitlist_table')){
+  return [{waitlist_table:earlyAccessInstalled||earlyAccessPartial,grants_table:earlyAccessInstalled,badge_table:earlyAccessInstalled,privilege_table:earlyAccessInstalled,join_waitlist:earlyAccessInstalled,redeem_access:earlyAccessInstalled,apply_access:earlyAccessInstalled,early_status:earlyAccessInstalled,admin_list:earlyAccessInstalled,admin_update:earlyAccessInstalled,admin_grant:earlyAccessInstalled,admin_codes:earlyAccessInstalled,device_gate:earlyAccessInstalled,profile_badge_field:earlyAccessInstalled}];
+ }
+ if(sql.includes(' as browser_waitlist')){
+  return [{browser_waitlist:badEarlyAccessGrants,browser_grants:false,browser_badges:false,browser_privileges:false,public_join:true,anon_redeem:false,user_redeem:true,user_apply:true,user_status:true,browser_admin_list:false,browser_admin_grant:false}];
+ }
  if(sql.includes(' as browser_profiles')){
   assert.ok(sql.includes("save_sponsor_profile(uuid,text,text,text,text,text)") && sql.includes("create_sponsor_request(uuid,text,text,uuid,text,text,text,text,text,bigint,text,uuid)"),'Sponsor grant checks must use the expanded RPC signatures.');
   return [{browser_profiles:badSponsorGrants,browser_requests:false,browser_showcase:false,browser_save_profile:badSponsorRpcGrant,browser_create_request:badSponsorRpcGrant,browser_review_request:false}];
@@ -114,6 +122,7 @@ const queryFn=async sql=>{
  else if(sql.includes("values('20261224030000'")){profileInstalled=true;profileRecorded=true;}
  else if(sql.includes("values('20261224040000'")){socialInteractionsInstalled=true;socialInteractionsRecorded=true;}
  else if(sql.includes("values('20261224050000'")){assert.ok(sql.includes("'sponsor_portal_expansion'")&&sql.includes('sponsor_profiles_benefactor_type_check')&&sql.includes('sponsor_requests_currency_check'));sponsorExpansionInstalled=true;sponsorExpansionRecorded=true;}
+ else if(sql.includes("values('20261225010000'")){assert.ok(sql.includes("'early_access_waitlist'")&&sql.includes('create table public.waitlist_signups')&&sql.includes('profile_badges')&&sql.includes('admin_generate_early_access_grant'));earlyAccessInstalled=true;earlyAccessRecorded=true;}
  else{installed=true;recorded=true;}
  return [];
 };
@@ -121,7 +130,7 @@ const args={token:'fixture-token',projectRef:'gnzjjlwkzouppyrmxtoq',queryFn,read
 await assert.rejects(prepareBackend(args),/pending/);
 assert.equal(writes,0);
 assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
-assert.equal(writes,16);
+assert.equal(writes,17);
 assert.deepEqual(appliedVersions,[
  '20261019032619','20261019090623',
  '20261104040507','20261104040517',
@@ -129,21 +138,21 @@ assert.deepEqual(appliedVersions,[
  '20261221010000','20261222010000',
  '20261222170000','20261222190000',
  '20261223010000',
- '20261224010000','20261224020000','20261224030000','20261224040000','20261224050000'
+ '20261224010000','20261224020000','20261224030000','20261224040000','20261224050000','20261225010000'
 ],'Pending migrations must be applied in filename version order, with profile expansion before social interactions and sponsor expansion last.');
 await prepareBackend({...args,apply:true});
-assert.equal(writes,16);
+assert.equal(writes,17);
 timestampedSocialHistory=true;
 await prepareBackend(args);
-assert.equal(writes,16);
+assert.equal(writes,17);
 timestampedSocialHistory=false;
 timestampedStudentHistory=true;
 await prepareBackend(args);
-assert.equal(writes,16);
+assert.equal(writes,17);
 timestampedStudentHistory=false;
 socialRecorded=false;
 await assert.rejects(prepareBackend({...args,apply:true}),/Social objects exist without a matching migration record.*posts=true.*device_gate=true.*Related migration history: 20261219120000:social_post_photos/);
-assert.equal(writes,16);
+assert.equal(writes,17);
 socialRecorded=true;
 badStudentGrants=true;await assert.rejects(prepareBackend(args),/Unexpected institution directory/);badStudentGrants=false;
 badSponsorGrants=true;await assert.rejects(prepareBackend(args),/Unexpected browser access to sponsor/);badSponsorGrants=false;
@@ -153,9 +162,10 @@ reporterRecorded=false;await assert.rejects(prepareBackend({...args,apply:true})
 profileRecorded=false;await assert.rejects(prepareBackend({...args,apply:true}),/Profile expansion objects exist without a matching migration record/);profileRecorded=true;
 socialInteractionsPartial=true;socialInteractionsRecorded=false;await assert.rejects(prepareBackend({...args,apply:true}),/Social interaction objects exist without a matching migration record/);socialInteractionsPartial=false;socialInteractionsRecorded=true;
 sponsorExpansionRecorded=false;sponsorExpansionPartial=true;await assert.rejects(prepareBackend({...args,apply:true}),/Sponsor Portal expansion objects exist without a matching migration record/);sponsorExpansionPartial=false;sponsorExpansionRecorded=true;
+earlyAccessPartial=true;earlyAccessRecorded=false;await assert.rejects(prepareBackend({...args,apply:true}),/Early access waitlist objects exist without a matching migration record/);earlyAccessPartial=false;earlyAccessRecorded=true;
 kycCorrectionPartial=true;kycCorrectionRecorded=false;await assert.rejects(prepareBackend({...args,apply:true}),/KYC correction objects exist without a matching migration record/);kycCorrectionPartial=false;kycCorrectionRecorded=true;
 notificationPartial=true;notificationRecorded=false;await assert.rejects(prepareBackend({...args,apply:true}),/Notification category objects exist without a matching migration record/);notificationPartial=false;notificationRecorded=true;
-assert.equal(writes,16);
+assert.equal(writes,17);
 kycCorrectionInstalled=false;await assert.rejects(prepareBackend(args),/KYC document correction migration history exists/);kycCorrectionInstalled=true;
 notificationInstalled=false;await assert.rejects(prepareBackend(args),/Notification category migration history exists/);notificationInstalled=true;
 badProfileGrants=true;await assert.rejects(prepareBackend(args),/Unexpected browser access to private profile/);badProfileGrants=false;
@@ -164,15 +174,24 @@ badKycGrants=true;await assert.rejects(prepareBackend(args),/Unexpected KYC corr
 badNotificationGrants=true;await assert.rejects(prepareBackend(args),/Unexpected notification category grants/);badNotificationGrants=false;
 sponsorExpansionInstalled=false;sponsorExpansionRecorded=false;
 await assert.rejects(prepareBackend(args),/Sponsor Portal expansion migration is pending/);
-assert.equal(writes,16);
-assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
 assert.equal(writes,17);
+assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
+assert.equal(writes,18);
 assert.equal(appliedVersions.at(-1),'20261224050000');
 await prepareBackend(args);
-assert.equal(writes,17);
+assert.equal(writes,18);
+earlyAccessInstalled=false;earlyAccessRecorded=false;
+await assert.rejects(prepareBackend(args),/Early access waitlist migration is pending/);
+assert.equal(writes,18);
+assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
+assert.equal(writes,19);
+assert.equal(appliedVersions.at(-1),'20261225010000');
+await prepareBackend(args);
+assert.equal(writes,19);
+badEarlyAccessGrants=true;await assert.rejects(prepareBackend(args),/Unexpected browser access to early access/);badEarlyAccessGrants=false;
 recorded=false;await assert.rejects(prepareBackend({...args,apply:true}),/partial deployment/);
 recorded=true;granted=true;await assert.rejects(prepareBackend(args),/Unexpected browser access/);
 await assert.rejects(prepareBackend({...args,queryFn:async()=>[]}),/foundation migrations/);
 granted=false;
 assert.deepEqual(await prepareBackend({...args,projectRef:'https://gnzjjlwkzouppyrmxtoq.supabase.co'}),{ready:true});
-console.log('Backend deployment guard checks passed: KYC document correction, notification category channels, sponsor portal and sponsor expansion migrations apply transactionally once in version order, reruns skip schema, partial schemas and unsafe directory/student/KYC/notification/profile/social/sponsor grants are rejected, and existing backend guards remain enforced. API responses are fixtures.');
+console.log('Backend deployment guard checks passed: KYC document correction, notification category channels, sponsor portal, sponsor expansion and early access waitlist migrations apply transactionally once in version order, reruns skip schema, partial schemas and unsafe directory/student/KYC/notification/profile/social/sponsor/early-access grants are rejected, and existing backend guards remain enforced. API responses are fixtures.');

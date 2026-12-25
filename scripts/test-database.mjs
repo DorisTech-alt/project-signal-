@@ -538,5 +538,87 @@ try {
   await equal(`select access_type from public.communities where slug='news-reporters'`,'news_reporter_verified','Reporters group is limited to approved reporters');
   await equal(`select access_type from public.communities where slug='student-groups'`,'open','student groups are open to students');
   await equal(`select access_type from public.communities where slug='vulcanizers'`,'occupation_verified','trade subgroups retain checked-work access');
+  // Early Access waitlist, invite redemption, expiry/mismatch and server-side privileges.
+  const earlyUser='10000000-0000-4000-8000-000000000007';
+  const otherEarlyUser='10000000-0000-4000-8000-000000000008';
+  const expiredEarlyUser='10000000-0000-4000-8000-000000000009';
+  const autoEarlyUser='10000000-0000-4000-8000-000000000010';
+  await db.exec(`insert into auth.users(id,email,email_confirmed_at) values
+    ('${earlyUser}','early.user@example.test',now()),
+    ('${otherEarlyUser}','other.user@example.test',now()),
+    ('${expiredEarlyUser}','expired.user@example.test',now()),
+    ('${autoEarlyUser}','auto.user@example.test',now());`);
+  await db.exec(`set role anon;`);
+  await equal(`select public.join_waitlist(' Early.User@Example.Test ','Ada Okafor','student','Lagos','ng','friend10',true)->>'status'`,'joined','waitlist accepts a normalized signup and returns joined');
+  await equal(`select public.join_waitlist('early.user@example.test','Ada Okafor','student','Lagos','NG','friend10',true)->>'status'`,'already_on_waitlist','duplicate waitlist signup returns the neutral duplicate state');
+  await rejects(`select public.join_waitlist('new.person@example.test','New Person','regular','Lagos','NG',null,false)`,'22023','waitlist requires consent');
+  await rejects(`select public.join_waitlist('not-an-email','New Person','regular','Lagos','NG',null,true)`,'22023','waitlist requires a valid email');
+  await rejects(`select public.join_waitlist('new.person@example.test','New Person','unknown','Lagos','NG',null,true)`,'22023','waitlist rejects unknown role intent');
+  await rejects(`select * from public.waitlist_signups`,'42501','anon cannot read the waitlist');
+  await rejects(`select public.redeem_early_access('SIGNAL-TESTCODE')`,'42501','anon cannot redeem invite codes');
+  await db.exec('reset role;');
+  await equal(`select count(*)::int from public.waitlist_signups where email='early.user@example.test'`,1,'duplicate waitlist signup does not create a second row');
+  await equal(`select consent_waitlist||' · '||country||' · '||referral_code from public.waitlist_signups where email='early.user@example.test'`,'true · NG · FRIEND10','waitlist stores consent, normalized country and referral code');
+  await equal(`select public.admin_list_waitlist('${moderator}',null,100)->'signups'->0->>'email'`,'early.user@example.test','admin can list waitlist signups');
+  await rejects(`select public.admin_list_waitlist('${member}',null,100)`,'42501','non-admin cannot list the waitlist');
+  const waitlistId=await scalar(`select id::text from public.waitlist_signups where email='early.user@example.test'`);
+  await equal(`select public.admin_update_waitlist_status('${moderator}','${waitlistId}','invited')->>'status'`,'invited','admin can mark a waitlist signup invited');
+  await equal(`select (invited_at is not null)::text from public.waitlist_signups where id='${waitlistId}'`,'true','inviting records invited_at');
+  await equal(`select public.admin_update_waitlist_status('${moderator}','${waitlistId}','accepted')->>'status'`,'accepted','admin can mark a waitlist signup accepted');
+  await equal(`select (accepted_at is not null)::text from public.waitlist_signups where id='${waitlistId}'`,'true','accepting records accepted_at');
+
+  const combinedGrant=await scalar(`select public.admin_generate_early_access_grant('${moderator}','early.user@example.test','combined','{"plus_trial_days":14,"boost_credits":2,"priority_verification":true,"early_supporter":true}'::jsonb,now()+interval '2 days',null)`);
+  assert.equal(combinedGrant.privilege_type,'combined','admin can generate a combined early-access grant');checks++;
+  const combinedCode=combinedGrant.invite_code;
+  assert.ok(/^SIGNAL-[A-Z0-9]{8}$/.test(combinedCode),'generated invite codes use a non-guessable normalized format');checks++;
+  const mismatchGrant=await scalar(`select public.admin_generate_early_access_grant('${moderator}','early.user@example.test','early_supporter','{}'::jsonb,null,'SIGNAL-MISMATCH1')`);
+  assert.equal(mismatchGrant.invite_code,'SIGNAL-MISMATCH1','admin can generate a named email-bound grant');checks++;
+  const expiredGrant=await scalar(`select public.admin_generate_early_access_grant('${moderator}','expired.user@example.test','early_supporter','{}'::jsonb,now()+interval '1 day','SIGNAL-EXPIRED01')`);
+  await db.exec(`update public.early_access_grants set expires_at=now()-interval '1 hour' where id='${expiredGrant.id}';`);
+  const generatedBatch=await scalar(`select public.admin_generate_invite_codes('${moderator}',3,'boost_credit','{"credits":1}'::jsonb,null)`);
+  assert.equal(generatedBatch.grants.length,3,'admin can generate a batch of invite codes');checks++;
+  await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub','${moderator}',false);`);
+  await rejects(`select public.admin_list_early_access_grants('${moderator}',100)`,'42501','browser cannot call the admin grant list RPC');
+  await rejects(`select * from public.waitlist_signups`,'42501','authenticated browser cannot read waitlist emails directly');
+  await rejects(`select * from public.early_access_grants`,'42501','authenticated browser cannot read invite grants directly');
+  await rejects(`select set_config('request.jwt.claim.sub','${otherEarlyUser}',false); select public.redeem_early_access('${combinedCode}')`,'42501','invite code cannot be redeemed by a different account email');
+  await db.exec(`select set_config('request.jwt.claim.sub','${otherEarlyUser}',false);`);
+  await rejects(`select public.redeem_early_access('${combinedCode}')`,'42501','invite email mismatch is rejected');
+  await db.exec(`select set_config('request.jwt.claim.sub','${expiredEarlyUser}',false);`);
+  await rejects(`select public.redeem_early_access('${expiredGrant.invite_code}')`,'22023','expired invite code cannot be redeemed');
+  await db.exec('reset role;');
+  await equal(`select (redeemed_at is null)::text from public.early_access_grants where id='${expiredGrant.id}'`,'true','expired redemption does not redeem the grant');
+  await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub','${earlyUser}',false);`);
+  const redeemed=await scalar(`select public.redeem_early_access('${combinedCode}')`);
+  assert.equal(redeemed.redeemed,true,'matching account can redeem an active invite code');checks++;
+  assert.equal(redeemed.is_early_supporter,true,'redemption returns the Early Supporter badge state');checks++;
+  assert.equal(redeemed.badge,'Early Supporter','redemption returns the Early Supporter badge label');checks++;
+  assert.equal(redeemed.priority_verification,true,'combined grant applies priority verification server-side');checks++;
+  assert.equal(redeemed.boost_credits,2,'combined grant adds boost credits server-side');checks++;
+  assert.ok(Array.isArray(redeemed.privileges)&&redeemed.privileges.includes('early_supporter')&&redeemed.privileges.includes('plus_trial_days')&&redeemed.privileges.includes('priority_verification')&&redeemed.privileges.includes('boost_credit'),'redemption returns the applied privilege summary');checks++;
+  await rejects(`select public.redeem_early_access('${combinedCode}')`,'23505','redeemed invite code cannot be reused');
+  await rejects(`select * from public.profile_badges`,'42501','browser cannot read profile badges directly');
+  await rejects(`select * from public.user_early_access_privileges`,'42501','browser cannot read early access privileges directly');
+  await rejects(`insert into public.profile_badges(user_id,badge_key) values('${earlyUser}','early_supporter')`,'42501','browser cannot unlock the Early Supporter badge directly');
+  await db.exec('reset role;');
+  await equal(`select status||' · '||(redeemed_by_user_id='${earlyUser}')::text||' · '||(redeemed_at is not null)::text from public.early_access_grants where id='${combinedGrant.id}'`,'redeemed · true · true','redemption marks the grant redeemed by the signed-in user');
+  await equal(`select count(*)::int from public.profile_badges where user_id='${earlyUser}' and badge_key='early_supporter'`,1,'redemption awards the badge server-side');
+  await equal(`select priority_verification::text||' · '||boost_credits::text||' · '||(plus_trial_until is not null)::text from public.user_early_access_privileges where user_id='${earlyUser}'`,'true · 2 · true','combined grant stores priority verification, boost credits and trial expiry');
+  await equal(`select tier||' · '||status from public.ad_reduction_entitlements where user_id='${earlyUser}'`,'plus · active','plus trial days create a server-side Plus entitlement');
+  await equal(`select (public.get_profile_details('${earlyUser}')->>'earlySupporter')`,'true','profile details expose the Early Supporter badge');
+  await equal(`select public.get_profile_details('${member}')->>'earlySupporter'`,'false','profile details keep the badge off accounts without a grant');
+  await equal(`select count(*)::int from jsonb_array_elements(public.admin_list_early_access_grants('${moderator}',100)->'grants') g where g->>'invite_code'='SIGNAL-EXPIRED01'`,1,'admin can list generated grants');
+  const autoGrant=await scalar(`select public.admin_generate_early_access_grant('${moderator}','auto.user@example.test','early_supporter','{}'::jsonb,null,null)`);
+  await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub','${otherEarlyUser}',false);`);
+  await equal(`select (public.apply_early_access_for_current_user()->>'applied')::int`,0,'auto-apply ignores grants bound to another email');
+  await db.exec(`select set_config('request.jwt.claim.sub','${autoEarlyUser}',false);`);
+  await equal(`select (public.apply_early_access_for_current_user()->>'applied')::int`,1,'login auto-apply redeems a matching active email grant');
+  await equal(`select (public.apply_early_access_for_current_user()->>'applied')::int`,0,'auto-apply is idempotent after the grant is redeemed');
+  await equal(`select (public.get_my_early_access_status()->>'badge')`,'Early Supporter','current-user status reports the Early Supporter badge');
+  await equal(`select (public.get_my_early_access_status()->>'priority_verification')`,'false','current-user status stays privilege-specific');
+  await db.exec('reset role;');
+  await equal(`select status from public.early_access_grants where id='${autoGrant.id}'`,'redeemed','auto-applied grant is marked redeemed');
+  await equal(`select count(*)::int from public.audit_events where action='early_access_redeemed' and target_id='${combinedGrant.id}'`,1,'invite redemption is audited');
+  await equal(`select count(*)::int from public.audit_events where action='early_access_auto_applied' and target_id='${autoGrant.id}'`,1,'email auto-apply is audited');
   console.log(`Database regression checks passed: ${checks}. Embedded PostgreSQL; Supabase Auth contract stubbed. Hosted integration and concurrent sessions require staging.`);
 } finally { await db.close(); }
