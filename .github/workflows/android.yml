@@ -121,10 +121,17 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-news-reporter.mjs
+      - name: Build public Early Access landing page
+        if: ${{ !cancelled() }}
+        run: deno task build:landing
       - name: Browser test 19 - billing
         if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-billing.mjs
+      - name: Browser test 20 - early access landing
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: deno run -A --node-modules-dir=auto tests/browser-landing.mjs
       - name: Test the live dedicated account
         if: inputs.live_login == true
         env:

@@ -26,6 +26,7 @@ project-signal-verification:
     - deno install --node-modules-dir=auto --allow-scripts=npm:esbuild
     - deno task test
     - deno task build
+    - deno task build:landing
     - deno task test:browser:install
     - deno task test:browser
   artifacts:
@@ -33,3 +34,4 @@ project-signal-verification:
     expire_in: 1 day
     paths:
       - dist/
+      - dist-landing/

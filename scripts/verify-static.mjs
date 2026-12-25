@@ -495,4 +495,116 @@ assert.ok(productFunction.includes("'get_waitlist_signups'") && productFunction.
 assert.ok(databaseScript.includes('waitlist accepts a normalized signup and returns joined') && databaseScript.includes('invite email mismatch is rejected') && databaseScript.includes('expired invite code cannot be redeemed') && databaseScript.includes('combined grant applies priority verification server-side') && databaseScript.includes('login auto-apply redeems a matching active email grant') && databaseScript.includes('browser cannot unlock the Early Supporter badge directly'), 'Database tests must cover waitlist, invite redemption, expiry, mismatch, server-side privileges and badge rendering.');
 assert.ok(deployScript.includes("name==='early_access_waitlist'") && deployScript.includes('earlyAccessStateSql') && deployScript.includes('Early Access waitlist and grant tables stay service-role only'), 'Deployment guards must cover the Early Access waitlist migration and its browser-access restrictions.');
 
-console.log(`Static verification passed: ${svgFiles.length} Figma import screens, Capacitor Android configuration and no-PWA checks, ${configuredFunctions.length} configured Edge Functions, safe public feeds, proposal interest/report forms, requester consent UI, provider-owned proposal listing and audited contact access, idempotent privacy-rights intake, Sponsor Portal showcase/review separation, Supabase client guardrails, SQL/RLS/idempotency/audit markers.`);
+// Early Access public landing page, waitlist form and legal destinations.
+const landingHtml = await readFile(new URL('web/landing/index.html', root), 'utf8');
+const landingApp = await readFile(new URL('web/landing/src/App.tsx', root), 'utf8');
+const landingMain = await readFile(new URL('web/landing/src/main.tsx', root), 'utf8');
+const landingCss = await readFile(new URL('web/landing/src/styles/landing.css', root), 'utf8');
+const landingClient = await readFile(new URL('web/landing/src/waitlistClient.ts', root), 'utf8');
+const landingForm = await readFile(new URL('web/landing/src/components/WaitlistForm.tsx', root), 'utf8');
+const landingMockups = await readFile(new URL('web/landing/src/components/Mockups.tsx', root), 'utf8');
+const landingBrand = await readFile(new URL('web/landing/src/components/Brand.tsx', root), 'utf8');
+const landingDevice = await readFile(new URL('web/landing/src/components/DeviceFrame.tsx', root), 'utf8');
+const landingLegalCss = await readFile(new URL('web/landing/public/legal/legal.css', root), 'utf8');
+const landingPrivacy = await readFile(new URL('web/landing/public/legal/privacy.html', root), 'utf8');
+const landingTerms = await readFile(new URL('web/landing/public/legal/terms.html', root), 'utf8');
+const landingContact = await readFile(new URL('web/landing/public/legal/contact.html', root), 'utf8');
+const landingReadme = await readFile(new URL('web/landing/public/screenshots/README.md', root), 'utf8');
+const landingVite = await readFile(new URL('vite.landing.config.ts', root), 'utf8');
+const landingTsconfig = await readFile(new URL('tsconfig.landing.json', root), 'utf8');
+const landingTest = await readFile(new URL('scripts/test-landing.mjs', root), 'utf8');
+const landingBrowser = await readFile(new URL('tests/browser-landing.mjs', root), 'utf8');
+const capacitorSource = await readFile(new URL('capacitor.config.ts', root), 'utf8');
+const gitignoreSource = await readFile(new URL('.gitignore', root), 'utf8');
+const gitlabCi = await readFile(new URL('.gitlab-ci.yml', root), 'utf8');
+
+assert.ok(landingHtml.includes('<div id="landing-root"></div>') && landingHtml.includes('src="./src/main.tsx"') && landingHtml.includes('href="#main-content"') && landingHtml.includes('href="./signal.svg"') && landingHtml.includes('<noscript>'), 'The landing page HTML must be a separate accessible entry with root, script, skip link, favicon and noscript fallback.');
+assert.ok(landingMain.includes("import './styles/landing.css'") && landingMain.includes("document.getElementById('landing-root')"), 'The landing entry must mount into its own root and stylesheet.');
+assert.ok(landingVite.includes("root: 'web/landing'") && landingVite.includes("base: './'") && landingVite.includes("envDir: '../..'") && landingVite.includes("outDir: '../../dist-landing'"), 'The landing page must use its own Vite config and dist-landing output.');
+assert.ok(capacitorSource.includes("webDir: 'dist'") && !capacitorSource.includes('dist-landing') && !capacitorSource.includes('web/landing'), 'Capacitor must stay pointed at dist so the landing page is never bundled into the APK.');
+assert.ok(landingTsconfig.includes('"web/landing/src"') && landingTsconfig.includes('"strict": true'), 'The landing page must have its own strict TypeScript config.');
+assert.ok(landingBrand.includes('brand-mark-bar') && landingBrand.includes('brand-mark-dot') && landingDevice.includes('data-mockup') && landingDevice.includes('figcaption'), 'Brand mark and device-frame mockup components must render the logo and captions.');
+
+const landingSections = ['className="site-header"', 'className="hero"', 'id="features"', 'id="how-it-works"', 'id="trust"', 'className="section roles"', 'id="waitlist"', 'className="site-footer"'].map((marker) => landingApp.indexOf(marker));
+assert.ok(landingSections.every((index) => index > 0) && landingSections.every((index, position) => position === 0 || index > landingSections[position - 1]), 'Landing sections must appear in the required order: nav, hero, features, how it works, trust, roles, waitlist, footer.');
+assert.ok(landingApp.indexOf('id="sponsor"') > landingApp.indexOf('id="features"') && landingApp.indexOf('id="sponsor"') < landingApp.indexOf('id="how-it-works"'), 'The Sponsor Portal feature block must sit inside the features section.');
+for (const marker of [
+  'Features', 'How it works', 'Trust', 'Sponsor', 'Join the waitlist',
+  'Built for Nigeria and Africa', 'Join the early access waitlist', 'See how it works',
+  'Goke Enterprises sponsored 30 textbooks for LASU students · Worth ₦70,000',
+  'student and regular news', 'Only verified reporters', 'photo viewer', 'consent-gated chat',
+  'Recruiters and company owners', 'Companies, churches, mosques, traditional rulers and Obas, and international sponsors',
+  'Paid surveys', 'learn-to-earn', 'non-custodial wallet', 'Flexible third-party variable APY', 'No guaranteed returns',
+  'Basic is free', 'Plus and Premium are optional', 'Choose your role', 'Get verified', 'Connect and join in', 'Earn, promote or sponsor',
+  'Built for trust and safety', 'Private verification evidence', 'Consent-gated contact', 'City or area only',
+  'Organised communities', 'Screenshot protection toggle', 'Web-only admin and staff tools',
+  'Students', 'Providers', 'Reporters', 'Sponsors', 'Early Supporter badge', 'Priority verification queue',
+  'Optional Plus trial days', 'Limited boost credits', 'not a guaranteed paid product, payout or investment',
+  'never unlocked on your device', 'Proudly Nigerian, Built for Africa',
+]) assert.ok(landingApp.includes(marker), `Missing landing page content marker: ${marker}`);
+for (const marker of ['Barbers', 'Hairdressers', 'Wig sellers', 'Phone repair', 'Plumbers', 'Electricians', 'Vulcanizers', 'Dispatch riders', 'Gadgets & electronics', 'hairdresser and a pedicurist', 'Frontend developer', 'Backend developer', 'Reporters group', 'Flexible third-party variable APY', 'No guaranteed returns', 'Non-custodial wallet']) {
+  assert.ok(landingMockups.includes(marker), `Missing landing mockup content marker: ${marker}`);
+}
+
+const landingScreens = ['splash', 'home', 'services-markets', 'social-feed', 'communities', 'student-community', 'career-linkup', 'news', 'sponsor-portal', 'earn-crypto', 'settings-notifications', 'edit-profile', 'billing'];
+assert.equal((landingMockups.match(/export function \w+Mockup\(/g) || []).length, 13, 'All thirteen landing mockups must be code-rendered components.');
+for (const screen of landingScreens) {
+  assert.ok(landingReadme.includes(`\`${screen}.png\``), `Screenshot manifest must list ${screen}.png.`);
+  assert.ok(landingApp.includes(`name="${screen}"`), `Landing page must render the ${screen} mockup.`);
+}
+assert.ok(landingDevice.includes('device--') && !landingApp.includes('<img') && !landingMockups.includes('<img') && !landingForm.includes('<img'), 'Landing previews must be code-rendered mockups rather than remote or stock images.');
+
+assert.ok(landingApp.includes('./legal/privacy.html') && landingApp.includes('./legal/terms.html') && landingApp.includes('./legal/contact.html'), 'Footer legal links must point to real bundled pages.');
+for (const [name, legalPage] of [['privacy', landingPrivacy], ['terms', landingTerms], ['contact', landingContact]]) {
+  assert.ok(legalPage.includes('../index.html') && legalPage.includes('./legal.css') && legalPage.includes('../signal.svg'), `${name}.html must link back to the landing page, stylesheet and local brand asset.`);
+  assert.ok(!/mailto:/i.test(legalPage) && !/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(legalPage), `${name}.html must not invent a contact email address.`);
+  assert.ok(legalPage.includes('development-stage') || legalPage.includes('Development-stage'), `${name}.html must clearly describe itself as a development-stage summary.`);
+}
+assert.ok(landingContact.includes('https://github.com/DorisTech-alt/project-signal-/issues') && landingContact.includes('rel="noopener noreferrer"'), 'The contact page must link to the verified public issue tracker.');
+
+for (const marker of [
+  'id="waitlist-email"', 'id="waitlist-name"', 'id="waitlist-role"', 'id="waitlist-state"', 'id="waitlist-country"',
+  'id="waitlist-referral"', 'id="waitlist-consent"', 'type="email"', 'required', 'autoComplete="email"',
+  'Joining the waitlist…', 'You&apos;re on the waitlist. We&apos;ll send your early access invite soon.',
+  'already on the early access waitlist', 'Use a different email', 'waitlist-field-error', 'waitlist-offline',
+  'waitlist-success', 'waitlist-duplicate', 'disabled={sending}',
+]) assert.ok(landingForm.includes(marker), `Missing waitlist form marker: ${marker}`);
+for (const marker of [
+  "'join_waitlist'", 'p_email', 'p_name', 'p_role_intent', 'p_state', 'p_country', 'p_referral_code', 'p_consent',
+  "status: 'joined' | 'already_on_waitlist'", 'waitlist_consent_required', 'invalid_waitlist_email', 'invalid_waitlist_name',
+  'invalid_waitlist_role', 'invalid_waitlist_state', 'invalid_waitlist_country', 'invalid_waitlist_referral',
+  "You're offline. Check your connection and try again.", "We couldn't add you to the waitlist. Try again.",
+  'Provider/Business', 'Sponsor/Benefactor', 'News Reporter', 'already_on_waitlist',
+  "country: 'NG'", 'persistSession: false', 'backendConfig',
+]) assert.ok(landingClient.includes(marker), `Missing waitlist client marker: ${marker}`);
+assert.ok(!landingClient.includes('admin_list_waitlist') && !landingClient.includes('admin_generate') && !landingClient.includes('redeem_early_access') && !landingClient.includes('service_role') && !landingForm.includes('admin'), 'The public landing page must never expose admin waitlist tools or redemption mutation paths.');
+assert.ok(!landingApp.includes('admin_list_waitlist') && !landingApp.includes('localStorage') && !landingApp.includes('document.cookie'), 'The landing page must not unlock privileges locally or include admin tools.');
+
+function stripRootTokens(css) {
+  const start = css.indexOf(':root');
+  assert.ok(start >= 0, 'Stylesheet must declare design tokens in :root.');
+  const end = css.indexOf('}', start);
+  assert.ok(end > start, 'Stylesheet :root token block must be closed.');
+  return css.slice(0, start) + css.slice(end + 1);
+}
+for (const [name, css] of [['landing.css', landingCss], ['legal.css', landingLegalCss]]) {
+  const outsideTokens = stripRootTokens(css);
+  assert.ok(css.includes('var(--') && css.includes("font-family: 'Manrope'") && !/font-family[^;]*\bInter\b/i.test(css), `${name} must use Manrope and design tokens.`);
+  assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(outsideTokens) && !/rgba\(/.test(outsideTokens), `${name} must not use raw hex or rgba colors outside :root tokens.`);
+  assert.ok(!/(?:padding|gap|margin):[^;]*(?<![\d.])(?:[1-9]\d*(?:\.\d+)?(?:px|rem|em))/.test(css), `${name} must not use hardcoded spacing.`);
+  assert.ok(!/https?:\/\//i.test(css), `${name} must not load external styles or fonts.`);
+}
+assert.ok(landingCss.includes('--u:') && landingCss.includes('--max: 1160px') && landingCss.includes('grid-template-columns') && landingCss.includes('@media (max-width: 900px)'), 'Landing styles must use the shared spacing scale, max-width token and mobile-first responsive grid.');
+assert.ok(landingCss.includes('prefers-reduced-motion: reduce') && landingCss.includes('reveal-ready [data-reveal]') && landingCss.includes('animation-duration: 0.01ms !important'), 'Landing scroll reveal must respect prefers-reduced-motion.');
+assert.ok(!/font-family[^;]*\bInter\b/i.test(landingLegalCss) && !/fonts\.googleapis|fonts\.gstatic|cdn\./i.test(landingHtml + landingCss + landingLegalCss + landingPrivacy), 'The landing page must self-host Manrope and avoid external font CDNs.');
+
+assert.ok(denoTasks.includes('"check:landing"') && denoTasks.includes('"build:landing"') && denoTasks.includes('"test:landing"') && denoTasks.includes('tests/browser-landing.mjs'), 'Landing check, build, unit and browser test tasks must be wired into deno.json.');
+assert.ok(androidCi.includes('deno task build:landing') && androidCi.includes('tests/browser-landing.mjs'), 'CI must build and browser-test the landing page.');
+assert.ok(gitlabCi.includes('deno task build:landing'), 'GitLab CI must build the landing page before browser tests.');
+assert.ok(gitignoreSource.includes('dist-landing/'), 'The landing build output must be ignored by git.');
+for (const marker of ['Built for Nigeria and Africa', 'Goke Enterprises sponsored 30 textbooks for LASU students · Worth ₦70,000', "You're on the waitlist. We'll send your early access invite soon.", 'already_on_waitlist', 'invalid_waitlist_email', 'Offline submissions must not send an RPC.', 'reducedMotion', '320', '1440', '[data-mockup]', '/legal/privacy.html']) {
+  assert.ok(landingBrowser.includes(marker), `Missing landing browser coverage marker: ${marker}`);
+}
+assert.ok(landingTest.includes('joinEarlyAccessWaitlist') && landingTest.includes('waitlist_consent_required') && landingTest.includes('already_on_waitlist'), 'The landing test must cover waitlist validation, submission, duplicate and error mapping.');
+
+console.log(`Static verification passed: ${svgFiles.length} Figma import screens, Capacitor Android configuration and no-PWA checks, ${configuredFunctions.length} configured Edge Functions, safe public feeds, proposal interest/report forms, requester consent UI, provider-owned proposal listing and audited contact access, idempotent privacy-rights intake, Sponsor Portal showcase/review separation, Early Access landing/waitlist/legal pages, Supabase client guardrails, SQL/RLS/idempotency/audit markers.`);
