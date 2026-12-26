@@ -17,13 +17,3 @@ export async function uploadKycImage(applicationId:string,kind:string,file:File)
  if(error)throw new Error('The private upload failed. Check your connection and try again.');
  await kycAction({action:'complete_upload',documentId:prepared.documentId});
 }
-
-export async function requestKycResubmission(submissionId:string,documentType:string,note:string):Promise<void>{
- if(!supabase)throw new Error('Verification services are unavailable.');
- const {error}=await supabase.rpc('kyc_request_resubmission',{
-  submission_id:submissionId,
-  document_type:documentType,
-  note,
- });
- if(error)throw new Error(error.code==='42501'?'Your staff access could not be verified.':'This correction request could not be saved. Try again.');
-}

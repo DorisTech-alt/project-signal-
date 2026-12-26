@@ -182,7 +182,7 @@ export default function AuthAccess({
     pending.current = null;
     device.current = '';
     setPassword('');
-    
+
     onAuthenticated?.();
   };
 
@@ -206,7 +206,7 @@ export default function AuthAccess({
     wait();
     setStep('code');
     setMessage('Check your inbox for the code.');
-    
+
   };
 
   const accountSetupIsPending = async (session: Session) => {
@@ -358,7 +358,7 @@ export default function AuthAccess({
       else await adopt(result.data.session);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Please try again.');
-      
+
       if (mode === 'login') setPassword('');
     } finally {
       lock.current = false;
@@ -403,20 +403,20 @@ export default function AuthAccess({
         const kind = classifyVerificationError(result.error, offline);
         setVerificationErrorKind(kind);
         setError(kind ? '' : "We couldn't verify that code. Check and try again.");
-        
+
         return;
       }
 
       if (!result.data.session) {
         setError("We couldn't verify that code. Check and try again.");
-        
+
         return;
       }
 
       if (mode === 'recover') {
         setPassword('');
         setStep('password');
-        
+
         return;
       }
 
@@ -454,7 +454,7 @@ export default function AuthAccess({
       const kind = classifyVerificationError(cause, offline);
       setVerificationErrorKind(kind);
       setError(kind ? '' : cause instanceof Error ? cause.message : 'Verification failed. Please try again.');
-      
+
     } finally {
       lock.current = false;
       setBusy(false);
@@ -479,10 +479,10 @@ export default function AuthAccess({
       setStep('details');
       setMode('login');
       setMessage('Password saved. Log in with your new password.');
-      
+
     } catch {
       setError('Password could not be saved. Check the requirements and try again.');
-      
+
     } finally {
       lock.current = false;
       setBusy(false);

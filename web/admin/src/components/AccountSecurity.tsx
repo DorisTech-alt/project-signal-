@@ -73,7 +73,7 @@ export default function AccountSecurity() {
       setQr('');
       setSecret('');
       setMessage('Authenticator verified.');
-      
+
       window.dispatchEvent(new Event('signal:security-updated'));
     } catch {
       setMessage('The code could not be verified. Check your authenticator and try again.');

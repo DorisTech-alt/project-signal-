@@ -78,7 +78,10 @@ const reporterMigration = await readFile(new URL('supabase/migrations/2026122402
 const profileMigration = await readFile(new URL('supabase/migrations/20261224030000_profile_expansion.sql', root), 'utf8');
 const sponsorExpansionMigration = await readFile(new URL('supabase/migrations/20261224050000_sponsor_portal_expansion.sql', root), 'utf8');
 const earlyAccessMigration = await readFile(new URL('supabase/migrations/20261225010000_early_access_waitlist.sql', root), 'utf8');
-const sponsorStyles = await readFile(new URL('src/styles/sponsor.css', root), 'utf8');
+const apkStyles = await readFile(new URL('src/styles/sponsor.css',root),'utf8');
+assert.doesNotMatch(apkStyles, /sponsor-(?:workspace|form|profile|request)/);
+assert.ok(apkStyles.includes('.sponsor-filter-pair') && !/#[0-9a-fA-F]{3,8}\b/.test(apkStyles));
+const sponsorStyles = await readFile(new URL('web/sponsor/src/styles/sponsor.css', root), 'utf8');
 const backendDocs = await readFile(new URL('docs/BACKEND-DEPLOYMENT.md', root), 'utf8');
 const settingsBrowser = await readFile(new URL('tests/browser-settings.mjs', root), 'utf8');
 const profileEditor = await readFile(new URL('src/components/ProfileEditor.tsx', root), 'utf8');
@@ -103,6 +106,7 @@ const earlySupporterBadge = await readFile(new URL('src/components/EarlySupporte
 const earlyAccessAdminApi = await readFile(new URL('web/admin/src/services/earlyAccessAdminApi.ts', root), 'utf8');
 const earlyAccessAdminPanel = await readFile(new URL('web/admin/src/components/EarlyAccessAdminPanel.tsx', root), 'utf8');
 const earlyAccessStyles = await readFile(new URL('src/styles/early-access.css', root), 'utf8');
+assert.doesNotMatch(earlyAccessStyles, /early-admin/);
 const earlyAccessTest = await readFile(new URL('scripts/test-early-access.mjs', root), 'utf8');
 const earlyAccessBrowser = await readFile(new URL('tests/browser-early-access.mjs', root), 'utf8');
 const adminConsole = await readFile(new URL('web/admin/src/components/AdminConsole.tsx', root), 'utf8');
@@ -550,7 +554,9 @@ assert.ok(socialComponent.includes("import EarlySupporterBadge from './EarlySupp
 assert.ok(adminConsole.includes("import EarlyAccessAdminPanel from './EarlyAccessAdminPanel'") && adminConsole.includes('<EarlyAccessAdminPanel roles={roles} aal={aal}/>'), 'Admin console must mount Early Access administration.');
 assert.ok(earlyAccessAdminPanel.includes('!isAndroidDevice() && Capacitor.getPlatform() === \'web\'') && earlyAccessAdminPanel.includes("aal === 'aal2' && roles.includes('admin')") && earlyAccessAdminPanel.includes('Export waitlist CSV') && earlyAccessAdminPanel.includes('signal-early-access-waitlist.csv') && earlyAccessAdminPanel.includes('Generate invite code') && earlyAccessAdminPanel.includes('Generating…') && earlyAccessAdminPanel.includes('never in the mobile app') && !/localStorage|sessionStorage/.test(earlyAccessAdminPanel), 'Early Access admin tools must be web-only, admin+AAL2 gated and never present in the APK.');
 for (const marker of ['get_waitlist_signups', 'update_waitlist_signup', 'get_early_access_grants', 'generate_early_access_grants', 'buildWaitlistCsv', 'spreadsheetSafe', 'Generate between 1 and 50 invite codes.', 'Enter a valid email address.', 'We could not confirm the generated invite codes. Please try again.']) assert.ok(earlyAccessAdminApi.includes(marker), `Missing Early Access admin API marker: ${marker}`);
-assert.ok(earlyAccessStyles.includes('Manrope') && earlyAccessStyles.includes('prefers-reduced-motion') && earlyAccessStyles.includes('var(--ux-mobile-safe-bottom, 0px)') && !/font-family[^;]*\bInter\b/i.test(earlyAccessStyles), 'Early Access styles must be Manrope, token-driven, safe-area aware and reduced-motion friendly.');
+const adminStyles = await readFile(new URL('web/admin/src/styles/early-access.css', root), 'utf8');
+assert.ok(adminStyles.includes('.early-admin') && adminStyles.includes('var(--ux-mobile-safe-bottom, 0px)'), 'The web admin panel must retain safe-area padding.');
+for (const css of [earlyAccessStyles, adminStyles]) assert.ok(css.includes('Manrope') && css.includes('prefers-reduced-motion') && !/font-family[^;]*\bInter\b/i.test(css), 'Early Access styles must use Manrope and respect reduced motion.');
 assert.ok(!earlyAccessBrowser.includes("--single-process") && earlyAccessBrowser.includes('runSignupSuccessFlow') && earlyAccessBrowser.includes('runLoginAutoApplyFlow') && earlyAccessBrowser.includes('runBillingPanelFlow') && earlyAccessBrowser.includes('runProfileBadgeFlow') && earlyAccessBrowser.includes('runSocialBadgeFlow') && earlyAccessBrowser.includes('runAdminConsoleFlow') && earlyAccessBrowser.includes('runNonAdminStaffFlow'), 'Early Access browser coverage must exercise signup, login auto-apply, billing panel, badges and web-only admin flows.');
 assert.ok(denoTasks.includes('"test:early-access"') && denoTasks.includes('tests/browser-early-access.mjs') && androidCi.includes('tests/browser-early-access.mjs'), 'Early Access unit and browser tests must run locally and in CI.');
 assert.ok(earlyAccessTest.includes('redeemEarlyAccess') && earlyAccessTest.includes('applyEarlyAccessForCurrentUser') && earlyAccessTest.includes('invite_code_expired') && earlyAccessTest.includes('invite_email_mismatch'), 'Early Access unit tests must cover redemption, expiry, mismatch and auto-apply.');
