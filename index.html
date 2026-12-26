@@ -8,18 +8,27 @@
     <link rel="icon" type="image/svg+xml" href="/signal.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="preload" href="/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
     <style>
-      #boot-splash{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,#194840 0%,#102f2d 48%,#0a201f 100%);color:#edf9f2;font-family:Manrope,ui-sans-serif,system-ui,sans-serif;opacity:1;transition:opacity 220ms ease;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}
-      #boot-splash.boot-exit{opacity:0;pointer-events:none}.boot-center{position:relative;text-align:center;padding:32px 20px;z-index:1}.boot-mark{width:104px;height:104px;padding:11px;margin:0 auto 34px;border-radius:30px;background:#123b34;border:1px solid #b8f0d82e;box-shadow:0 22px 65px #0003,0 0 65px #76c7a015}.boot-mark img{display:block;width:100%;height:100%;border-radius:20px}.boot-bar{stroke:#b8f0d8;stroke-width:6;stroke-linecap:round;stroke-dasharray:28;animation:signal-draw 850ms ease both}.boot-bar.two{animation-delay:100ms}.boot-bar.three{animation-delay:200ms}.boot-beacon{animation:signal-beacon 1600ms ease-in-out infinite}.boot-overline{color:#9bc3b3;font-size:10px;letter-spacing:3px;font-weight:650}.boot-center h1{font-size:clamp(28px,6vw,40px);letter-spacing:-1.3px;font-weight:650;margin:12px 0}.boot-center p{font-size:14px;line-height:1.6;color:#b2cec3;margin:0}.boot-track{height:3px;width:136px;border-radius:8px;background:#c5eddd1c;margin:35px auto 16px;overflow:hidden}.boot-track span{display:block;width:48%;height:100%;background:#a6ddc5;border-radius:inherit;animation:signal-load 1500ms ease-in-out infinite}.boot-center small{font-size:11px;color:#93b8a9;letter-spacing:.2px}.boot-footer{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom));left:16px;right:16px;text-align:center;font-size:10px;letter-spacing:.5px;color:#88ac9e}.boot-footer span{padding:0 8px;color:#e8aa80}.boot-orbit{position:absolute;width:min(100vw,580px);aspect-ratio:1;border:1px solid #b6e7d20b;border-radius:50%;box-shadow:0 0 0 72px #b6e7d204,0 0 0 144px #b6e7d203;pointer-events:none}
-      @keyframes signal-draw{from{stroke-dashoffset:28;opacity:.2}to{stroke-dashoffset:0;opacity:1}}@keyframes signal-beacon{50%{opacity:.45}}@keyframes signal-load{from{transform:translateX(-120%)}to{transform:translateX(330%)}}@media(prefers-reduced-motion:reduce){#boot-splash,.boot-bar,.boot-beacon,.boot-track span{animation:none!important;transition:none!important}.boot-track span{width:100%;opacity:.65}}
+      @font-face{font-family:Manrope;src:url('/fonts/manrope-latin.woff2') format('woff2');font-weight:200 800;font-display:swap}
+      :root{--boot-forest:#102f2d;--boot-mint:#b8f0d8;--boot-white:#fff;--boot-muted:#c3ddd4;--boot-space:.5rem}
+      html:has(#boot-splash),body:has(#boot-splash){background:var(--boot-forest)}
+      #boot-splash{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:var(--boot-forest);color:var(--boot-muted);font-family:Manrope,sans-serif;text-align:center}
+      .boot-center{display:grid;justify-items:center;gap:var(--boot-space)}
+      .boot-mark{filter:drop-shadow(0 0 1rem color-mix(in srgb,var(--boot-mint) 18%,transparent))}
+      .boot-overline{font-size:.75rem;font-weight:800;letter-spacing:.2em;color:var(--boot-mint)}
+      .boot-center h1{margin:0;font-size:clamp(1.8rem,8vw,2.6rem);line-height:1.15;font-weight:800;letter-spacing:-.045em;color:var(--boot-white)}
+      .boot-center p{margin:0;font-size:.95rem}
+      .boot-track{margin-top:calc(3 * var(--boot-space));width:10rem;height:.1875rem;background:color-mix(in srgb,var(--boot-mint) 20%,transparent);overflow:hidden}
+      .boot-track span{display:block;height:100%;width:45%;background:var(--boot-mint);animation:progress 1s ease-in-out alternate infinite}
+      @keyframes progress{to{transform:translateX(122%)}}
+      @media(prefers-reduced-motion:reduce){.boot-track span{animation:none}}
     </style>
     <title>Project Signal</title>
   </head>
   <body>
     <div id="boot-splash" role="status" aria-live="polite" aria-label="Opening Project Signal">
-      <div class="boot-orbit" aria-hidden="true"></div>
       <div class="boot-center"><div class="boot-mark" aria-hidden="true"><img src="/signal.svg" width="82" height="82" alt=""/></div><span class="boot-overline">WELCOME TO</span><h1>Project Signal</h1><p>Find your next opportunity.</p><div class="boot-track" aria-hidden="true"><span></span></div><small>Getting things ready</small></div>
-      <div class="boot-footer">Services <span>·</span> Communities <span>·</span> Opportunities</div>
     </div>
     <div id="root" inert></div>
     <noscript><p>Enable JavaScript to open Project Signal.</p></noscript>

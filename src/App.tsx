@@ -163,7 +163,15 @@ function App() {
   useEffect(installFeedback, []);
   useEffect(()=>{const open=()=>navTo('notifications');window.addEventListener('signal:open-notifications',open);return()=>window.removeEventListener('signal:open-notifications',open);},[]);
   useEffect(()=>{resetMessagingCooldown();if(currentUser&&isAndroidDevice()&&localStorage.getItem('signal:push-enabled')==='on')void enableDeviceNotifications({requestPermission:false}).catch(()=>{});},[currentUser?.id]);
-  useEffect(() => { if (!authLoading) window.dispatchEvent(new Event('signal:ready')); }, [authLoading]);
+  useEffect(() => {
+    if (!authLoading) { window.dispatchEvent(new Event('signal:ready')); return; }
+    // Leave a slow or offline session signed out until verification completes.
+    const browse = () => setAuthLoading(false);
+    if (!navigator.onLine) { browse(); return; }
+    const deadline = window.setTimeout(browse, 1500);
+    window.addEventListener('offline', browse);
+    return () => { window.clearTimeout(deadline); window.removeEventListener('offline', browse); };
+  }, [authLoading]);
 
   useEffect(() => {
     if (!supabase) { setAuthLoading(false); return; }

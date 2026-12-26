@@ -28,6 +28,9 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ScreenshotPlugin.class);
         registerPlugin(NotificationSettingsPlugin.class);
         super.onCreate(savedInstanceState);
+        int launchBackground = getColor(R.color.signal_background);
+        getWindow().getDecorView().setBackgroundColor(launchBackground);
+        if (getBridge() != null) getBridge().getWebView().setBackgroundColor(launchBackground);
         createNotificationChannels();
 
         // React establishes the current route after the WebView starts.

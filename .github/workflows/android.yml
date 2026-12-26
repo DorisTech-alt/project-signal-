@@ -49,7 +49,13 @@ jobs:
       - name: Install browser test runtime
         run: deno task test:browser:install
       - name: Build web assets and sync Android
+        env:
+          VITE_SPONSOR_SITE_URL: ${{ vars.VITE_SPONSOR_SITE_URL }}
         run: deno task android:sync
+      - name: Build separate admin and sponsor websites
+        run: deno task build:portals
+      - name: Verify launch screen and Android asset isolation
+        run: deno run -A --node-modules-dir=auto tests/browser-target-isolation.mjs
       - name: Browser test 01 - onboarding
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-onboarding.mjs

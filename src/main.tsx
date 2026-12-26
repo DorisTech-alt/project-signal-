@@ -4,19 +4,11 @@ import App from './App';
 import './styles.css';
 import './styles/ux-polish.css';
 
-let dismissed = false;
-const dismissSplash = () => {
-  if (dismissed) return;
-  dismissed = true;
-  window.clearTimeout(safetyTimer);
-  window.removeEventListener('signal:ready', dismissSplash);
-  const splash = document.getElementById('boot-splash');
+function dismissSplash() {
   document.getElementById('root')?.removeAttribute('inert');
-  splash?.classList.add('boot-exit');
-  window.setTimeout(() => splash?.remove(), 240);
-};
-const safetyTimer = window.setTimeout(dismissSplash, 5000);
-window.addEventListener('signal:ready', dismissSplash);
+  document.getElementById('boot-splash')?.remove();
+}
+window.addEventListener('signal:ready', dismissSplash, { once: true });
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
