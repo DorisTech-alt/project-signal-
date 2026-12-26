@@ -7,6 +7,7 @@
 - **Android CI verification:** Run `51938194103` on `f5d7eda` — passed (debug APK lint/build, browser tests, regression checks, artifact upload)
 - **Profile avatar / Settings / sponsor & staff cleanup commits:** `89feea4` (private `profile-photos` storage, server-side profile save, migration `20261226020000`) and `8fc7cb5` (grouped Settings & privacy, APK admin/moderator tooling removal, sponsor country tabs, unified Early Access invite copy, Preview label removal)
 - **Android CI verification for `8fc7cb5`:** Run `51989265636` attempt 2 — passed (debug APK lint/build `lintDebug testDebugUnitTest assembleDebug`, all browser tests, regression checks, artifact `project-signal-android-272` uploaded). Attempt 1 failed once at the Gradle step on transient infrastructure; the unchanged-source rerun passed. The uploaded debug APK's bundled assets were inspected and contain no sponsor setup tooling, `admin_notice`, or `Preview`/`auth-release` labels.
+- **Backend migration applied:** Backend update run `51998721397` on `353e510` — `profile_avatar_storage` (migration 32) applied and recorded with its guarded post-apply checks; all thirty-two migrations are now recorded and all twenty-five Edge Functions (including the updated `product-api`) were redeployed and live-checked.
 - **App/package version:** `0.6.19` (`versionCode 619`)
 - **Product specification used:** `docs/PRODUCT-SPECIFICATION-v1.0.md`
 
