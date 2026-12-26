@@ -31,7 +31,7 @@ const howItWorks = [
   },
   {
     title: 'Get verified',
-    text: 'Complete KYC, student or work verification. Private evidence is reviewed by trained staff on web-only tools.',
+    text: 'Verify your identity, studies or work. Only trained reviewers can see your documents.',
   },
   {
     title: 'Connect and join in',
@@ -47,7 +47,7 @@ const trustPoints = [
   {
     icon: LockKeyhole,
     title: 'Private verification evidence',
-    text: 'Verification documents are reviewed by trained staff using web-only admin tools, never in the Android app.',
+    text: 'Verification documents are reviewed by trained staff in private.',
   },
   {
     icon: ShieldCheck,
@@ -72,12 +72,12 @@ const trustPoints = [
   {
     icon: BadgeCheck,
     title: 'Screenshot protection toggle',
-    text: 'Turn on screenshot protection on supported Android devices when you want extra privacy for sensitive screens.',
+    text: 'Turn on screenshot protection on supported Android phones when you want extra privacy for sensitive screens.',
   },
   {
     icon: Store,
-    title: 'Web-only admin and staff tools',
-    text: 'Waitlist management, invite codes and review queues live in web-only staff tools — never in the public Android app.',
+    title: 'Private account reviews',
+    text: 'Only authorised reviewers can see waitlist details and manage invitations.',
   },
 ];
 
@@ -292,7 +292,7 @@ export default function App() {
                   <span className="eyebrow">CAREER &amp; LINK-UP / AFTER SCHOOL OPPORTUNITIES</span>
                   <h3>Find the collaborator or first role after school.</h3>
                   <p>
-                    A frontend developer looking for a backend developer can post an after-school opportunity and
+                    A frontend developer looking for a mobile developer can post an after-school opportunity and
                     start a consent-gated chat. Recruiters and company owners can search profiles, shortlist and
                     select candidates directly.
                   </p>
@@ -302,7 +302,7 @@ export default function App() {
                   </ul>
                 </div>
                 <div className="feature-media">
-                  <DeviceFrame name="career-linkup" label="Career and Link-Up screen showing a frontend developer looking for a backend developer and a recruiter candidate search card.">
+                  <DeviceFrame name="career-linkup" label="Career and Link-Up screen showing a frontend developer looking for a mobile developer and a recruiter candidate search card.">
                     <CareerLinkupMockup />
                   </DeviceFrame>
                 </div>
@@ -523,20 +523,7 @@ export default function App() {
               </p>
               <div className="perk-card">
                 <h3>Early Supporter thank-you perks</h3>
-                <p>
-                  When you join with an invite code, eligible early accounts can receive a thank-you package applied
-                  on the server:
-                </p>
-                <ul className="check-list check-list--tight">
-                  <li><Check size={17} aria-hidden="true" /> Early Supporter badge on your profile</li>
-                  <li><Check size={17} aria-hidden="true" /> Priority verification queue</li>
-                  <li><Check size={17} aria-hidden="true" /> Optional Plus trial days</li>
-                  <li><Check size={17} aria-hidden="true" /> Limited boost credits</li>
-                </ul>
-                <p className="perk-note">
-                  These are thank-you perks, not a guaranteed paid product, payout or investment. They are applied
-                  on the server to a matching account after invite redemption, never unlocked on your device.
-                </p>
+                <p className="perk-note">When you join with an invite code, your account can receive an Early Supporter thank-you package: Early Supporter badge on your profile, Priority verification, Optional Plus trial days, Limited boost credits. These are thank-you extras—not a guaranteed paid product, payout, or investment. Perks are added automatically to your account once your invite code is redeemed.</p>
               </div>
             </div>
             <div className="waitlist-form-wrap" data-reveal>

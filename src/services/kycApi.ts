@@ -6,7 +6,7 @@ export async function kycAction<T>(body:Record<string,unknown>):Promise<T>{
  const {data,error}=await supabase.functions.invoke('kyc-api',{body,timeout:20000});
  if(error){if(error.context instanceof Response){let details:any;try{details=await error.context.clone().json();}catch{}if(typeof details?.error==='string')throw new Error(details.error);}throw new Error('Verification services could not be reached. Try again.');}
  if(data?.error)throw new Error(String(data.error));
- if(!data||typeof data!=='object'||!Object.prototype.hasOwnProperty.call(data,'data'))throw new Error('The server did not confirm the verification request. Please try again.');
+ if(!data||typeof data!=='object'||!Object.prototype.hasOwnProperty.call(data,'data'))throw new Error('We could not confirm the verification request. Please try again.');
  return data.data as T;
 }
 export async function uploadKycImage(applicationId:string,kind:string,file:File){

@@ -66,7 +66,7 @@ export async function getContactConsentStatus(proposalId: string): Promise<Conta
   if (!/^[0-9a-f-]{36}$/i.test(proposalId)) throw new Error('A valid proposal id is required.');
   const { data, error } = await supabase.functions.invoke('get-contact-consent-status', { body: { proposalId } });
   if (error) throw new Error(await friendlyFunctionError(error));
-  if (typeof data?.data?.active !== 'boolean') throw new Error('The server did not return a contact-consent status.');
+  if (typeof data?.data?.active !== 'boolean') throw new Error('We could not check your sharing settings.');
   return data.data as ContactConsentStatus;
 }
 
@@ -80,7 +80,7 @@ export async function setContactConsent(input: { proposalId: string; grant: bool
     body: { proposalId: input.proposalId, grant: input.grant, scope: input.scope, expiryHours: input.expiryHours },
   });
   if (error) throw new Error(await friendlyFunctionError(error));
-  if (typeof data?.data?.active !== 'boolean') throw new Error('The server did not confirm the consent change. Please retry.');
+  if (typeof data?.data?.active !== 'boolean') throw new Error('We could not confirm the consent change. Please retry.');
   return data.data as ContactConsentMutation;
 }
 

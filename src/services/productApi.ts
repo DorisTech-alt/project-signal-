@@ -259,7 +259,7 @@ export async function productAction<T = unknown>(payload: Record<string, unknown
     throw new Error('The request could not be completed. Please try again.');
   }
   if (data?.error) throw new Error(String(data.error));
-  if (!data || typeof data !== 'object' || !Object.prototype.hasOwnProperty.call(data, 'data')) throw new Error('The server did not confirm this request. Please try again.');
+  if (!data || typeof data !== 'object' || !Object.prototype.hasOwnProperty.call(data, 'data')) throw new Error('We could not confirm this request. Please try again.');
   if (typeof payload.action === 'string' && !payload.action.startsWith('get_')) feedback('success');
   return data as T;
 }

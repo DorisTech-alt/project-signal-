@@ -21,7 +21,7 @@ export async function messagingAction<T=unknown>(payload:Record<string,unknown>)
   throw new MessagingError(message,retry);
  }
  if(data?.error)throw new MessagingError(friendlyActionError(String(data.error)));
- if(!data||typeof data!=='object'||!Object.prototype.hasOwnProperty.call(data,'data'))throw new MessagingError('The server did not confirm this request. Please try again.');
+ if(!data||typeof data!=='object'||!Object.prototype.hasOwnProperty.call(data,'data'))throw new MessagingError('We could not confirm this request. Please try again.');
  return data.data as T;
 }
 export async function prepareChatPhoto(file:File):Promise<File>{

@@ -105,18 +105,20 @@ try {
   checks += 3;
 
   const text = await page.locator('body').innerText();
+  assert.doesNotMatch(text, /\b(?:servers?|devices?|backend|RPC|entitlements?)\b/i);
+  assert.ok(text.includes('When you join with an invite code, your account can receive an Early Supporter thank-you package: Early Supporter badge on your profile, Priority verification, Optional Plus trial days, Limited boost credits. These are thank-you extras—not a guaranteed paid product, payout, or investment. Perks are added automatically to your account once your invite code is redeemed.'));
   for (const marker of [
     'Built for Nigeria and Africa', 'Barbers', 'Hairdressers', 'Wig sellers', 'Phone repair', 'Plumbers',
     'Electricians', 'Vulcanizers', 'Dispatch riders', 'Gadget & electronics sellers',
-    'hairdresser or pedicurist', 'verified student', 'consent-gated chat', 'frontend developer', 'backend developer',
+    'hairdresser or pedicurist', 'verified student', 'consent-gated chat', 'frontend developer', 'mobile developer',
     'Recruiters and company owners', 'photo viewer', 'like, comment, share or save', 'Only verified reporters',
     'student and regular news', 'companies, churches, mosques, traditional rulers and Obas, and international sponsors',
     'Goke Enterprises sponsored 30 textbooks for LASU students · Worth ₦70,000',
     'non-custodial wallet', 'Paid surveys', 'learn-to-earn', 'Flexible third-party variable APY', 'No guaranteed returns',
     'Basic is free', 'Plus and Premium are optional', 'Choose your role', 'Get verified', 'Connect and join in',
     'Earn, promote or sponsor', 'Private verification evidence', 'Consent-gated contact', 'City or area only',
-    'Organised communities', 'Screenshot protection toggle', 'Web-only admin and staff tools', 'Early Supporter badge',
-    'thank-you perks, not a guaranteed paid product, payout or investment', 'Proudly Nigerian, Built for Africa',
+    'Organised communities', 'Screenshot protection toggle', 'Private account reviews', 'Early Supporter badge',
+    'thank-you extras—not a guaranteed paid product, payout, or investment', 'Proudly Nigerian, Built for Africa',
     'Features', 'How it works', 'Trust & safety', 'Sponsor Portal',
   ]) {
     assert.ok(text.toLowerCase().includes(marker.toLowerCase()), `Landing copy is missing: ${marker}`);

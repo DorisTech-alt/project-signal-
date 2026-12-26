@@ -21,7 +21,7 @@ export async function fetchOwnedProviderProposals(): Promise<OwnedProviderPropos
   const { data, error } = await supabase.functions.invoke('get-provider-proposals', { body: {} });
   if (error) throw new Error(await safeFunctionError(error));
   const proposals = data?.data;
-  if (!Array.isArray(proposals)) throw new Error('The server did not return a valid provider proposal list.');
+  if (!Array.isArray(proposals)) throw new Error('We could not load your proposals.');
   return proposals.filter((item: unknown): item is OwnedProviderProposal => {
     if (!item || typeof item !== 'object') return false;
     const row = item as Record<string, unknown>;

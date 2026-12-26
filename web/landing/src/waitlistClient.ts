@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { backendPublishableKey, backendUrl } from '../../../src/lib/backendConfig';
+import { backendPublishableKey, backendUrl } from './backendConfig';
 
 export type WaitlistRoleIntent = 'student' | 'regular' | 'provider' | 'news_reporter' | 'sponsor';
 

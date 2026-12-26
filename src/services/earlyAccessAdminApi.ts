@@ -244,7 +244,7 @@ export async function generateEarlyAccessGrants(input: GenerateGrantsInput): Pro
   const count = Number(payload.count);
   const result = await productAction<{ data?: unknown }>(payload);
   const data = result?.data;
-  const unconfirmed = () => new Error('The server did not confirm the generated invite codes. Please try again.');
+  const unconfirmed = () => new Error('We could not confirm the generated invite codes. Please try again.');
   if (count > 1) {
     const rawRows = isRecord(data) && Array.isArray(data.grants) ? data.grants : null;
     if (!rawRows || rawRows.length !== count) throw unconfirmed();

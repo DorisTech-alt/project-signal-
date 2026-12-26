@@ -196,7 +196,7 @@ export function StudentCommunityMockup() {
 export function CommunitiesMockup() {
   const groups = [
     { mark: 'LS', name: 'LASU Students', meta: 'Student community · Ojo', badge: 'Verified students', tone: '' },
-    { mark: 'FB', name: 'Frontend & Backend Builders', meta: 'Technology · after school', badge: 'Occupation verified', tone: 'm-group-icon--orange' },
+    { mark: 'FB', name: 'Web & Mobile Builders', meta: 'Technology · after school', badge: 'Occupation verified', tone: 'm-group-icon--orange' },
     { mark: 'LA', name: 'Lagos Artisans', meta: 'Trades & services', badge: 'Occupation verified', tone: 'm-group-icon--mint' },
     { mark: 'CS', name: 'Campus Services', meta: 'Hairdressers, pedicurists, repairs', badge: 'Student community', tone: 'm-group-icon--cream' },
   ];
@@ -239,11 +239,11 @@ export function CareerLinkupMockup() {
         </div>
         <div className="m-post-card">
           <div className="m-post-head"><span className="m-avatar">CO</span><div><strong>Chinedu O.</strong><small>Frontend developer · Lagos</small></div></div>
-          <p className="m-post-text">I&apos;m building a small booking app and looking for a backend developer to partner with.</p>
-          <span className="m-chip m-chip--active">Looking for: Backend developer</span>
+          <p className="m-post-text">I&apos;m building a small booking app and looking for a mobile developer to partner with.</p>
+          <span className="m-chip m-chip--active">Looking for: Mobile developer</span>
         </div>
         <div className="m-post-card m-post-card--reply">
-          <div className="m-post-head"><span className="m-avatar m-avatar--mint">AB</span><div><strong>Aisha B.</strong><small>Backend developer · Abuja</small></div></div>
+          <div className="m-post-head"><span className="m-avatar m-avatar--mint">AB</span><div><strong>Aisha B.</strong><small>Mobile developer · Abuja</small></div></div>
           <p className="m-post-text">I can help with the API and database. Happy to start with a small scope.</p>
           <div className="m-consent-line"><LockKeyhole size={9} aria-hidden="true" /> Consent-gated chat <span className="m-btn m-btn-small">Start chat</span></div>
         </div>
@@ -451,7 +451,7 @@ export function SettingsNotificationsMockup() {
         </div>
         <div className="m-settings-card">
           <div className="m-setting-row"><span className="m-setting-icon"><Bell size={12} aria-hidden="true" /></span><div><strong>Notifications</strong><small>Account updates and messages</small></div><span className="m-switch is-on" /></div>
-          <div className="m-setting-row"><span className="m-setting-icon"><ShieldCheck size={12} aria-hidden="true" /></span><div><strong>Screenshot protection</strong><small>Blocks captures on supported Android devices</small></div><span className="m-switch is-on" /></div>
+          <div className="m-setting-row"><span className="m-setting-icon"><ShieldCheck size={12} aria-hidden="true" /></span><div><strong>Screenshot protection</strong><small>Blocks captures on supported Android phones</small></div><span className="m-switch is-on" /></div>
           <div className="m-setting-row"><span className="m-setting-icon"><LockKeyhole size={12} aria-hidden="true" /></span><div><strong>Privacy &amp; account controls</strong><small>Contact consent and profile visibility</small></div><ChevronRight size={12} aria-hidden="true" /></div>
         </div>
         <div className="m-section-head"><div><span className="m-eyebrow">NOTIFICATION CATEGORIES</span><strong>Choose what reaches you</strong></div></div>

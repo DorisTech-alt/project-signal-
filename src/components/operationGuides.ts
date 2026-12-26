@@ -11,7 +11,7 @@ export const operationGuides: OperationGuide[] = [
       "An offer summary must represent at least five eligible people. A reviewer also checks whether someone could still be identified. If group membership changes, the summary is removed until it is checked again. This minimum does not guarantee anonymity.",
       "Read the full terms below. Confirm delivery arrangements with the provider through an approved channel before proceeding.",
       "Scope, exclusions, availability, capacity and cancellation terms all matter. Check disclosures carefully before expressing interest.",
-      "Provider data is returned only for the authenticated account, and the server checks approved profile ownership again during every contact access.",
+      "Only you can see your proposals. We check that each offer belongs to you before sharing contact details.",
       "This can mean the account has no approved provider profile or that its proposals are no longer published, expired, or linked to a safe demand summary. Only currently eligible, published proposals appear here.",
       "Describe a need without sharing private details. A reviewer may group similar requests into an anonymous summary. Providers can submit offers with terms you can review. Choose whether to express interest and share contact details; interest is not an order."
     ]
@@ -43,7 +43,7 @@ export const operationGuides: OperationGuide[] = [
       "State of origin: an LGA/state-issued certificate of origin or indigeneship. Residence: a residency certificate, or suitable tenancy/utility evidence reviewed against your claim. Residence and origin are different checks; these do not establish nationality.",
       "Artisans and service providers: apprenticeship/training or trade-association evidence, plus a photo of your workspace or completed work. Traders: a stall/shop permit, market-association letter or registration evidence, plus a shop or trading-activity photo. CAC evidence is an option for registered businesses; informal businesses can use the other review routes.",
       "Upload only your own evidence or images you are authorised to share. Avoid unrelated people and bank details. Photos must be JPEG, PNG or WebP, up to 4 MB each. No OTP is sent to a contact phone number.",
-      "Project Signal uses these documents for identity, eligibility, state and business review. They are held privately in Supabase's connected EU region and are available only through audited, time-limited staff access. Draft documents expire after 7 days; submitted documents after 30 days. Superseded and withdrawn files are queued for deletion, with a safety delay for outstanding upload links. Minimal application and audit records remain for account decisions. Use Privacy & controls to request access, correction or deletion. Do not upload NIN documents into posts, messages or public profiles.",
+      "Project Signal uses these documents for identity, eligibility, state and business review. They are held privately in the EU and are available only through audited, time-limited staff access. Draft documents expire after 7 days; submitted documents after 30 days. Superseded and withdrawn files are queued for deletion, with a safety delay for outstanding upload links. Minimal application and audit records remain for account decisions. Use Privacy & controls to request access, correction or deletion. Do not upload NIN documents into posts, messages or public profiles.",
       "Confirm your identity and your state claim. Artisans, service providers and traders also need evidence of their work or business. The same requirements apply to everyone."
     ]
   },
@@ -75,7 +75,7 @@ export const operationGuides: OperationGuide[] = [
       "This choice applies only to the provider behind this exact proposal, for discussing this offer. It does not create an order or give access to your account credentials.",
       "Consent is tied to this exact proposal, a stated purpose, a selected scope and an expiry. Updating contact details revokes active consent.",
       "Provider access is rechecked against current proposal and privacy status and written to the audit log. A consent record does not guarantee that access will remain available.",
-      "Select a proposal to ask the server for one audited contact access. It will not return details without valid consent and current eligibility.",
+      "Choose a proposal to view contact details. You need permission each time, and each view is recorded.",
       "Do not export contact details into lead lists, sell them, share them with third parties or use them for unrelated marketing. Each request is checked by the database and audited. A successful provider login alone does not authorise access.",
       "Use this route to request access to your information, correction, or deletion. Our support team reviews and handles each request."
     ]

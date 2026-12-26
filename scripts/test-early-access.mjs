@@ -57,7 +57,7 @@ async function rejectsWith(promiseFactory, expected, message) {
 // Client redemption, status and auto-apply contract.
 // ---------------------------------------------------------------------------
 const apiSource = source('../src/services/earlyAccessApi.ts');
-ok(apiSource.includes('The server did not confirm that invite code. Please try again.'), 'Client API reports unconfirmed redemptions honestly.');
+ok(apiSource.includes('We could not confirm that invite code. Please try again.'), 'Client API reports unconfirmed redemptions honestly.');
 const fakeRequests = [];
 let rpcHandler = async () => ({ data: {}, error: null });
 const fakeSupabase = {
@@ -174,7 +174,7 @@ for (const [label, data] of [
   rpcHandler = async () => ({ data, error: null });
   await assert.rejects(
     () => clientApi.redeemEarlyAccess('SIGNAL-MALFORM1', fakeSupabase),
-    (error) => error?.code === 'unconfirmed' && error.message === 'The server did not confirm that invite code. Please try again.',
+    (error) => error?.code === 'unconfirmed' && error.message === 'We could not confirm that invite code. Please try again.',
     `Malformed redemption (${label}) must not unlock anything.`,
   );
   checks++;
@@ -501,7 +501,7 @@ for (const malformed of [{}, { id: 'g1' }, null]) {
   adminResponder = async () => ({ data: malformed });
   await rejectsWith(
     () => adminApi.generateEarlyAccessGrants({ privilegeType: 'early_supporter' }),
-    'The server did not confirm the generated invite codes. Please try again.',
+    'We could not confirm the generated invite codes. Please try again.',
     'Malformed single-grant responses are rejected.',
   );
 }
@@ -530,13 +530,13 @@ eq(bulk.map((grant) => grant.inviteCode), ['SIGNAL-BULK1', 'SIGNAL-BULK2'], 'Bul
 adminResponder = async () => ({ data: { grants: [{ ...rawGrant, id: 'only-one' }] } });
 await rejectsWith(
   () => adminApi.generateEarlyAccessGrants({ privilegeType: 'early_supporter', count: 2 }),
-  'The server did not confirm the generated invite codes. Please try again.',
+  'We could not confirm the generated invite codes. Please try again.',
   'Bulk grant responses must match the requested count.',
 );
 adminResponder = async () => ({ data: { grants: 'nope' } });
 await rejectsWith(
   () => adminApi.generateEarlyAccessGrants({ privilegeType: 'early_supporter', count: 2 }),
-  'The server did not confirm the generated invite codes. Please try again.',
+  'We could not confirm the generated invite codes. Please try again.',
   'Bulk grant responses must contain a grant array.',
 );
 adminCalls.length = 0;
@@ -666,7 +666,7 @@ for (const marker of [
   'Redeem an invite code', 'Redeeming…', 'Redeem code', 'Check again',
   'Invite code redeemed. Your Early Access perks are now on your account.',
   'Early Supporter badge on your profile', 'Priority verification queue', 'Plus trial access',
-  'boost credit', 'not a guaranteed paid product, payout or investment', 'never unlocked on your device',
+  'boost credit', 'not a guaranteed paid product, payout, or investment', 'Perks are added automatically to your account once your invite code is redeemed.',
   'No Early Supporter badge yet.', 'No early access privileges are active on this account yet.',
 ]) ok(earlyPanelSource.includes(marker), `Early Access panel copy marker: ${marker}`);
 

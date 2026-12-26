@@ -42,7 +42,7 @@ export async function submitPrivacyRequest(input: { requestType: PrivacyRequestT
   });
   if (error) throw new Error(await safeFunctionError(error));
   if (!data?.persisted || !data?.data?.id || data.data.status !== 'received') {
-    throw new Error('The server did not confirm the privacy request. Retry using the same form to avoid duplicate requests.');
+    throw new Error('We could not confirm the privacy request. Retry using the same form to avoid duplicate requests.');
   }
   return data.data as PrivacyRequestResult;
 }
@@ -57,5 +57,5 @@ async function safeFunctionError(error: { message: string; context?: unknown }):
     }
   }
   if (/failed to fetch|fetch failed/i.test(error.message)) return 'Connection failed. Check your internet connection and try again.';
-  return 'The privacy request could not be completed. Please retry or contact the configured support channel.';
+  return 'The privacy request could not be completed. Please try again later.';
 }

@@ -201,7 +201,7 @@ export default function EarlyAccessAdminPanel({ roles, aal }: { roles: string[];
         <div>
           <span className="eyebrow">WEB ADMIN</span>
           <h3>Early Access waitlist and invites</h3>
-          <p className="early-access-copy">Manage public waitlist signups and generate server-backed Early Access grants. This console is available only in the web admin and never in the mobile app.</p>
+          <p className="early-access-copy">Manage public waitlist signups and send Early Access invitations. This console is available only in the web admin and never in the mobile app.</p>
         </div>
         <button type="button" className="outline-button" disabled={loading || grantBusy || Boolean(rowBusyId)} onClick={() => setRevision((value) => value + 1)}>
           <RefreshCw size={15} /> Refresh Early Access tools
@@ -284,7 +284,7 @@ export default function EarlyAccessAdminPanel({ roles, aal }: { roles: string[];
 
           <form className="early-admin-form" onSubmit={(event) => void submitGrants(event)} noValidate>
             <h4>Generate Early Access invite codes</h4>
-            <p className="early-access-copy">Codes are stored on the server and apply perks only when redeemed or matched to an account by email.</p>
+            <p className="early-access-copy">Codes are stored securely and apply perks only when redeemed or matched to an account by email.</p>
             <div className="early-admin-grid">
               <label htmlFor="early-admin-privilege-type">Privilege
                 <select
@@ -401,7 +401,7 @@ export default function EarlyAccessAdminPanel({ roles, aal }: { roles: string[];
           <div className="early-admin-head">
             <div>
               <h4>Early access grants</h4>
-              <p className="early-access-copy">Server-issued invite codes and their redemption status.</p>
+              <p className="early-access-copy">Invite codes and their redemption status.</p>
             </div>
           </div>
           {grants.length === 0 ? (

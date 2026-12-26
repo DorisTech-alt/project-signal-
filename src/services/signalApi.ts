@@ -31,7 +31,7 @@ export async function submitNeed(input: NeedSubmission, idempotencyKey = crypto.
     headers: { 'x-idempotency-key': idempotencyKey },
   });
   if (error) throw new Error(await friendlyFunctionError(error));
-  if (!data?.persisted || !data?.data?.id) throw new Error('The server did not confirm a saved submission. Please retry.');
+  if (!data?.persisted || !data?.data?.id) throw new Error('We could not confirm a saved submission. Please retry.');
   return data.data as NeedSubmissionResult;
 }
 
@@ -52,5 +52,5 @@ async function friendlyFunctionError(error: { message: string; context?: unknown
     }
   }
   if (/failed to fetch|fetch failed/i.test(error.message)) return 'Connection failed. Check your internet connection and try again.';
-  return 'The server could not complete this operation. Please retry or contact the configured support channel.';
+  return 'We could not complete this operation. Please try again later.';
 }

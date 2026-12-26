@@ -194,7 +194,7 @@ export default function ProductAreaScreen({ area, user, onAccount, onArea }: { a
     setBusy(true); setMessage(''); setErrorMessage('');
     try {
       const result = await productAction<{data:{status:string}}>({action:'join_community',communityId:community.id});
-      if (result.data?.status !== 'active') throw new Error('The server did not confirm your membership. Please try again.');
+      if (result.data?.status !== 'active') throw new Error('We could not confirm your membership. Please try again.');
       setMemberships(current => [...current.filter(item => item.community_id !== community.id), {community_id:community.id,status:'active'}]);
       setSelectedCommunityId(community.id);
       setMessage(`You joined ${community.name}.`);

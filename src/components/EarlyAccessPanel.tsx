@@ -162,7 +162,7 @@ export default function EarlyAccessPanel() {
       )}
 
       {!status && offline && (
-        <p className="early-access-help">Your early access status comes from the server and will appear after you reconnect.</p>
+        <p className="early-access-help">Your early access status will appear after you reconnect.</p>
       )}
 
       {status && (
@@ -187,7 +187,7 @@ export default function EarlyAccessPanel() {
             <p className="early-access-empty">No early access privileges are active on this account yet.</p>
           )}
           <p className="early-access-perk-note">
-            Early Access perks are a thank-you for early users. They are saved on the server, are not a guaranteed paid product, payout or investment, and are never unlocked on your device.
+            When you join with an invite code, your account can receive an Early Supporter thank-you package: Early Supporter badge on your profile, Priority verification, Optional Plus trial days, Limited boost credits. These are thank-you extras—not a guaranteed paid product, payout, or investment. Perks are added automatically to your account once your invite code is redeemed.
           </p>
           {status.isEarlySupporter && (
             <p className="early-access-help">

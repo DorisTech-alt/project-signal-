@@ -596,7 +596,7 @@ async function runBillingPanelFlow() {
     await input.fill('SIGNAL-UNCONFIRMED');
     await submit.click();
     await page.locator('.early-access-feedback.error')
-      .filter({ hasText: 'The server did not confirm that invite code. Please try again.' })
+      .filter({ hasText: 'We could not confirm that invite code. Please try again.' })
       .waitFor({ state: 'visible' });
 
     const redeemGate = deferred();
@@ -624,8 +624,8 @@ async function runBillingPanelFlow() {
     assert.ok(privilegeItems.some(value => value.startsWith('Plus trial access until')), 'Plus trial date is displayed');
     assert.ok(privilegeItems.includes('2 boost credits'), 'boost credits are displayed');
     const perkNote = await page.locator('.early-access-perk-note').innerText();
-    assert.ok(perkNote.includes('not a guaranteed paid product, payout or investment'));
-    assert.ok(perkNote.includes('never unlocked on your device'));
+    assert.ok(perkNote.includes('not a guaranteed paid product, payout, or investment'));
+    assert.ok(perkNote.includes('Perks are added automatically to your account once your invite code is redeemed.'));
     assert.equal(await page.evaluate(() => window.__earlyEvents), 1, 'panel redemption dispatches one refresh event');
     assert.deepEqual(await localUnlockKeys(page), [], 'panel redemption stores no local unlock');
     assert.equal(await page.locator('.early-access-panel').getByRole('button', { name: 'Try again', exact: true }).count(), 0, 'panel uses Check again instead of the billing retry label');
@@ -1403,7 +1403,7 @@ async function runAdminConsoleFlow() {
     state.generateHandler = async () => ({ status: 200, body: { data: {} } });
     await generateButton.click();
     await page.locator('.early-admin-feedback.error')
-      .filter({ hasText: 'The server did not confirm the generated invite codes. Please try again.' })
+      .filter({ hasText: 'We could not confirm the generated invite codes. Please try again.' })
       .waitFor({ state: 'visible' });
     assert.equal(generateCalls().length, generateCallsBeforeValidation + 1);
 

@@ -216,7 +216,7 @@ export async function redeemEarlyAccess(rawCode: string, rpc?: RpcClient): Promi
     p_invite_code: normalizeInviteCode(rawCode),
   }, REDEEM_FALLBACK);
   if (!isRecord(data) || data.redeemed !== true || typeof data.privilege_type !== 'string' || !data.privilege_type.trim()) {
-    throw new EarlyAccessError('unconfirmed', "The server did not confirm that invite code. Please try again.");
+    throw new EarlyAccessError('unconfirmed', "We could not confirm that invite code. Please try again.");
   }
   return {
     ...normalizeEarlyAccessStatus(data),

@@ -28,7 +28,7 @@ export async function submitReport(input: ReportSubmission, idempotencyKey = cry
     headers: { 'x-idempotency-key': idempotencyKey },
   });
   if (error) throw new Error(await friendlyFunctionError(error));
-  if (!data?.persisted || !data?.data?.report_id) throw new Error('The server did not confirm that the report was saved. Please retry.');
+  if (!data?.persisted || !data?.data?.report_id) throw new Error('We could not confirm that the report was saved. Please retry.');
   return data.data as ReportSubmissionResult;
 }
 
@@ -42,5 +42,5 @@ async function friendlyFunctionError(error: { message: string; context?: unknown
     }
   }
   if (/failed to fetch|fetch failed/i.test(error.message)) return 'Connection failed. Check your internet connection and try again.';
-  return 'The server could not complete this report. Please retry or contact the configured support channel.';
+  return 'We could not complete this report. Please try again later.';
 }
