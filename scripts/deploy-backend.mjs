@@ -565,6 +565,29 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   has_function_privilege('authenticated','public.admin_generate_early_access_grant(uuid,text,text,jsonb,timestamptz,text)','EXECUTE') as browser_admin_grant;`))[0];
  if(!earlyAccessGrants||['browser_waitlist','browser_grants','browser_badges','browser_privileges','anon_redeem','browser_admin_list','browser_admin_grant'].some(key=>earlyAccessGrants[key]!==false)||earlyAccessGrants.public_join!==true||['user_redeem','user_apply','user_status'].some(key=>earlyAccessGrants[key]!==true))throw new Error('Unexpected browser access to early access waitlist, grants or privileges. Stop and review.');
  log('Early Access waitlist and grant tables stay service-role only; public join and authenticated redemption grants verified.');
+ const profileSignature='public.save_sponsor_profile(uuid,text,text,text,text,text)';
+ const patterns="all(array['%Community Group%','%International%','%Traditional Ruler (Oba/Palace)%'])";
+ const typesSql=`select
+   exists(select from pg_constraint where conrelid='public.sponsor_profiles'::regclass and conname='sponsor_profiles_benefactor_type_check'
+     and pg_get_constraintdef(oid) like ${patterns}) as expanded_types,
+   pg_get_functiondef('${profileSignature}'::regprocedure) like ${patterns} as expanded_save,
+   not has_function_privilege('anon','${profileSignature}','EXECUTE')
+   and not has_function_privilege('authenticated','${profileSignature}','EXECUTE')
+   and has_function_privilege('service_role','${profileSignature}','EXECUTE') as safe_save;`;
+ let types=(await query(typesSql))[0];
+ if(!types?.safe_save)throw new Error('Unsafe sponsor profile grants. Stop and review.');
+ if(history.some(m=>m.name==='sponsor_benefactor_types')){
+  log('Sponsor benefactor types migration is already installed.');
+ }else{
+  if(types.expanded_types||types.expanded_save)throw new Error('Unrecorded sponsor benefactor changes. Automatic replay is blocked.');
+  if(!apply)throw new Error('Sponsor benefactor types migration is pending.');
+  const sql=await readFile('supabase/migrations/20261226010000_sponsor_benefactor_types.sql');
+  if(!/^begin;[\s\S]*commit;\s*$/.test(sql))throw new Error('Check sponsor benefactor migration format.');
+  await query(sql.replace(/commit;\s*$/,()=>`insert into supabase_migrations.schema_migrations(version,name,statements) values('20261226010000','sponsor_benefactor_types',array['${sql.replaceAll("'","''")}']);\ncommit;`));
+  types=(await query(typesSql))[0];
+ }
+ if(!types?.expanded_types||!types.expanded_save||!types.safe_save)throw new Error('Sponsor benefactor types or permissions are incomplete.');
+ log('Sponsor benefactor types verified.');
  const sponsorGrants=(await query(`select
   has_table_privilege('authenticated','public.sponsor_profiles','SELECT') as browser_profiles,
   has_table_privilege('authenticated','public.sponsor_requests','SELECT') as browser_requests,

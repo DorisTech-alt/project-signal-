@@ -115,7 +115,7 @@ export type CampaignApplication = { id: string; campaign_id: string; status: str
 export type RewardEntry = { id: string; entry_type: string; amount_kobo: number; currency: string; reference: string; note: string | null; created_at: string };
 export type PayoutRequest = { id: string; amount_kobo: number; status: string; review_reason: string | null; created_at: string };
 export type NewsSubmission = { id: string; proposed_title: string; body: string; category_key: string; source_url: string | null; status: string; reviewer_reason: string | null; created_at: string };
-export type SponsorBenefactorType = 'Company' | 'Church' | 'Mosque' | 'Traditional Ruler' | 'Individual';
+export type SponsorBenefactorType = 'Company' | 'Church' | 'Mosque' | 'Traditional Ruler (Oba/Palace)' | 'Community Group' | 'Individual' | 'International';
 export type SponsorSupportType = 'Textbooks' | 'Scholarship' | 'Fees' | 'Equipment' | 'Community program';
 export type SponsorCurrency = 'NGN' | 'USD' | 'GBP' | 'EUR';
 export type SponsorShowcaseItem = {
@@ -143,7 +143,7 @@ export type SponsorRequest = {
 };
 export type SponsorWorkspace = { adultVerified: boolean; profile: SponsorProfile | null; requests: SponsorRequest[] };
 export type SponsorReviewRequest = SponsorRequest & { sponsor_id: string; sponsor_name: string; has_photo: boolean };
-export const sponsorBenefactorTypes: SponsorBenefactorType[] = ['Company','Church','Mosque','Traditional Ruler','Individual'];
+export const sponsorBenefactorTypes: SponsorBenefactorType[] = ['Company','Church','Mosque','Traditional Ruler (Oba/Palace)','Community Group','Individual','International'];
 export const sponsorSupportTypes: SponsorSupportType[] = ['Textbooks','Scholarship','Fees','Equipment','Community program'];
 export const sponsorCurrencies: { value: SponsorCurrency; label: string }[] = [
   { value: 'NGN', label: 'NGN · Nigerian naira' },

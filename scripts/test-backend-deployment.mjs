@@ -18,6 +18,7 @@ let installed=false,recorded=false,writes=0,granted=false,
  taxonomyInstalled=false,taxonomyRecorded=false,
  reporterInstalled=false,reporterRecorded=false,
  profileInstalled=false,profileRecorded=false,badProfileGrants=false,
+ typesInstalled=false,typesRecorded=false,typesPartial=false,badTypes=false,
  earlyAccessInstalled=false,earlyAccessRecorded=false,earlyAccessPartial=false,badEarlyAccessGrants=false;
 const appliedVersions=[];
 const queryFn=async sql=>{
@@ -39,6 +40,7 @@ const queryFn=async sql=>{
   ...(profileRecorded?[{version:'20261224030000',name:'profile_expansion'}]:[]),
   ...(socialInteractionsRecorded?[{version:'20261224040000',name:'social_interactions_and_feed_ads'}]:[]),
   ...(sponsorExpansionRecorded?[{version:'20261224050000',name:'sponsor_portal_expansion'}]:[]),
+  ...(typesRecorded?[{version:'20261226010000',name:'sponsor_benefactor_types'}]:[]),
   ...(earlyAccessRecorded?[{version:'20261225010000',name:'early_access_waitlist'}]:[])
  ];
  if(sql.includes(' as device_installed'))return [{device_installed:deviceInstalled,device_action:deviceInstalled,device_policy:deviceInstalled}];
@@ -91,6 +93,7 @@ const queryFn=async sql=>{
  if(sql.includes(' as browser_waitlist')){
   return [{browser_waitlist:badEarlyAccessGrants,browser_grants:false,browser_badges:false,browser_privileges:false,public_join:true,anon_redeem:false,user_redeem:true,user_apply:true,user_status:true,browser_admin_list:false,browser_admin_grant:false}];
  }
+ if(sql.includes(' as expanded_types'))return [{expanded_types:typesInstalled||typesPartial,expanded_save:typesInstalled,safe_save:!badTypes}];
  if(sql.includes(' as browser_profiles')){
   assert.ok(sql.includes("save_sponsor_profile(uuid,text,text,text,text,text)") && sql.includes("create_sponsor_request(uuid,text,text,uuid,text,text,text,text,text,bigint,text,uuid)"),'Sponsor grant checks must use the expanded RPC signatures.');
   return [{browser_profiles:badSponsorGrants,browser_requests:false,browser_showcase:false,browser_save_profile:badSponsorRpcGrant,browser_create_request:badSponsorRpcGrant,browser_review_request:false}];
@@ -123,6 +126,7 @@ const queryFn=async sql=>{
  else if(sql.includes("values('20261224040000'")){socialInteractionsInstalled=true;socialInteractionsRecorded=true;}
  else if(sql.includes("values('20261224050000'")){assert.ok(sql.includes("'sponsor_portal_expansion'")&&sql.includes('sponsor_profiles_benefactor_type_check')&&sql.includes('sponsor_requests_currency_check'));sponsorExpansionInstalled=true;sponsorExpansionRecorded=true;}
  else if(sql.includes("values('20261225010000'")){assert.ok(sql.includes("'early_access_waitlist'")&&sql.includes('create table public.waitlist_signups')&&sql.includes('profile_badges')&&sql.includes('admin_generate_early_access_grant'));earlyAccessInstalled=true;earlyAccessRecorded=true;}
+ else if(sql.includes("values('20261226010000'")){assert.ok(sql.includes("'sponsor_benefactor_types'")&&sql.includes('Community Group'));typesInstalled=typesRecorded=true;}
  else{installed=true;recorded=true;}
  return [];
 };
@@ -130,7 +134,7 @@ const args={token:'fixture-token',projectRef:'gnzjjlwkzouppyrmxtoq',queryFn,read
 await assert.rejects(prepareBackend(args),/pending/);
 assert.equal(writes,0);
 assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
-assert.equal(writes,17);
+assert.equal(writes,18);
 assert.deepEqual(appliedVersions,[
  '20261019032619','20261019090623',
  '20261104040507','20261104040517',
@@ -138,21 +142,21 @@ assert.deepEqual(appliedVersions,[
  '20261221010000','20261222010000',
  '20261222170000','20261222190000',
  '20261223010000',
- '20261224010000','20261224020000','20261224030000','20261224040000','20261224050000','20261225010000'
-],'Pending migrations must be applied in filename version order, with profile expansion before social interactions and sponsor expansion last.');
+ '20261224010000','20261224020000','20261224030000','20261224040000','20261224050000','20261225010000','20261226010000'
+],'Pending migrations must be applied in filename version order, with profile expansion before social interactions and benefactor types last.');
 await prepareBackend({...args,apply:true});
-assert.equal(writes,17);
+assert.equal(writes,18);
 timestampedSocialHistory=true;
 await prepareBackend(args);
-assert.equal(writes,17);
+assert.equal(writes,18);
 timestampedSocialHistory=false;
 timestampedStudentHistory=true;
 await prepareBackend(args);
-assert.equal(writes,17);
+assert.equal(writes,18);
 timestampedStudentHistory=false;
 socialRecorded=false;
 await assert.rejects(prepareBackend({...args,apply:true}),/Social objects exist without a matching migration record.*posts=true.*device_gate=true.*Related migration history: 20261219120000:social_post_photos/);
-assert.equal(writes,17);
+assert.equal(writes,18);
 socialRecorded=true;
 badStudentGrants=true;await assert.rejects(prepareBackend(args),/Unexpected institution directory/);badStudentGrants=false;
 badSponsorGrants=true;await assert.rejects(prepareBackend(args),/Unexpected browser access to sponsor/);badSponsorGrants=false;
@@ -165,7 +169,7 @@ sponsorExpansionRecorded=false;sponsorExpansionPartial=true;await assert.rejects
 earlyAccessPartial=true;earlyAccessRecorded=false;await assert.rejects(prepareBackend({...args,apply:true}),/Early access waitlist objects exist without a matching migration record/);earlyAccessPartial=false;earlyAccessRecorded=true;
 kycCorrectionPartial=true;kycCorrectionRecorded=false;await assert.rejects(prepareBackend({...args,apply:true}),/KYC correction objects exist without a matching migration record/);kycCorrectionPartial=false;kycCorrectionRecorded=true;
 notificationPartial=true;notificationRecorded=false;await assert.rejects(prepareBackend({...args,apply:true}),/Notification category objects exist without a matching migration record/);notificationPartial=false;notificationRecorded=true;
-assert.equal(writes,17);
+assert.equal(writes,18);
 kycCorrectionInstalled=false;await assert.rejects(prepareBackend(args),/KYC document correction migration history exists/);kycCorrectionInstalled=true;
 notificationInstalled=false;await assert.rejects(prepareBackend(args),/Notification category migration history exists/);notificationInstalled=true;
 badProfileGrants=true;await assert.rejects(prepareBackend(args),/Unexpected browser access to private profile/);badProfileGrants=false;
@@ -174,20 +178,31 @@ badKycGrants=true;await assert.rejects(prepareBackend(args),/Unexpected KYC corr
 badNotificationGrants=true;await assert.rejects(prepareBackend(args),/Unexpected notification category grants/);badNotificationGrants=false;
 sponsorExpansionInstalled=false;sponsorExpansionRecorded=false;
 await assert.rejects(prepareBackend(args),/Sponsor Portal expansion migration is pending/);
-assert.equal(writes,17);
-assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
 assert.equal(writes,18);
+assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
+assert.equal(writes,19);
 assert.equal(appliedVersions.at(-1),'20261224050000');
 await prepareBackend(args);
-assert.equal(writes,18);
+assert.equal(writes,19);
 earlyAccessInstalled=false;earlyAccessRecorded=false;
 await assert.rejects(prepareBackend(args),/Early access waitlist migration is pending/);
-assert.equal(writes,18);
-assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
 assert.equal(writes,19);
+assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
+assert.equal(writes,20);
 assert.equal(appliedVersions.at(-1),'20261225010000');
 await prepareBackend(args);
-assert.equal(writes,19);
+assert.equal(writes,20);
+typesInstalled=typesRecorded=false;
+await assert.rejects(prepareBackend(args),/Sponsor benefactor types migration is pending/);
+typesPartial=true;
+await assert.rejects(prepareBackend({...args,apply:true}),/Unrecorded sponsor benefactor/);
+typesPartial=false;
+assert.equal(writes,20);
+await prepareBackend({...args,apply:true});
+assert.equal(writes,21);
+badTypes=true;
+await assert.rejects(prepareBackend(args),/Unsafe sponsor profile grants/);
+badTypes=false;
 badEarlyAccessGrants=true;await assert.rejects(prepareBackend(args),/Unexpected browser access to early access/);badEarlyAccessGrants=false;
 recorded=false;await assert.rejects(prepareBackend({...args,apply:true}),/partial deployment/);
 recorded=true;granted=true;await assert.rejects(prepareBackend(args),/Unexpected browser access/);

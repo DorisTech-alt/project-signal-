@@ -3,7 +3,7 @@ import { authenticateRequest, consumeLimit, requireStaffSession, requireStudentR
 const serviceCategories = new Set(['Home repairs','Learning','Events','Transport','Food','Technology','Personal services','Other']);
 const campaignTypes = new Set(['survey','app_test','website_test','game_test']);
 const newsCategories = new Set(['Community','Education','Business','Public services','Technology','Other']);
-const sponsorBenefactorTypes = new Set(['Company','Church','Mosque','Traditional Ruler','Individual']);
+const sponsorBenefactorTypes = new Set(['Company','Church','Mosque','Traditional Ruler (Oba/Palace)','Community Group','Individual','International']);
 const sponsorSupportTypes = new Set(['Textbooks','Scholarship','Fees','Equipment','Community program']);
 const sponsorCurrencies = new Set(['NGN','USD','GBP','EUR']);
 

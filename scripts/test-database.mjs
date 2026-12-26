@@ -452,6 +452,9 @@ try {
   await rejects(`select public.save_sponsor_profile('${member}','A','Company','Nigeria','Lagos','Director')`,'22023','short sponsor organisation names are denied');
   await rejects(`select public.save_sponsor_profile('${member}','Fixture Sponsors','Government','Nigeria','Lagos','Director')`,'22023','unsupported benefactor types are denied');
   await rejects(`select public.save_sponsor_profile('${member}','Fixture Sponsors','Company','Nigeria','Lagos','A')`,'22023','short sponsor titles are denied');
+  for (const type of ['Company','Church','Mosque','Traditional Ruler (Oba/Palace)','Community Group','Individual','International']) {
+    await equal(`select public.save_sponsor_profile('${member}','Fixture Sponsors','${type}','Nigeria','Lagos',null)->>'benefactor_type'`,type,`accepts ${type} sponsors`);
+  }
   await equal(`select public.save_sponsor_profile('${member}','Fixture Sponsors','Company','Nigeria','Lagos','Director')->>'benefactor_type'`,'Company','verified sponsor can save an expanded organisation profile');
   await equal(`select title_role||' · '||country||' · '||state_town from public.sponsor_profiles where user_id='${member}'`,'Director · Nigeria · Lagos','sponsor profile stores title, country and state or town');
   await equal(`select public.save_sponsor_profile('${member}','Fixture Sponsors','Church','Nigeria','Lagos','Head Pastor')->>'title_role'`,'Head Pastor','sponsor profile can update benefactor type and title');
