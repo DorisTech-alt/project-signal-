@@ -237,8 +237,23 @@ try{
  assert.equal(await page.locator('.sponsored-feed-card').count(),0,'campaign detail screens show no ads');
  await page.getByRole('button',{name:'All campaigns'}).click();
 
- // Sponsor showcase carries ads; the sponsor workspace never does.
+ // The APK contains only verified contributions and the link to the sponsor site.
  await navigateTo(page,'sponsor');
+ await page.locator('.sponsor-showcase-card').first().waitFor();
+ assert.equal(await page.locator('.sponsor-showcase-card').count(),showcase.length);
+ assert.equal(await page.locator('.sponsored-feed-card, .sponsor-workspace').count(),0);
+ assert.equal(await page.getByRole('tab',{name:'My Sponsor Space'}).count(),0);
+ assert.ok(await page.getByRole('link',{name:'Become a sponsor'}).isVisible());
+ for(const width of [320,390,1440]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`APK overflow at ${width}px`);}
+
+ // Exercise ad placement and the private workspace against the independent sponsor build.
+ const portal=fileURLToPath(new URL('../web/sponsor/dist/',import.meta.url));
+ await page.route('https://localhost/**',route=>{
+  const pathname=new URL(route.request().url()).pathname;
+  return route.fulfill({path:path.resolve(portal,'.'+(pathname==='/'?'/index.html':pathname))});
+ });
+ await page.reload();
+ await page.getByRole('button',{name:'Sign out',exact:true}).waitFor();
  await page.locator('.sponsored-feed-card').waitFor();
  const sponsorOrder=await feedOrder('.sponsor-showcase-grid');
  assert.equal(sponsorOrder.indexOf('sponsored-feed-card'),5,'the showcase ad follows the fifth contribution');
