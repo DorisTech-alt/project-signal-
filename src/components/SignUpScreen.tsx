@@ -69,7 +69,6 @@ export default function SignUpScreen({
       <div className="auth-mark">
         <img src="/signal.svg" width="42" height="42" alt="" />
       </div>
-      <span className="auth-release">Preview</span>
       <div className="auth-step">
         <h2>Create your account</h2>
         <p className="auth-caption">Enter your details to get started. You’ll verify your email next.</p>

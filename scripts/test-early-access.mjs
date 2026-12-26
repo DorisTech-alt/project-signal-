@@ -57,7 +57,7 @@ async function rejectsWith(promiseFactory, expected, message) {
 // Client redemption, status and auto-apply contract.
 // ---------------------------------------------------------------------------
 const apiSource = source('../src/services/earlyAccessApi.ts');
-ok(apiSource.includes('We could not confirm that invite code. Please try again.'), 'Client API reports unconfirmed redemptions honestly.');
+ok(apiSource.includes("INVITE_FAILURE_MESSAGE = \"That invite code didn't work. Check and try again.\""), 'Client API reports unconfirmed redemptions with one honest, non-technical message.');
 const fakeRequests = [];
 let rpcHandler = async () => ({ data: {}, error: null });
 const fakeSupabase = {
@@ -174,7 +174,7 @@ for (const [label, data] of [
   rpcHandler = async () => ({ data, error: null });
   await assert.rejects(
     () => clientApi.redeemEarlyAccess('SIGNAL-MALFORM1', fakeSupabase),
-    (error) => error?.code === 'unconfirmed' && error.message === 'We could not confirm that invite code. Please try again.',
+    (error) => error?.code === 'unconfirmed' && error.message === "That invite code didn't work. Check and try again.",
     `Malformed redemption (${label}) must not unlock anything.`,
   );
   checks++;
@@ -183,11 +183,11 @@ eq(clientApi.isEarlyAccessOffline(), false, 'Online state is detected by default
 
 // Server error mapping for every required invite error code.
 const errorMappings = [
-  ['invite_code_expired', 'invite_code_expired', 'This invite code has expired.'],
-  ['invite_email_mismatch', 'invite_email_mismatch', 'This invite code is for a different email address. Sign in with the matching account or use another code.'],
-  ['invite_already_redeemed', 'invite_already_redeemed', 'This invite code has already been used.'],
-  ['invite_code_unavailable', 'invite_code_unavailable', 'This invite code is not valid. Check the code and try again.'],
-  ['invalid_invite_code', 'invalid_invite_code', 'Invite codes must be 6 to 40 characters.'],
+  ['invite_code_expired', 'invite_code_expired', "That invite code didn't work. Check and try again."],
+  ['invite_email_mismatch', 'invite_email_mismatch', "That invite code didn't work. Check and try again."],
+  ['invite_already_redeemed', 'invite_already_redeemed', "That invite code didn't work. Check and try again."],
+  ['invite_code_unavailable', 'invite_code_unavailable', "That invite code didn't work. Check and try again."],
+  ['invalid_invite_code', 'invalid_invite_code', "That invite code didn't work. Check and try again."],
   ['sign_in_required', 'sign_in_required', 'Sign in to redeem an invite code.'],
   ['account_email_required', 'account_email_required', 'Your account needs an email address before you can redeem an invite code.'],
 ];
@@ -200,6 +200,8 @@ for (const [serverToken, code, message] of errorMappings) {
   );
   checks++;
 }
+ok(!/server|device|RPC|backend/i.test(`${clientApi.INVITE_FAILURE_MESSAGE} ${clientApi.INVITE_SUCCESS_MESSAGE}`), 'Visible Early Access invite copy must never expose technical words.');
+
 rpcHandler = async () => { throw new Error('Failed to fetch'); };
 await assert.rejects(
   () => clientApi.redeemEarlyAccess('SIGNAL-NETWORK1', fakeSupabase),
@@ -210,7 +212,7 @@ checks++;
 rpcHandler = async () => ({ data: null, error: { message: 'something unexpected' } });
 await assert.rejects(
   () => clientApi.redeemEarlyAccess('SIGNAL-UNKNOWN1', fakeSupabase),
-  (error) => error?.code === 'unknown' && error.message === "We couldn't redeem that invite code. Check the code and try again.",
+  (error) => error?.code === 'unknown' && error.message === "That invite code didn't work. Check and try again.",
   'Unrecognized redemption failures use the friendly fallback.',
 );
 checks++;
@@ -664,7 +666,7 @@ ok(billingSource.includes("import EarlyAccessPanel from './EarlyAccessPanel'") &
 const earlyPanelSource = source('../src/components/EarlyAccessPanel.tsx');
 for (const marker of [
   'Redeem an invite code', 'Redeeming…', 'Redeem code', 'Check again',
-  'Invite code redeemed. Your Early Access perks are now on your account.',
+  'INVITE_SUCCESS_MESSAGE',
   'Early Supporter badge on your profile', 'Priority verification queue', 'Plus trial access',
   'boost credit', 'not a guaranteed paid product, payout, or investment', 'Perks are added automatically to your account once your invite code is redeemed.',
   'No Early Supporter badge yet.', 'No early access privileges are active on this account yet.',
@@ -675,12 +677,12 @@ ok(signUpSource.includes('id="signup-invite-code"') && signUpSource.includes('Ha
 ok(!/required[\s\S]{0,200}signup-invite-code|signup-invite-code[\s\S]{0,200}required/.test(signUpSource), 'The sign up invite code field must remain optional.');
 const authSource = source('../src/components/AuthAccess.tsx');
 ok(authSource.indexOf("client.rpc('complete_account_setup'") < authSource.indexOf('await redeemEarlyAccess(code, client)'), 'Onboarding redeems invite codes after account setup completes.');
-ok(authSource.includes("window.dispatchEvent(new Event('signal:early-access-updated'))") && authSource.includes('Account ready. Invite code not applied:'), 'Onboarding redemption dispatches refresh events and reports non-blocking failures.');
+ok(authSource.includes("window.dispatchEvent(new Event('signal:early-access-updated'))") && authSource.includes('Account ready.') && authSource.includes('INVITE_FAILURE_MESSAGE') && !authSource.includes('Invite code not applied:'), 'Onboarding redemption dispatches refresh events and reports non-blocking failures in human copy.');
 ok(authSource.indexOf('await adopt(session);') > authSource.indexOf('await redeemEarlyAccess(code, client)') && authSource.includes('if (code)'), 'Invite redemption runs before session adoption and only when a code is entered.');
 ok(authSource.includes('id="auth-invite-code"') && authSource.includes('Invite code (optional)'), 'Onboarding offers a non-blocking optional invite code field.');
 const appSource = source('../src/App.tsx');
 ok(appSource.includes('void applyEarlyAccessForCurrentUser()') && appSource.includes('.catch(() => {})'), 'Login auto-apply is best-effort and never blocks sign-in.');
-ok(appSource.includes("window.dispatchEvent(new Event('signal:early-access-updated'))") && appSource.includes("Early Access perks were added to your account."), 'Applied login grants dispatch a refresh event and toast.');
+ok(appSource.includes("window.dispatchEvent(new Event('signal:early-access-updated'))") && appSource.includes('INVITE_SUCCESS_MESSAGE'), 'Applied login grants dispatch a refresh event and toast.');
 ok(appSource.includes("window.addEventListener('signal:toast'"), 'App listens for Early Access toast events.');
 const profileApiSource = source('../src/services/profileApi.ts');
 ok(profileApiSource.includes('earlySupporter: boolean') && profileApiSource.includes('raw.earlySupporter === true'), 'Profile details require the strict server earlySupporter flag.');

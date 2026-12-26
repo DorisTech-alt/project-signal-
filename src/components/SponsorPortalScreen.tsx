@@ -94,6 +94,12 @@ export default function SponsorPortalScreen() {
           <button type="button" className="icon-button" aria-label="Refresh contributions" title="Refresh contributions"
             disabled={showcaseLoading} onClick={() => setShowcaseRevision((value) => value + 1)}><RefreshCw size={17}/></button>
         </div>
+        <div className="sponsor-country-tabs" role="tablist" aria-label="Country">
+          <button type="button" role="tab" aria-selected="true">Nigeria</button>
+          <button type="button" role="tab" aria-selected="false" disabled>Ghana · Coming soon</button>
+          <button type="button" role="tab" aria-selected="false" disabled>Kenya · Coming soon</button>
+          <button type="button" role="tab" aria-selected="false" disabled>South Africa · Coming soon</button>
+        </div>
         <div className="sponsor-filters" role="search" aria-label="Filter contributions">
           <label className="sponsor-field sponsor-search-field">
             <span>School or sponsor</span>

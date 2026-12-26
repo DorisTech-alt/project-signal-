@@ -237,10 +237,6 @@ summary:focus-visible,
   box-shadow: 0 0 0 7px rgba(8, 127, 114, 0.045);
 }
 
-.auth-release {
-  color: #435c55;
-}
-
 @keyframes ux-screen-enter {
   from {
     opacity: 0;
@@ -737,10 +733,6 @@ summary:focus-visible,
 
   .auth-card {
     padding: 20px 16px;
-  }
-
-  .auth-release {
-    right: 16px;
   }
 }
 
@@ -1428,11 +1420,11 @@ summary:focus-visible,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: calc(var(--radius) * 0.5);
+  gap: calc(var(--radius) * 0.75);
   width: 100%;
   min-width: 0;
-  min-height: calc(var(--radius) * 3);
-  padding: 0 calc(var(--radius) * 0.75);
+  min-height: calc(var(--radius) * 3.25);
+  padding: calc(var(--radius) * 0.25) calc(var(--radius) * 0.75);
   border-top: 1px solid var(--border);
 }
 

@@ -5,7 +5,7 @@ import { createAuthFlowClient, supabase } from '../lib/supabase';
 import { deviceAccess, installationSecret } from '../lib/deviceAccess';
 import { feedback } from '../lib/feedback';
 import { fetchInstitutions, type Institution } from '../services/institutionApi';
-import { redeemEarlyAccess } from '../services/earlyAccessApi';
+import { EarlyAccessError, INVITE_FAILURE_MESSAGE, INVITE_SUCCESS_MESSAGE, redeemEarlyAccess } from '../services/earlyAccessApi';
 import SignUpScreen from './SignUpScreen';
 import EmailVerification, { type EmailVerificationErrorKind } from './EmailVerification';
 
@@ -277,12 +277,11 @@ export default function AuthAccess({
           try {
             await redeemEarlyAccess(code, client);
             window.dispatchEvent(new Event('signal:early-access-updated'));
-            inviteToast = 'Invite code redeemed. Your Early Access perks are now on your account.';
+            inviteToast = INVITE_SUCCESS_MESSAGE;
           } catch (cause) {
-            const detail = cause instanceof Error && cause.message
-              ? cause.message
-              : "We couldn't redeem that invite code. Check the code and try again.";
-            inviteToast = `Account ready. Invite code not applied: ${detail}`;
+            // The account still finishes setup; only the invite is reported, in
+            // one human sentence without technical detail.
+            inviteToast = `Account ready. ${cause instanceof EarlyAccessError ? cause.message : INVITE_FAILURE_MESSAGE}`;
           }
         }
         setInviteCode('');

@@ -95,7 +95,7 @@ try {
   const nav = async name => { await button('Open navigation').click(); await page.locator('.side-nav').getByRole('button', { name, exact: true }).click(); };
   await page.goto('https://localhost/#account');
   await page.locator('#boot-splash').waitFor({ state: 'detached' });
-  await page.getByRole('heading', { name: 'Account / Profile', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Settings & privacy', exact: true }).waitFor();
   const staffButtons = await page.getByRole('button', { name: /Staff tools/ }).allTextContents();
   assert.equal(staffButtons.length, 0, `Admin staff tools must not appear in the APK: ${JSON.stringify(staffButtons)}`);
   assert.equal(await page.getByRole('heading', { name: 'Administration', exact: true }).count(), 0);
@@ -128,7 +128,7 @@ try {
   await page.locator('.settings-permission-card').waitFor({ state: 'detached' });
   assert.equal(await page.getByText('Device notifications are off', { exact: true }).count(), 0, 'Choosing permission updates the permission card immediately');
   await button('Back to Settings').click();
-  await page.getByRole('heading', { name: 'Account / Profile', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Settings & privacy', exact: true }).waitFor();
   await page.locator('.settings-row').filter({ hasText: /^Appearance & interaction/ }).click();
   await page.getByRole('heading', { name: 'Appearance & interaction', exact: true }).waitFor();
   await page.getByText('Vibrate on tap.', { exact: true }).waitFor();
@@ -136,7 +136,7 @@ try {
   assert.equal(await page.getByRole('switch', { name: 'Touch feedback', exact: true }).count(), 1, 'Touch feedback uses the shared pill switch');
   assert.equal(await page.locator('.settings-detail-page input[type="checkbox"]').count(), 0);
   await button('Back to Settings').click();
-  await page.getByRole('heading', { name: 'Account / Profile', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Settings & privacy', exact: true }).waitFor();
 
   await button('Open navigation').click();
   await page.locator('#primary-navigation').getByRole('button', { name: 'Help', exact: true }).click();
@@ -147,7 +147,7 @@ try {
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('heading', { name: 'Make useful connections.', exact: true }).waitFor();
   await button('Close introduction').click();
-  await page.getByRole('heading', { name: 'Account / Profile', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Settings & privacy', exact: true }).waitFor();
   assert.equal(await page.locator('.intro-overlay').count(), 0, 'Closing replay returns to the authenticated screen');
 
   await nav('Earn');

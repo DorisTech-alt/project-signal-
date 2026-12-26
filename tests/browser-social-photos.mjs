@@ -36,7 +36,7 @@ try {
  await page.goto('https://localhost/#account');
  await setupAuth(page,'user');
  await page.locator('#boot-splash').waitFor({state:'detached'});
- await page.getByRole('heading',{name:'Account / Profile',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'Settings & privacy',exact:true}).waitFor();
  await navigateTo(page,'social');
  assert.equal(await page.locator('.social-compose').evaluate(element=>element.open),false,'Share an update starts collapsed');
  await page.locator('.social-compose summary').click();

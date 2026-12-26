@@ -241,8 +241,8 @@ async function runSignupSuccessFlow() {
     assert.equal(await onboardingInvite.inputValue(), '  signal-good1234  ', 'signup invite value carries into onboarding');
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await waitForHeading(page, 'Home');
-    await page.locator('.toast').filter({ hasText: 'Invite code redeemed. Your Early Access perks are now on your account.' }).waitFor({ state: 'visible' });
-    assert.equal((await page.locator('.toast').innerText()).trim(), 'Invite code redeemed. Your Early Access perks are now on your account.');
+    await page.locator('.toast').filter({ hasText: 'Your Early Supporter perks are active.' }).waitFor({ state: 'visible' });
+    assert.equal((await page.locator('.toast').innerText()).trim(), 'Your Early Supporter perks are active.');
     assert.deepEqual(state.order.slice(0, 2), ['complete_account_setup', 'redeem_early_access'], 'account setup completes before invite redemption');
     assert.deepEqual(state.redeemBody, { p_invite_code: 'SIGNAL-GOOD1234' }, 'redemption sends the trimmed uppercase code only');
     assert.equal(state.storedAtRedeem, false, 'no persistent auth token is stored when redemption runs');
@@ -312,8 +312,8 @@ async function runSignupFailureFlow() {
     assert.equal(await page.locator('#auth-invite-code').inputValue(), '  signal-expired1  ');
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await waitForHeading(page, 'Home');
-    await page.locator('.toast').filter({ hasText: 'Account ready. Invite code not applied: This invite code has expired.' }).waitFor({ state: 'visible' });
-    assert.equal((await page.locator('.toast').innerText()).trim(), 'Account ready. Invite code not applied: This invite code has expired.');
+    await page.locator('.toast').filter({ hasText: "Account ready. That invite code didn't work. Check and try again." }).waitFor({ state: 'visible' });
+    assert.equal((await page.locator('.toast').innerText()).trim(), "Account ready. That invite code didn't work. Check and try again.");
     assert.deepEqual(state.order.slice(0, 2), ['complete_account_setup', 'redeem_early_access']);
     assert.deepEqual(state.redeemBody, { p_invite_code: 'SIGNAL-EXPIRED1' });
     assert.equal(state.storedAtRedeem, false);
@@ -426,7 +426,7 @@ async function runLoginAutoApplyFlow() {
     assert.deepEqual(await localUnlockKeys(page), [], 'auto-apply writes no local unlock keys');
 
     await page.getByRole('button', { name: 'Open account and sign-in', exact: true }).click();
-    await waitForHeading(page, 'Account / Profile', 10000);
+    await waitForHeading(page, 'Settings & privacy', 10000);
     await page.locator('.settings-destructive').getByRole('button', { name: 'Sign out', exact: true }).click();
     const signOutDialog = page.locator('.settings-dialog');
     await signOutDialog.getByRole('heading', { name: 'Sign out of Project Signal?', exact: true }).waitFor();
@@ -437,8 +437,8 @@ async function runLoginAutoApplyFlow() {
     state.applyMode = 'success';
     await login();
     await waitForHeading(page, 'Home');
-    await page.locator('.toast').filter({ hasText: 'Early Access perks were added to your account.' }).waitFor({ state: 'visible' });
-    assert.equal((await page.locator('.toast').innerText()).trim(), 'Early Access perks were added to your account.');
+    await page.locator('.toast').filter({ hasText: 'Your Early Supporter perks are active.' }).waitFor({ state: 'visible' });
+    assert.equal((await page.locator('.toast').innerText()).trim(), 'Your Early Supporter perks are active.');
     assert.equal(state.applyCalls, 2, 'second login runs auto-apply again');
     assert.equal(await page.evaluate(() => window.__earlyEvents), 1, 'successful auto-apply dispatches one refresh event');
     assert.deepEqual(await localUnlockKeys(page), [], 'successful auto-apply still writes no local unlock keys');
@@ -549,7 +549,7 @@ async function runBillingPanelFlow() {
     state.statusGate = statusGate.promise;
     await page.goto('https://localhost/#account');
     await setupAuth(page, 'user');
-    await waitForHeading(page, 'Account / Profile');
+    await waitForHeading(page, 'Settings & privacy');
     await page.locator('.settings-row').filter({ hasText: 'Plan & Billing' }).click();
     await waitForHeading(page, 'Plan & Billing');
     await page.getByText('Checking your early access status…', { exact: true }).waitFor({ state: 'visible' });
@@ -571,11 +571,11 @@ async function runBillingPanelFlow() {
     assert.equal(state.redeemCalls.length, 0, 'client validation never calls the redemption RPC');
 
     const mappedErrors = [
-      ['invite_code_expired', 'This invite code has expired.'],
-      ['invite_email_mismatch', 'This invite code is for a different email address. Sign in with the matching account or use another code.'],
-      ['invite_already_redeemed', 'This invite code has already been used.'],
-      ['invite_code_unavailable', 'This invite code is not valid. Check the code and try again.'],
-      ['unexpected_server_failure', "We couldn't redeem that invite code. Check the code and try again."],
+      ['invite_code_expired', "That invite code didn't work. Check and try again."],
+      ['invite_email_mismatch', "That invite code didn't work. Check and try again."],
+      ['invite_already_redeemed', "That invite code didn't work. Check and try again."],
+      ['invite_code_unavailable', "That invite code didn't work. Check and try again."],
+      ['unexpected_server_failure', "That invite code didn't work. Check and try again."],
     ];
     for (let index = 0; index < mappedErrors.length; index += 1) {
       const [token, expected] = mappedErrors[index];
@@ -596,7 +596,7 @@ async function runBillingPanelFlow() {
     await input.fill('SIGNAL-UNCONFIRMED');
     await submit.click();
     await page.locator('.early-access-feedback.error')
-      .filter({ hasText: 'We could not confirm that invite code. Please try again.' })
+      .filter({ hasText: "That invite code didn't work. Check and try again." })
       .waitFor({ state: 'visible' });
 
     const redeemGate = deferred();
@@ -614,7 +614,7 @@ async function runBillingPanelFlow() {
     assert.equal(await page.locator('.early-access-panel').getAttribute('aria-busy'), 'true');
     state.statusBody = successBody;
     redeemGate.resolve();
-    await page.locator('.early-access-feedback').filter({ hasText: 'Invite code redeemed. Your Early Access perks are now on your account.' }).waitFor({ state: 'visible' });
+    await page.locator('.early-access-feedback').filter({ hasText: 'Your Early Supporter perks are active.' }).waitFor({ state: 'visible' });
     await page.locator('.early-access-identity').filter({ hasText: 'Your badge is saved to your account.' }).waitFor({ state: 'visible' });
     assert.equal(await page.locator('.early-access-identity .early-supporter-badge').isVisible(), true);
     assert.equal(await input.inputValue(), '', 'successful redemption clears the input');
@@ -635,7 +635,7 @@ async function runBillingPanelFlow() {
     // (session lock itself is covered by tests/browser-session-lock.mjs).
     await page.evaluate(() => localStorage.removeItem('signal:session-lock-user'));
     await page.reload();
-    await waitForHeading(page, 'Account / Profile');
+    await waitForHeading(page, 'Settings & privacy');
     await page.locator('.settings-row').filter({ hasText: 'Plan & Billing' }).click();
     await waitForHeading(page, 'Plan & Billing');
     await page.locator('.early-access-summary .early-supporter-badge').waitFor({ state: 'visible' });
@@ -784,7 +784,7 @@ async function runProfileBadgeFlow() {
   try {
     await page.goto('https://localhost/#account');
     await setupAuth(page, 'user');
-    await waitForHeading(page, 'Account / Profile');
+    await waitForHeading(page, 'Settings & privacy');
     await page.locator('.settings-row').filter({ hasText: 'Edit profile' }).click();
     await waitForHeading(page, 'Edit profile');
     await page.locator('#profile-bio').waitFor({ state: 'visible' });

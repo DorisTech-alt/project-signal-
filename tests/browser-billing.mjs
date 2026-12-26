@@ -39,11 +39,11 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('https://localhost/#account');
   await setupAuth(page, 'user');
-  await page.getByRole('heading', { name: 'Account / Profile', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Settings & privacy', exact: true }).waitFor();
 
   const billingRow = page.locator('.settings-row').filter({ hasText: 'Plan & Billing' });
   assert.equal(await billingRow.count(), 1, 'Settings must show a Plan & Billing entry.');
-  assert.ok((await billingRow.innerText()).includes('Premium'), 'The Plan & Billing entry must show a Premium badge.');
+  assert.equal(await billingRow.locator('.settings-plan-badge').count(), 0, 'A free plan must never show a Premium badge.');
   assert.equal(await billingRow.isVisible(), true);
 
   await billingRow.click();
@@ -112,7 +112,9 @@ try {
 
   billingStatus = { tier: 'premium', status: 'active', starts_at: new Date().toISOString(), ends_at: '2027-02-15T12:00:00.000Z' };
   await page.getByRole('button', { name: 'Back to Settings', exact: true }).click();
-  await page.getByRole('heading', { name: 'Account / Profile', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Settings & privacy', exact: true }).waitFor();
+  await page.locator('.settings-row').filter({ hasText: 'Plan & Billing' }).locator('.settings-plan-badge').waitFor();
+  assert.ok((await page.locator('.settings-row').filter({ hasText: 'Plan & Billing' }).innerText()).includes('Premium'), 'An active Premium entitlement shows the server-backed badge.');
   await page.locator('.settings-row').filter({ hasText: 'Plan & Billing' }).click();
   await page.getByRole('heading', { name: 'Plan & Billing', exact: true }).waitFor();
   await page.locator('.billing-tier-card:not(.billing-skeleton-card)').first().waitFor();
@@ -129,7 +131,7 @@ try {
   await page.getByText("You're offline. Showing your last saved plan.", { exact: true }).waitFor();
   failBilling = true;
   await page.getByRole('button', { name: 'Back to Settings', exact: true }).click();
-  await page.getByRole('heading', { name: 'Account / Profile', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Settings & privacy', exact: true }).waitFor();
   await page.locator('.settings-row').filter({ hasText: 'Plan & Billing' }).click();
   await page.getByRole('heading', { name: 'Plan & Billing', exact: true }).waitFor();
   await page.locator('.billing-tier-card:not(.billing-skeleton-card)').first().waitFor();
@@ -150,7 +152,8 @@ try {
   billingStatus = { tier: 'premium', status: 'active', starts_at: new Date().toISOString(), ends_at: '2027-02-15T12:00:00.000Z' };
   failBilling = true;
   await page.getByRole('button', { name: 'Back to Settings', exact: true }).click();
-  await page.getByRole('heading', { name: 'Account / Profile', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Settings & privacy', exact: true }).waitFor();
+  assert.equal(await page.locator('.settings-row').filter({ hasText: 'Plan & Billing' }).locator('.settings-plan-badge').count(), 0, 'A failed or non-Premium plan status never shows a Premium badge.');
   await page.locator('.settings-row').filter({ hasText: 'Plan & Billing' }).click();
   await page.getByRole('heading', { name: 'Plan & Billing', exact: true }).waitFor();
   await page.getByText("Couldn't load your plan. Try again.", { exact: true }).waitFor();

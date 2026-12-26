@@ -1,16 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
-import { ArrowLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import {
+  ArrowLeft, BadgeCheck, Bell, ChevronRight, Contact, CreditCard, ExternalLink, Eye,
+  HeartHandshake, KeyRound, LockKeyhole, Search, ShieldCheck, Sparkles, UserRound, X,
+} from 'lucide-react';
 import packageMetadata from '../../package.json';
 import { enableDeviceNotifications } from '../lib/deviceNotifications';
+import { fetchBillingStatus } from '../services/productApi';
 import BillingScreen from './BillingScreen';
 import DeleteAccountAction from './DeleteAccountAction';
 import ProfileEditor from './ProfileEditor';
 import SettingsToggle from './SettingsToggle';
 
 type InitialTab = 'profile' | 'security' | 'verification';
-type View = 'home' | 'profile' | 'password' | 'verification' | 'billing' | 'security' | 'notifications' | 'appearance' | 'privacy' | 'about';
+type View = 'home' | 'profile' | 'password' | 'verification' | 'billing' | 'security' | 'notifications' | 'appearance' | 'privacy';
 
 type NativeNotificationStatus = {
   appEnabled: boolean;
@@ -42,7 +46,6 @@ const viewTitles: Record<Exclude<View, 'home'>, string> = {
   notifications: 'Notifications',
   appearance: 'Appearance & interaction',
   privacy: 'Privacy & account controls',
-  about: 'About & Legal',
 };
 
 function externalLink(value: unknown) {
@@ -58,9 +61,10 @@ function externalLink(value: unknown) {
 const privacyPolicyUrl = externalLink(import.meta.env.VITE_PRIVACY_POLICY_URL);
 const termsUrl = externalLink(import.meta.env.VITE_TERMS_URL);
 
-function SettingsRow({ title, detail, badge, onClick }: { title: string; detail: string; badge?: string; onClick: () => void }) {
+function SettingsRow({ icon, title, detail, badge, onClick }: { icon: ReactNode; title: string; detail: string; badge?: string; onClick: () => void }) {
   return (
     <button type="button" className="settings-row" onClick={onClick}>
+      <span className="settings-row-icon" aria-hidden="true">{icon}</span>
       <span className="settings-row-copy">
         <span className="settings-row-title">
           <strong>{title}</strong>
@@ -218,6 +222,8 @@ export default function AccountSections({
   onSignOut,
   onAccountDeleted,
   onDetailChange,
+  onBackHome,
+  onOpenTrust,
 }: {
   email: string;
   userId: string;
@@ -234,13 +240,35 @@ export default function AccountSections({
   onSignOut: () => Promise<boolean>;
   onAccountDeleted: () => void;
   onDetailChange?: (detail: boolean) => void;
+  onBackHome: () => void;
+  onOpenTrust: () => void;
 }) {
   const [view, setView] = useState<View>(() =>
     initialTab === 'verification' || initialTab === 'security' ? initialTab : 'home');
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [premiumPlan, setPremiumPlan] = useState(false);
   const signOutDialog = useRef<HTMLDialogElement>(null);
+
+  // The plan badge reflects the server entitlement only; it never renders for a
+  // free, expired or unknown plan while the status is loading or failing.
+  useEffect(() => {
+    if (view !== 'home') return;
+    let active = true;
+    fetchBillingStatus()
+      .then((status) => { if (active) setPremiumPlan(status.tier === 'premium' && status.status === 'active'); })
+      .catch(() => { if (active) setPremiumPlan(false); });
+    return () => { active = false; };
+  }, [view]);
+
+  const matchesSearch = (title: string, detail: string) => {
+    const query = searchQuery.trim().toLocaleLowerCase();
+    if (!query) return true;
+    return `${title} ${detail}`.toLocaleLowerCase().includes(query);
+  };
 
   useEffect(() => {
     setView(initialTab === 'verification' || initialTab === 'security' ? initialTab : 'home');
@@ -341,50 +369,115 @@ export default function AccountSections({
           </>
         )}
         {view === 'privacy' && <><div className="settings-embedded-control">{screenshots}</div>{contacts}</>}
-        {view === 'about' && legalRows}
       </section>
     );
   }
 
+  const accountRows = [
+    { icon: <UserRound size={17} strokeWidth={1.9} />, title: 'Edit profile', detail: 'Photo, username, about and visibility.', view: 'profile' as View },
+    { icon: <KeyRound size={17} strokeWidth={1.9} />, title: 'Change password', detail: 'Choose a new password for your account.', view: 'password' as View },
+    { icon: <BadgeCheck size={17} strokeWidth={1.9} />, title: 'Verification', detail: 'View your identity and student verification.', view: 'verification' as View },
+    { icon: <LockKeyhole size={17} strokeWidth={1.9} />, title: 'Security', detail: 'Manage two-step verification.', view: 'security' as View },
+  ];
+  const preferenceRows = [
+    { icon: <Bell size={17} strokeWidth={1.9} />, title: 'Notifications', detail: 'Choose which alerts you receive.', view: 'notifications' as View },
+    { icon: <Sparkles size={17} strokeWidth={1.9} />, title: 'Appearance & interaction', detail: 'Theme and touch feedback.', view: 'appearance' as View },
+  ];
+  const audienceRows = [
+    { icon: <Eye size={17} strokeWidth={1.9} />, title: 'Profile visibility', detail: 'Choose who sees each profile detail.', view: 'profile' as View },
+    { icon: <ShieldCheck size={17} strokeWidth={1.9} />, title: 'Privacy & account controls', detail: 'Screen privacy and account data.', view: 'privacy' as View },
+  ];
+  const informationRows = [
+    { icon: <Contact size={17} strokeWidth={1.9} />, title: 'Contact & account data', detail: 'Contact sharing and privacy requests.', view: 'privacy' as View },
+  ];
+  const visibleRows = <T extends { title: string; detail: string; view: View }>(rows: T[]) =>
+    rows.filter((row) => matchesSearch(row.title, row.detail));
+  const visibleAccount = visibleRows(accountRows);
+  const visiblePreferences = visibleRows(preferenceRows);
+  const visibleAudience = visibleRows(audienceRows);
+  const visibleBilling = matchesSearch('Plan & Billing', 'Compare Basic, Plus and Premium.')
+    ? [{ icon: <CreditCard size={17} strokeWidth={1.9} />, title: 'Plan & Billing', detail: 'Compare Basic, Plus and Premium.', view: 'billing' as View }]
+    : [];
+  const visibleInformation = visibleRows(informationRows);
+  const settingsSearchActive = searchQuery.trim().length > 0;
+  const noSettingsMatch = settingsSearchActive
+    && visibleAccount.length === 0 && visiblePreferences.length === 0 && visibleAudience.length === 0
+    && visibleBilling.length === 0 && visibleInformation.length === 0;
+
   return (
     <section className="settings-page" aria-label="Settings">
-      <section className="settings-group" aria-labelledby="settings-account-title">
-        <header className="settings-group-heading">
-          <h2 id="settings-account-title">Account / Profile</h2>
-          <p>{email ? `Signed in as ${email}` : 'Manage your account details and access.'}</p>
-        </header>
-        <div className="settings-row-list">
-          <SettingsRow title="Edit profile" detail="Photo, username, about and visibility." onClick={() => navigate('profile')} />
-          <SettingsRow title="Change password" detail="Choose a new password for your account." onClick={() => navigate('password')} />
-          <SettingsRow title="Verification" detail="View your identity and student verification." onClick={() => navigate('verification')} />
-          <SettingsRow title="Plan & Billing" detail="Compare Basic, Plus and Premium." badge="Premium" onClick={() => navigate('billing')} />
-          <SettingsRow title="Security" detail="Manage two-step verification." onClick={() => navigate('security')} />
+      <header className="settings-home-header">
+        <button type="button" className="settings-back" onClick={onBackHome} aria-label="Back to Home">
+          <ArrowLeft size={18} aria-hidden="true" />
+        </button>
+        <h1 id="page-title" tabIndex={-1}>Settings & privacy</h1>
+        <button type="button" className="icon-button settings-search-toggle" aria-label={searchOpen ? 'Close settings search' : 'Search settings'}
+          aria-expanded={searchOpen} onClick={() => { setSearchOpen(open => !open); if (searchOpen) setSearchQuery(''); }}>
+          {searchOpen ? <X size={18} aria-hidden="true" /> : <Search size={18} aria-hidden="true" />}
+        </button>
+      </header>
+      {searchOpen && (
+        <div className="settings-search">
+          <Search size={16} aria-hidden="true" />
+          <input type="search" aria-label="Search settings" placeholder="Search settings" value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)} />
         </div>
-      </section>
+      )}
+      {noSettingsMatch && <p className="settings-empty" role="status">No matching settings.</p>}
 
-      <section className="settings-group" aria-labelledby="settings-notifications-title">
-        <header className="settings-group-heading"><h2 id="settings-notifications-title">Notifications</h2></header>
-        <div className="settings-row-list">
-          <SettingsRow title="Notifications" detail="Choose which alerts you receive." onClick={() => navigate('notifications')} />
-        </div>
-      </section>
+      {visibleAccount.length > 0 && (
+        <section className="settings-group" aria-labelledby="settings-account-title">
+          <header className="settings-group-heading"><h2 id="settings-account-title">Account</h2></header>
+          <div className="settings-row-list">
+            {visibleAccount.map(row => <SettingsRow key={row.title} icon={row.icon} title={row.title} detail={row.detail} onClick={() => navigate(row.view)} />)}
+          </div>
+        </section>
+      )}
 
-      <section className="settings-group" aria-labelledby="settings-appearance-title">
-        <header className="settings-group-heading"><h2 id="settings-appearance-title">Appearance & interaction</h2></header>
-        <div className="settings-row-list">
-          <SettingsRow title="Appearance & interaction" detail="Theme and touch feedback." onClick={() => navigate('appearance')} />
-        </div>
-      </section>
+      {visiblePreferences.length > 0 && (
+        <section className="settings-group" aria-labelledby="settings-preferences-title">
+          <header className="settings-group-heading"><h2 id="settings-preferences-title">Preferences</h2></header>
+          <div className="settings-row-list">
+            {visiblePreferences.map(row => <SettingsRow key={row.title} icon={row.icon} title={row.title} detail={row.detail} onClick={() => navigate(row.view)} />)}
+          </div>
+        </section>
+      )}
 
-      <section className="settings-group" aria-labelledby="settings-privacy-title">
-        <header className="settings-group-heading"><h2 id="settings-privacy-title">Privacy & account controls</h2></header>
-        <div className="settings-row-list">
-          <SettingsRow title="Privacy & account controls" detail="Screen privacy and contact sharing." onClick={() => navigate('privacy')} />
-        </div>
-      </section>
+      {visibleAudience.length > 0 && (
+        <section className="settings-group" aria-labelledby="settings-audience-title">
+          <header className="settings-group-heading"><h2 id="settings-audience-title">Audience & visibility</h2></header>
+          <div className="settings-row-list">
+            {visibleAudience.map(row => <SettingsRow key={row.title} icon={row.icon} title={row.title} detail={row.detail} onClick={() => navigate(row.view)} />)}
+          </div>
+        </section>
+      )}
 
-      <section className="settings-group" aria-labelledby="settings-about-title">
-        <header className="settings-group-heading"><h2 id="settings-about-title">About & Legal</h2></header>
+      {visibleBilling.length > 0 && (
+        <section className="settings-group" aria-labelledby="settings-payments-title">
+          <header className="settings-group-heading"><h2 id="settings-payments-title">Payments & rewards</h2></header>
+          <div className="settings-row-list">
+            <SettingsRow icon={<CreditCard size={17} strokeWidth={1.9} />} title="Plan & Billing" detail="Compare Basic, Plus and Premium."
+              badge={premiumPlan ? 'Premium' : undefined} onClick={() => navigate('billing')} />
+          </div>
+        </section>
+      )}
+
+      {visibleInformation.length > 0 && (
+        <section className="settings-group" aria-labelledby="settings-information-title">
+          <header className="settings-group-heading"><h2 id="settings-information-title">Your information</h2></header>
+          <div className="settings-row-list">
+            {visibleInformation.map(row => <SettingsRow key={row.title} icon={row.icon} title={row.title} detail={row.detail} onClick={() => navigate(row.view)} />)}
+          </div>
+        </section>
+      )}
+
+      <section className="settings-group" aria-labelledby="settings-legal-title">
+        <header className="settings-group-heading"><h2 id="settings-legal-title">Community standards & legal</h2></header>
+        {matchesSearch('Community standards', 'Rules for safe, respectful use.') && (
+          <div className="settings-row-list">
+            <SettingsRow icon={<HeartHandshake size={17} strokeWidth={1.9} />} title="Community standards" detail="Rules for safe, respectful use." onClick={onOpenTrust} />
+          </div>
+        )}
         {legalRows}
       </section>
 

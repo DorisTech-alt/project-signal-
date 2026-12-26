@@ -55,7 +55,11 @@ export type RpcClient = {
 };
 
 const OFFLINE_MESSAGE = "You're offline. Check your connection and try again.";
-const REDEEM_FALLBACK = "We couldn't redeem that invite code. Check the code and try again.";
+// One honest, non-technical message for every rejected invite code. Internal
+// codes stay on the error object so callers can still branch on the reason.
+export const INVITE_FAILURE_MESSAGE = "That invite code didn't work. Check and try again.";
+export const INVITE_SUCCESS_MESSAGE = 'Your Early Supporter perks are active.';
+const REDEEM_FALLBACK = INVITE_FAILURE_MESSAGE;
 const STATUS_FALLBACK = "Couldn't load your early access status. Check your connection and try again.";
 const APPLY_FALLBACK = "Couldn't check your early access grants. Please try again.";
 const privilegeKeys: EarlyAccessPrivilege[] = ['early_supporter', 'priority_verification', 'plus_trial_days', 'boost_credit'];
@@ -175,11 +179,11 @@ function mapServerError(cause: unknown, fallback: string): EarlyAccessError {
     return new EarlyAccessError('offline', OFFLINE_MESSAGE);
   }
   const rules: Array<[string, EarlyAccessErrorCode, string]> = [
-    ['invite_code_expired', 'invite_code_expired', 'This invite code has expired.'],
-    ['invite_email_mismatch', 'invite_email_mismatch', 'This invite code is for a different email address. Sign in with the matching account or use another code.'],
-    ['invite_already_redeemed', 'invite_already_redeemed', 'This invite code has already been used.'],
-    ['invite_code_unavailable', 'invite_code_unavailable', 'This invite code is not valid. Check the code and try again.'],
-    ['invalid_invite_code', 'invalid_invite_code', 'Invite codes must be 6 to 40 characters.'],
+    ['invite_code_expired', 'invite_code_expired', INVITE_FAILURE_MESSAGE],
+    ['invite_email_mismatch', 'invite_email_mismatch', INVITE_FAILURE_MESSAGE],
+    ['invite_already_redeemed', 'invite_already_redeemed', INVITE_FAILURE_MESSAGE],
+    ['invite_code_unavailable', 'invite_code_unavailable', INVITE_FAILURE_MESSAGE],
+    ['invalid_invite_code', 'invalid_invite_code', INVITE_FAILURE_MESSAGE],
     ['sign_in_required', 'sign_in_required', 'Sign in to redeem an invite code.'],
     ['account_email_required', 'account_email_required', 'Your account needs an email address before you can redeem an invite code.'],
   ];
@@ -216,7 +220,7 @@ export async function redeemEarlyAccess(rawCode: string, rpc?: RpcClient): Promi
     p_invite_code: normalizeInviteCode(rawCode),
   }, REDEEM_FALLBACK);
   if (!isRecord(data) || data.redeemed !== true || typeof data.privilege_type !== 'string' || !data.privilege_type.trim()) {
-    throw new EarlyAccessError('unconfirmed', "We could not confirm that invite code. Please try again.");
+    throw new EarlyAccessError('unconfirmed', INVITE_FAILURE_MESSAGE);
   }
   return {
     ...normalizeEarlyAccessStatus(data),

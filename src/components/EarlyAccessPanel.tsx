@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BadgeCheck, Check, WifiOff } from 'lucide-react';
 import {
   EarlyAccessError,
+  INVITE_FAILURE_MESSAGE,
+  INVITE_SUCCESS_MESSAGE,
   fetchMyEarlyAccessStatus,
   inviteCodeError,
   normalizeInviteCode,
@@ -116,12 +118,12 @@ export default function EarlyAccessPanel() {
       setStatus(result);
       setCode('');
       setOffline(false);
-      setRedeemMessage('Invite code redeemed. Your Early Access perks are now on your account.');
+      setRedeemMessage(INVITE_SUCCESS_MESSAGE);
       window.dispatchEvent(new Event('signal:early-access-updated'));
     } catch (cause) {
       if (!mounted.current) return;
       if (cause instanceof EarlyAccessError && cause.code === 'offline') setOffline(true);
-      setRedeemError(cause instanceof EarlyAccessError ? cause.message : "We couldn't redeem that invite code. Check the code and try again.");
+      setRedeemError(cause instanceof EarlyAccessError ? cause.message : INVITE_FAILURE_MESSAGE);
     } finally {
       if (mounted.current) setRedeemBusy(false);
     }
