@@ -5,6 +5,8 @@
 - **Audit baseline:** `8fbdc40` (`main` before the Android lint fix and this report)
 - **Android lint fix commit:** `f5d7eda`
 - **Android CI verification:** Run `51938194103` on `f5d7eda` — passed (debug APK lint/build, browser tests, regression checks, artifact upload)
+- **Profile avatar / Settings / sponsor & staff cleanup commits:** `89feea4` (private `profile-photos` storage, server-side profile save, migration `20261226020000`) and `8fc7cb5` (grouped Settings & privacy, APK admin/moderator tooling removal, sponsor country tabs, unified Early Access invite copy, Preview label removal)
+- **Android CI verification for `8fc7cb5`:** Run `51989265636` attempt 2 — passed (debug APK lint/build `lintDebug testDebugUnitTest assembleDebug`, all browser tests, regression checks, artifact `project-signal-android-272` uploaded). Attempt 1 failed once at the Gradle step on transient infrastructure; the unchanged-source rerun passed. The uploaded debug APK's bundled assets were inspected and contain no sponsor setup tooling, `admin_notice`, or `Preview`/`auth-release` labels.
 - **App/package version:** `0.6.19` (`versionCode 619`)
 - **Product specification used:** `docs/PRODUCT-SPECIFICATION-v1.0.md`
 
@@ -79,7 +81,7 @@ What was **not** possible in this environment:
 | 15 | Messaging and notifications | **NEEDS CONFIG** | In-app messaging/inbox implemented and fixture-tested; FCM secret and `google-services.json` not configured, so native push is unavailable. |
 | 16 | Privacy, reporting and safety controls | **NEEDS CONFIG** | Report/block, consent, privacy requests, screenshot protection, inactivity lock and RLS/grants checks exist; authenticated live UAT pending. |
 | 17 | Landing website | **PARTIAL** | Builds and passes release checks; waitlist backend works; deployment not confirmed in Vercel; some advertised features do not exist. |
-| 18 | Android host / APK / release | **PARTIAL / NEEDS CONFIG** | Capacitor host and native plugins exist; debug lint/build passes in CI (`51938194103`); no signed APK/AAB and no release signing secrets. |
+| 18 | Android host / APK / release | **PARTIAL / NEEDS CONFIG** | Capacitor host and native plugins exist; debug lint/build passes in CI (`51938194103`, re-verified on `8fc7cb5` via run `51989265636`); bundled APK contains no sponsor setup, staff tooling or Preview labels; no signed APK/AAB and no release signing secrets. |
 | 19 | Backend, database and deployment docs | **NEEDS CONFIG** | Deployed and live reads pass; web CORS origins, SMTP, FCM and operator credentials missing; deployment doc updated in this pass. |
 
 ---
