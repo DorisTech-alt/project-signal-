@@ -45,6 +45,7 @@ releaseModules();await page.locator('#boot-splash').waitFor({state:'detached'});
 await page.getByLabel('Email address',{exact:true}).fill(user.email);await page.getByLabel('Password',{exact:true}).fill('correct-password');await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.getByRole('heading',{name:'Home',exact:true}).waitFor();assert.equal(await page.evaluate(()=>location.hash),'#home','Successful login lands on Home');assert.equal(await page.getByRole('heading',{name:'Settings & privacy',exact:true}).count(),0,'Successful login must not land in Settings');
 for(let attempt=0;attempt<10;attempt++){await page.locator('.profile-button').evaluate(button=>button.click());await page.waitForTimeout(60);if(await page.getByRole('heading',{name:'Settings & privacy',exact:true}).first().isVisible().catch(()=>false))break;}await page.getByRole('heading',{name:'Settings & privacy',exact:true}).waitFor();
 assert.deepEqual(await page.locator('.settings-group-heading h2').allTextContents(),['Account','Preferences','Audience & visibility','Payments & rewards','Your information','Community standards & legal']);
+await page.locator('.profile-button > span').waitFor();assert.equal(await page.locator('.profile-button img').count(),0,'The top bar shows initials while no profile photo exists');
 assert.equal(await page.getByText('Unavailable',{exact:true}).count(),0,'Settings rows must not show raw unavailable values');assert.equal(await page.getByText('Not linked yet',{exact:true}).count(),2,'Unconfigured legal links are honestly labelled');
 assert.equal(await page.locator('.settings-plan-badge').count(),0,'A free plan must never show a Premium badge');
 assert.equal(await page.locator('.settings-row-icon').count(),11,'Every grouped settings row has an outline icon');
@@ -61,6 +62,10 @@ const safeLayout=await page.evaluate(()=>{
 });
 assert.ok(safeLayout&&safeLayout.topbarPaddingTop>=27.5&&safeLayout.topbarHeight>=54+27.5&&safeLayout.headingPosition==='sticky'&&Math.abs(safeLayout.headingTop-safeLayout.topbarHeight)<=1&&safeLayout.headingInset>=-1,`Settings sub-page must respect injected Android safe-area insets: ${JSON.stringify(safeLayout)}`);
 await page.evaluate(()=>document.documentElement.style.removeProperty('--safe-area-inset-top'));
+await page.evaluate(()=>document.documentElement.style.setProperty('--safe-area-inset-bottom','20px'));
+const navPad=await page.evaluate(()=>{const nav=document.querySelector('.mobile-nav');return nav?parseFloat(getComputedStyle(nav).paddingBottom):0;});
+assert.ok(navPad>=25.5,`Bottom navigation must respect the injected bottom safe-area inset: ${navPad}`);
+await page.evaluate(()=>document.documentElement.style.removeProperty('--safe-area-inset-bottom'));
 await page.getByRole('button',{name:'Back to Settings',exact:true}).click();await page.getByRole('heading',{name:'Settings & privacy',exact:true}).waitFor();
 await page.locator('.settings-row').filter({hasText:'Edit profile'}).click();await page.getByLabel('Full name',{exact:true}).waitFor();
 const profileText=await page.locator('.profile-editor').innerText();for(const retired of ['Retry','Choose a photo destination.','Upload photo','Display name'])assert.equal(profileText.includes(retired),false,`Retired profile copy must not appear: ${retired}`);
@@ -68,6 +73,7 @@ await page.locator('.profile-editor-avatar').getByText('TE',{exact:true}).waitFo
 await page.locator('.profile-editor-file').getByText('Change photo',{exact:true}).waitFor();
 await page.locator('input[type="file"]').setInputFiles({name:'avatar.png',mimeType:'image/png',buffer:Buffer.from(photoUrl.split(',')[1],'base64')});
 await page.getByText('Profile photo saved.',{exact:true}).waitFor();await page.locator('.profile-editor-avatar img').waitFor();assert.equal(uploadedPhoto,true,'Profile photo uses the private signed upload flow');
+await page.locator('.profile-button img.profile-avatar-img').waitFor({timeout:8000});assert.equal(await page.locator('.profile-button > span').count(),0,'The top bar avatar prefers the uploaded profile photo over initials');
 assert.equal(await page.locator('#profile-username').inputValue(),'test_member');assert.equal(await page.locator('#profile-bio').inputValue(),'Original bio');assert.equal(await page.locator('#profile-school').inputValue(),'Original College');assert.equal(await page.locator('#profile-relationship').inputValue(),'single');assert.equal(await page.locator('#profile-city').inputValue(),'Ikeja');assert.equal(await page.locator('#profile-state').inputValue(),'Lagos');assert.equal(await page.locator('#profile-country').inputValue(),'Nigeria');
 assert.deepEqual(await page.locator('.profile-visibility-row label').allTextContents(),['About','School attended','Relationship status','City / Area','State','Profile photo']);
 assert.deepEqual(await page.locator('.profile-visibility select').first().locator('option').allTextContents(),['Public','Community','Only me']);
@@ -179,6 +185,10 @@ assert.equal(await page.locator('.profile-editor-feedback.success').count(),0,'S
 assert.equal(await page.getByText('This action is unavailable. Check permissions, membership, attachment and conversation status.',{exact:false}).count(),0,'Raw backend error text must never reach the screen');
 failProfileSave=false;
 brokenPhoto=true;
+await page.evaluate(()=>window.dispatchEvent(new Event('signal:profile-photo-updated')));
+for(let attempt=0;attempt<40;attempt++){await page.waitForTimeout(50);if(await page.locator('.profile-button img').count()===0)break;}
+assert.equal(await page.locator('.profile-button img').count(),0,'A broken avatar photo falls back to initials in the top bar');
+assert.equal(await page.locator('.profile-button > span').count(),1,'Initials remain visible when the avatar photo cannot load');
 await page.getByRole('button',{name:'Back to Settings',exact:true}).click();await page.getByRole('heading',{name:'Settings & privacy',exact:true}).waitFor();
 await page.locator('.settings-row').filter({hasText:'Edit profile'}).click();
 await page.locator('.profile-editor-avatar').getByText('TE',{exact:true}).waitFor();

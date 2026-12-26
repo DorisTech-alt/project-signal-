@@ -219,6 +219,8 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
       await uploadProfilePhoto(file, userId);
       replacePhotoUrl(await fetchProfilePhoto() ?? URL.createObjectURL(file));
       setDetails(current => current ? { ...current, hasPhoto: true } : current);
+      // The top-bar avatar refreshes from the server after a successful upload.
+      window.dispatchEvent(new Event('signal:profile-photo-updated'));
       setFeedback({ tone: 'success', text: 'Profile photo saved.' });
     } catch (cause) {
       replacePhotoUrl(null);

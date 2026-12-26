@@ -32,6 +32,7 @@ import { deviceAccess } from './lib/deviceAccess';
 import { fetchPublicNeedSummaries, fetchPublicProposals, type PublicNeedSummary, type PublicProposal } from './services/publicFeed';
 import { setProposalInterest } from './services/proposalApi';
 import { INVITE_SUCCESS_MESSAGE, applyEarlyAccessForCurrentUser } from './services/earlyAccessApi';
+import { fetchProfilePhoto } from './services/profileApi';
 import { getContactConsentStatus, readPrivateContactDetails, savePrivateContactDetails, setContactConsent, type ContactConsentStatus, type ContactScope, type PrivateContactDetails } from './services/contactApi';
 import { submitReport, type ReportReasonCode } from './services/reportApi';
 import { fetchOwnedProviderProposals, getConsentedContact, type ConsentedContact, type OwnedProviderProposal } from './services/providerApi';
@@ -86,6 +87,7 @@ function App() {
   const [screen, setScreen] = useState<Screen>(readInitialScreen);
   const [accountTab, setAccountTab] = useState<'profile' | 'security' | 'verification'>('profile');
   const [, setAccountDetail] = useState(false);
+  const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
   const [privacyRequestType, setPrivacyRequestType] = useState<PrivacyRequestType>('access');
   const [introductionOpen, setIntroductionOpen] = useState(() => !hasSeenIntroduction());
   const [replayingIntroduction, setReplayingIntroduction] = useState(false);
@@ -107,6 +109,20 @@ function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [socialTarget, setSocialTarget] = useState<{type:'profile'|'post';id:string}|null>(null);
   const [authLoading, setAuthLoading] = useState(Boolean(supabase));
+  // The top-bar avatar prefers the uploaded profile photo and falls back to
+  // initials only when no photo exists or the signed photo fails to load.
+  useEffect(() => {
+    if (!currentUser) { setProfilePhotoUrl(''); return; }
+    let active = true;
+    const loadPhoto = () => {
+      fetchProfilePhoto()
+        .then((url) => { if (active) setProfilePhotoUrl(url ?? ''); })
+        .catch(() => { if (active) setProfilePhotoUrl(''); });
+    };
+    loadPhoto();
+    window.addEventListener('signal:profile-photo-updated', loadPhoto);
+    return () => { active = false; window.removeEventListener('signal:profile-photo-updated', loadPhoto); };
+  }, [currentUser?.id]);
   const [helpOpen,setHelpOpen]=useState(false);
   const [helpTopic,setHelpTopic]=useState<string|undefined>();
   const updateMobileMenu = (open: boolean) => {
@@ -368,7 +384,7 @@ function App() {
           </button>
           <div className="topbar-actions">
             <button type="button" className="icon-button" onClick={()=>navTo('notifications')} aria-label="Open notifications"><Bell size={18}/></button>
-            <button type="button" className="profile-button" onClick={() => navTo('account')} aria-label="Open account and sign-in">{currentUser?.email ? <span>{currentUser.email.slice(0, 2).toUpperCase()}</span> : <UserRound size={18} aria-hidden="true" />}<ChevronDown className="profile-chevron" size={13} aria-hidden="true" /></button>
+            <button type="button" className="profile-button" onClick={() => navTo('account')} aria-label="Open account and sign-in">{profilePhotoUrl ? <img className="profile-avatar-img" src={profilePhotoUrl} alt="" onError={() => setProfilePhotoUrl('')} /> : currentUser?.email ? <span>{currentUser.email.slice(0, 2).toUpperCase()}</span> : <UserRound size={18} aria-hidden="true" />}<ChevronDown className="profile-chevron" size={13} aria-hidden="true" /></button>
             <button ref={menuButtonRef} type="button" className="icon-button menu-button" onClick={toggleMobileMenu} aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileMenuOpen} aria-controls="primary-navigation">{mobileMenuOpen ? <X size={19} /> : <Menu size={19} />}</button>
           </div>
         </header>

@@ -404,6 +404,7 @@ assert.ok(settingsBrowser.includes('Change photo') && settingsBrowser.includes('
 for (const marker of ['takePhoto','chooseFromGallery','CameraResultType.Uri','saveToGallery: false','targetWidth','targetHeight','OS-PLUG-CAMR-0003','OS-PLUG-CAMR-0005','OS-PLUG-CAMR-0006','OS-PLUG-CAMR-0007','OS-PLUG-CAMR-0013','OS-PLUG-CAMR-0020']) assert.ok(profilePhoto.includes(marker), `Missing native profile photo picker marker: ${marker}`);
 assert.ok(profileEditor.includes('Photo not changed.') && profileEditor.includes('Camera permission is needed to take a photo.') && profileEditor.includes('onError={() => setPhotoPreviewFailed(true)}') && profileEditor.includes('PROFILE_SAVE_ERROR'), 'Profile photo flow must handle cancel/denied cleanly, fall back to initials on broken images and use one friendly save error.');
 assert.ok(profileApi.includes("PROFILE_SAVE_ERROR = \"Couldn't save your changes. Try again.\"") && !profileApi.includes('body.error') && profileApi.includes('actionError'), 'Profile saves must never surface raw backend error text.');
+assert.ok(app.includes('profile-avatar-img') && app.includes("signal:profile-photo-updated") && app.includes('fetchProfilePhoto') && profileEditor.includes("signal:profile-photo-updated"), 'The top-bar avatar must prefer the uploaded profile photo, refresh after uploads and fall back to initials only when no photo exists.');
 for (const marker of [
   'create table public.private_profile_locations',
   'revoke all on public.private_profile_locations from public,anon,authenticated',
