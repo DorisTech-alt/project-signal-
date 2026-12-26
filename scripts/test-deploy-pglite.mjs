@@ -21,7 +21,7 @@ await db.exec(`create role anon; create role authenticated; create role service_
 const recorded = ['20261018221340','20261018221342','20261018221344','20261018221356','20261018222215','20261018223425','20261018233355','20261018233417','20261019032619','20261019090623','20261104040507','20261104040517','20261104052014','20261104064037','20261219090000','20261219120000','20261221010000','20261222010000','20261222135153','20261222174706','20261222174714'];
 const files = (await readdir(new URL('../supabase/migrations/', import.meta.url))).filter(f => f.endsWith('.sql')).sort();
 assert.equal(recorded.length, 21);
-assert.equal(files.length, 31);
+assert.equal(files.length, 32);
 for (const file of files) {
   if (!recorded.some(v => file.startsWith(v))) continue;
   const sql = await readFile(new URL('../supabase/migrations/' + file, import.meta.url), 'utf8');
@@ -46,7 +46,7 @@ const logs = [];
 await prepareBackend({ token: 'fixture-token', projectRef: 'gnzjjlwkzouppyrmxtoq', apply: true, queryFn, readFile: path => readFile(new URL('../' + path, import.meta.url), 'utf8'), log: m => logs.push(m) });
 console.log('prepareBackend(apply) completed. Logs:');
 for (const line of logs) console.log('  -', line);
-assert.equal(writes, 10, 'Exactly the ten pending migrations must be applied.');
+assert.equal(writes, 11, 'Exactly the eleven pending migrations must be applied.');
 for (const expected of [
   'KYC submissions, document correction RPCs',
   'Notification category kinds',
@@ -58,6 +58,7 @@ for (const expected of [
   'Sponsor Portal benefactor, support type',
   'Sponsor benefactor types verified',
   'Early Access waitlist, invite redemption, server-side privileges',
+  'Profile avatar storage, private bucket and server-side avatar binding verified.',
 ]) assert.ok(logs.some(line => line.includes(expected)), `Missing deployment log marker: ${expected}`);
 const expectedPending = [
   ['20261222170000', 'kyc_document_correction'],
@@ -70,17 +71,18 @@ const expectedPending = [
   ['20261224050000', 'sponsor_portal_expansion'],
   ['20261225010000', 'early_access_waitlist'],
   ['20261226010000', 'sponsor_benefactor_types'],
+  ['20261226020000', 'profile_avatar_storage'],
 ];
-const { rows: appliedPending } = await db.query(`select version,name from supabase_migrations.schema_migrations where version in ('20261222170000','20261222190000','20261223010000','20261224010000','20261224020000','20261224030000','20261224040000','20261224050000','20261225010000','20261226010000') order by version`);
+const { rows: appliedPending } = await db.query(`select version,name from supabase_migrations.schema_migrations where version in ('20261222170000','20261222190000','20261223010000','20261224010000','20261224020000','20261224030000','20261224040000','20261224050000','20261225010000','20261226010000','20261226020000') order by version`);
 assert.deepEqual(appliedPending.map(r => [r.version, r.name]), expectedPending, 'Pending migrations must be recorded in filename version order.');
 const { rows: allHistory } = await db.query(`select version,name from supabase_migrations.schema_migrations order by version`);
-assert.equal(allHistory.length, 31, 'All 31 packaged migrations must be recorded.');
+assert.equal(allHistory.length, 32, 'All 32 packaged migrations must be recorded.');
 assert.deepEqual(allHistory.map(r => `${r.version}_${r.name}.sql`), files, 'Recorded migration history must match the packaged migration files.');
 
 // 4. Re-run: everything must be recorded now, zero schema changes.
 const second = [];
 await prepareBackend({ token: 'fixture-token', projectRef: 'gnzjjlwkzouppyrmxtoq', apply: true, queryFn, readFile: path => readFile(new URL('../' + path, import.meta.url), 'utf8'), log: m => second.push(m) });
-assert.equal(writes, 10, 'Idempotent rerun must not write schema or history.');
+assert.equal(writes, 11, 'Idempotent rerun must not write schema or history.');
 for (const expected of [
   'KYC document correction migration is already installed',
   'Notification category channels migration is already installed',
@@ -92,6 +94,7 @@ for (const expected of [
   'Sponsor Portal expansion migration is already installed',
   'Sponsor benefactor types migration is already installed',
   'Early access waitlist migration is already installed',
+  'Profile avatar storage migration is already installed',
 ]) assert.ok(second.some(line => line.includes(expected)), `Missing idempotent skip log marker: ${expected}`);
 console.log('Idempotent re-run completed:', second.length, 'log lines, zero additional migration writes.');
 const { rows: buckets } = await db.query(`select id from storage.buckets where id='kyc-documents' and not public and file_size_limit=4194304`);

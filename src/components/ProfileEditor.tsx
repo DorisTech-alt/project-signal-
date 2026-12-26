@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Capacitor } from '@capacitor/core';
 import SettingsToggle from './SettingsToggle';
 import EarlySupporterBadge from './EarlySupporterBadge';
-import { supabase } from '../lib/supabase';
 import {
   currentLocationPermission,
   onAppResume,
@@ -43,6 +42,7 @@ type Feedback = { tone: 'success' | 'error' | 'info'; text: string };
 const LOCATION_ENABLED_COPY = 'Location enabled. Your public profile shows city or area only.';
 const LOCATION_DENIED_COPY = 'Location is off. You can still enter your city manually.';
 const LOCATION_ERROR_COPY = 'Location could not be checked. You can still enter your city manually.';
+const LOCATION_PRIVACY_COPY = 'Your exact location stays private. Your profile only shows your city or area.';
 
 export default function ProfileEditor({ userId, fallbackName = '' }: { userId: string; fallbackName?: string }) {
   const [details, setDetails] = useState<ProfileDetails | null>(null);
@@ -202,15 +202,27 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
     };
   }, []);
 
+  const replacePhotoUrl = (next: string | null) => {
+    setPhotoUrl(current => {
+      if (current && current !== next && current.startsWith('blob:')) URL.revokeObjectURL(current);
+      return next;
+    });
+  };
+
   const handlePhoto = async (file: File | null) => {
     if (!file) return;
     setBusy(true); setFeedback(null);
+    // Show the picked photo immediately while the upload is confirmed.
+    replacePhotoUrl(URL.createObjectURL(file));
+    setPhotoPreviewFailed(false);
     try {
-      await uploadProfilePhoto(file);
-      setPhotoUrl(await fetchProfilePhoto());
+      await uploadProfilePhoto(file, userId);
+      replacePhotoUrl(await fetchProfilePhoto() ?? URL.createObjectURL(file));
       setDetails(current => current ? { ...current, hasPhoto: true } : current);
       setFeedback({ tone: 'success', text: 'Profile photo saved.' });
     } catch (cause) {
+      replacePhotoUrl(null);
+      setDetails(current => current ? { ...current, hasPhoto: false } : current);
       setFeedback({ tone: 'error', text: cause instanceof Error ? cause.message : "Couldn't save your changes. Try again." });
     } finally { setBusy(false); }
   };
@@ -265,15 +277,13 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!supabase || busy) return;
+    if (busy) return;
     setBusy(true); setFeedback(null);
     try {
-      const cleanName = displayName.trim();
-      if (cleanName && cleanName !== (details?.displayName ?? fallbackName)) {
-        const { error: nameError } = await supabase.from('profiles').update({ display_name: cleanName }).eq('id', userId).select('id').maybeSingle();
-        if (nameError) throw new Error('Your full name could not be saved. Try again.');
-      }
+      // The full name is saved through the same server-side profile RPC as the
+      // other fields; direct table writes are not allowed for browser roles.
       const saved = await saveProfileDetails({
+        displayName: displayName.trim() || null,
         username: username.trim() || null,
         bio: bio.trim() || null,
         schoolAttended: schoolAttended.trim() || null,
@@ -327,7 +337,7 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
       <div className="profile-editor-field"><label htmlFor="profile-state">State</label><input id="profile-state" type="text" maxLength={60} value={stateName} disabled={busy} onChange={event => setStateName(event.target.value)} placeholder="e.g. Lagos"/></div>
       <div className="profile-editor-field"><label htmlFor="profile-country">Country</label><input id="profile-country" type="text" maxLength={80} required value={country} disabled={busy} onChange={event => setCountry(event.target.value)}/></div>
       <div className="preference-row profile-location-row" data-location-status={locationStatus}>
-        <span><b>Allow Project Signal to use your location</b><small>Coordinates stay private. Your public profile shows city or area only.</small></span>
+        <span><b>Allow Project Signal to use your location</b><small>{LOCATION_PRIVACY_COPY}</small></span>
         <SettingsToggle checked={locationPermission} disabled={busy || locationChecking} label="Allow Project Signal to use your location" onChange={next => void handleLocationToggle(next)}/>
       </div>
       <div className="profile-visibility" role="group" aria-labelledby="profile-visibility-title">

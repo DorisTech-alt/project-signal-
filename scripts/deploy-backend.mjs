@@ -423,7 +423,7 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   exists(select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='visibility') as visibility_controls,
   to_regclass('public.private_profile_locations') is not null as private_location,
   to_regprocedure('public.get_profile_details(uuid)') is not null as get_profile,
-  to_regprocedure('public.save_profile_details(uuid,text,text,text,text,text,text,text,jsonb,boolean,double precision,double precision)') is not null as save_profile,
+  exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='save_profile_details' and p.pronargs in (12,14)) as save_profile,
   to_regprocedure('public.save_profile_photo(uuid,uuid)') is not null as save_photo,
   exists(select 1 from pg_policies where schemaname='public' and tablename='private_profile_locations' and policyname='verified_device_required' and permissive='RESTRICTIVE') as location_device_gate;`;
  let profileState=(await query(profileStateSql))[0];
@@ -588,6 +588,33 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
  }
  if(!types?.expanded_types||!types.expanded_save||!types.safe_save)throw new Error('Sponsor benefactor types or permissions are incomplete.');
  log('Sponsor benefactor types verified.');
+ const avatarStateSql = `select
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='avatar_url') as avatar_column,
+  to_regprocedure('public.save_profile_avatar(uuid,text)') is not null as save_avatar,
+  to_regprocedure('public.save_profile_details(uuid,text,text,text,text,text,text,text,jsonb,boolean,double precision,double precision,text,text)') is not null as expanded_save,
+  exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='get_profile_details' and pg_get_functiondef(p.oid) like '%avatarUrl%') as avatar_details,
+  (to_regclass('storage.objects') is null or exists(select 1 from storage.buckets where id='profile-photos' and not public and file_size_limit=2097152)) as bucket;`;
+ let avatarState=(await query(avatarStateSql))[0];
+ const avatarRecorded=history.some(m=>m.name==='profile_avatar_storage');
+ // The bucket check is skipped where the embedded test database has no storage
+ // schema, so it is verified after applying but never blocks a clean pre-check.
+ const avatarObjects=['avatar_column','save_avatar','expanded_save','avatar_details'];
+ const avatarAllObjects=[...avatarObjects,'bucket'];
+ if(avatarRecorded){
+  if(!avatarState||!avatarAllObjects.every(key=>avatarState[key]===true))throw new Error('Profile avatar storage migration history exists but its schema or access controls are incomplete. Stop and review.');
+  log('Profile avatar storage migration is already installed; skipping schema changes.');
+ }else{
+  if(avatarState&&avatarObjects.some(key=>avatarState[key]===true))throw new Error('Profile avatar storage objects exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('Profile avatar storage migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261226020000_profile_avatar_storage.sql');
+  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
+  if(schema===sql)throw new Error('Profile avatar storage migration format changed; review it before deploying.');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261226020000','profile_avatar_storage',array[${quote(sql)}]);\ncommit;`);
+  avatarState=(await query(avatarStateSql))[0];
+  if(!avatarState||!avatarAllObjects.every(key=>avatarState[key]===true))throw new Error('Profile avatar storage checks failed. Stop and review deployment before continuing.');
+  log('Profile avatar storage, private bucket and server-side avatar binding verified.');
+ }
  const sponsorGrants=(await query(`select
   has_table_privilege('authenticated','public.sponsor_profiles','SELECT') as browser_profiles,
   has_table_privilege('authenticated','public.sponsor_requests','SELECT') as browser_requests,
@@ -599,9 +626,11 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
  log('Sponsor profiles, contribution requests and review entry points remain server-only.');
  const profileGrants=(await query(`select
   has_table_privilege('authenticated','public.private_profile_locations','SELECT') as browser_location,
-  has_function_privilege('authenticated','public.save_profile_details(uuid,text,text,text,text,text,text,text,jsonb,boolean,double precision,double precision)','EXECUTE') as browser_save,
-  has_column_privilege('authenticated','public.profiles','photo_object_path','SELECT') as browser_photo_path;`))[0];
- if(!profileGrants||['browser_location','browser_save','browser_photo_path'].some(key=>profileGrants[key]!==false))throw new Error('Unexpected browser access to private profile location or profile RPCs. Stop and review.');
+  exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='save_profile_details' and has_function_privilege('authenticated',p.oid,'EXECUTE')) as browser_save,
+  has_function_privilege('authenticated','public.save_profile_avatar(uuid,text)','EXECUTE') as browser_avatar,
+  has_column_privilege('authenticated','public.profiles','photo_object_path','SELECT') as browser_photo_path,
+  has_column_privilege('authenticated','public.profiles','avatar_url','SELECT') as browser_avatar_path;`))[0];
+ if(!profileGrants||['browser_location','browser_save','browser_avatar','browser_photo_path','browser_avatar_path'].some(key=>profileGrants[key]!==false))throw new Error('Unexpected browser access to private profile location or profile RPCs. Stop and review.');
  return {ready:true};
 }
 if(import.meta.main){try{await prepareBackend({token:Deno.env.get('SUPABASE_ACCESS_TOKEN'),projectRef:Deno.env.get('SUPABASE_PROJECT_REF'),apply:Deno.args.includes('--apply')});}catch(error){console.error(error instanceof Error?error.message:'Backend preparation failed.');Deno.exit(1);}}

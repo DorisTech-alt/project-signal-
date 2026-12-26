@@ -1,8 +1,12 @@
 import { feedback } from '../lib/feedback';
 import { supabase } from '../lib/supabase';
-import { MessagingError, uploadAppPhoto } from './messagingApi';
 
 export const PROFILE_SAVE_ERROR = "Couldn't save your changes. Try again.";
+const PHOTO_TYPE_EXTENSIONS: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
 
 export type ProfileVisibility = 'public' | 'community' | 'only_me';
 export type RelationshipStatus = 'single' | 'in_a_relationship' | 'engaged' | 'married' | 'prefer_not_to_say';
@@ -52,6 +56,7 @@ export async function fetchProfileDetails(): Promise<ProfileDetails> {
 }
 
 export async function saveProfileDetails(payload: {
+  displayName: string | null;
   username: string | null; bio: string | null; schoolAttended: string | null;
   relationshipStatus: RelationshipStatus | null; city: string | null;
   stateName: string | null; country: string; visibility: Record<string, ProfileVisibility>;
@@ -62,18 +67,24 @@ export async function saveProfileDetails(payload: {
   return normalizeProfileDetails(result.data, fallbackEarlySupporter);
 }
 
-export async function uploadProfilePhoto(file: File): Promise<void> {
+export async function uploadProfilePhoto(file: File, userId: string): Promise<void> {
   if (!supabase) throw new Error('Online services are unavailable.');
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size < 1 || file.size > 2097152) {
+  const extension = PHOTO_TYPE_EXTENSIONS[file.type];
+  if (!extension || file.size < 1 || file.size > 2097152) {
     throw new Error('Choose a JPEG, PNG or WebP photo up to 2 MB.');
   }
   try {
-    const photoId = await uploadAppPhoto(file, { purpose: 'profile' });
-    await profileAction<{ data: { saved: boolean } }>({ action: 'save_profile_photo', photoId }, PROFILE_SAVE_ERROR);
+    // Upload straight into the caller's private folder; the server then binds the
+    // object path to the profile after confirming ownership.
+    const objectPath = `${userId}/${crypto.randomUUID()}.${extension}`;
+    const { error } = await supabase.storage
+      .from('profile-photos')
+      .upload(objectPath, file, { contentType: file.type, upsert: false });
+    if (error) throw new Error(PROFILE_SAVE_ERROR);
+    await profileAction<{ data: { saved: boolean } }>({ action: 'save_profile_avatar', avatarPath: objectPath }, PROFILE_SAVE_ERROR);
     feedback('success');
   } catch (cause) {
-    // Keep the honest rate-limit copy; everything else becomes one friendly save error.
-    if (cause instanceof MessagingError && cause.retryAfter > 0) throw cause;
+    // Keep one honest save error instead of raw storage or backend text.
     if (cause instanceof Error && cause.message === PROFILE_SAVE_ERROR) throw cause;
     throw new Error(PROFILE_SAVE_ERROR);
   }
