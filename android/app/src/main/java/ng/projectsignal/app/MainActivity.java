@@ -4,10 +4,14 @@ import android.app.Activity;
 import android.content.Context;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.view.Window;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 import java.util.Arrays;
 import java.util.Collections;
@@ -30,17 +34,24 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ScreenshotPlugin.class);
         registerPlugin(NotificationSettingsPlugin.class);
         super.onCreate(savedInstanceState);
-        int launchBackground = getColor(R.color.signal_background);
+        // The product UI is a light surface, so the system bars match it and draw
+        // dark clock/battery icons. The window draws edge-to-edge on every
+        // supported API level and the content view is padded by the live system
+        // bar insets, which keeps the WebView header, sticky sub-page headers and
+        // bottom navigation clear of the status bar, cutouts and gesture bar.
+        int surface = getColor(R.color.signal_surface);
         Window window = getWindow();
-        window.setStatusBarColor(launchBackground);
-        window.setNavigationBarColor(launchBackground);
+        WindowCompat.setDecorFitsSystemWindows(window, false);
+        window.setStatusBarColor(surface);
+        window.setNavigationBarColor(surface);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.setNavigationBarContrastEnforced(false);
         }
-        WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightStatusBars(false);
-        WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightNavigationBars(false);
-        window.getDecorView().setBackgroundColor(launchBackground);
-        if (getBridge() != null) getBridge().getWebView().setBackgroundColor(launchBackground);
+        WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightStatusBars(true);
+        WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightNavigationBars(true);
+        window.getDecorView().setBackgroundColor(surface);
+        if (getBridge() != null) getBridge().getWebView().setBackgroundColor(surface);
+        applySystemBarInsets(window);
         createNotificationChannels();
 
         // React establishes the current route after the WebView starts.
@@ -52,6 +63,36 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         applyCurrentScreenshotProtection(this);
+    }
+
+    /**
+     * Pads the activity content by the current system bar and display cutout
+     * insets. Returning the insets unchanged keeps keyboard/IME handling with
+     * the platform. On devices where the window does not extend under the bars
+     * the insets are zero, so the padding is a no-op.
+     */
+    private void applySystemBarInsets(Window window) {
+        View decorView = window.getDecorView();
+        ViewCompat.setOnApplyWindowInsetsListener(decorView, (view, windowInsets) -> {
+            int top;
+            int bottom;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Insets bars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+                );
+                top = bars.top;
+                bottom = bars.bottom;
+            } else {
+                top = windowInsets.getSystemWindowInsetTop();
+                bottom = windowInsets.getSystemWindowInsetBottom();
+            }
+            View content = view.findViewById(android.R.id.content);
+            if (content != null) {
+                content.setPadding(content.getPaddingLeft(), top, content.getPaddingRight(), bottom);
+            }
+            return windowInsets;
+        });
+        ViewCompat.requestApplyInsets(decorView);
     }
 
     private void createNotificationChannels() {
