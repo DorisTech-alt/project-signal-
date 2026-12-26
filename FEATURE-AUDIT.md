@@ -1,10 +1,12 @@
 # Project Signal — Feature Audit, Gaps and Handoff
 
-**Audit date:** 26 December 2026  
-**Repository:** `DorisTech-alt/project-signal-`  
-**Audit baseline:** `8fbdc40` (`main` before the Android lint fix and this report)  
-**App/package version:** `0.6.19` (`versionCode 619`)  
-**Product specification used:** `docs/PRODUCT-SPECIFICATION-v1.0.md`
+- **Audit date:** 26 December 2026
+- **Repository:** `DorisTech-alt/project-signal-`
+- **Audit baseline:** `8fbdc40` (`main` before the Android lint fix and this report)
+- **Android lint fix commit:** `f5d7eda`
+- **Android CI verification:** Run `51938194103` on `f5d7eda` — passed (debug APK lint/build, browser tests, regression checks, artifact upload)
+- **App/package version:** `0.6.19` (`versionCode 619`)
+- **Product specification used:** `docs/PRODUCT-SPECIFICATION-v1.0.md`
 
 This document records what actually works, what is implemented but needs deployment or operator configuration, what is partial, and what is advertised but not implemented. It is also the resume point for follow-up work.
 
@@ -22,7 +24,7 @@ What was checked:
 
 What was **not** possible in this environment:
 
-- No Android SDK/emulator locally, so Gradle lint and APK compilation must be verified in GitHub Actions.
+- No Android SDK/emulator locally; Gradle lint and debug APK compilation were verified in GitHub Actions run `51938194103`, while physical-device behavior remains unverified.
 - No dedicated production user or staff credentials, so authenticated live flows (KYC review, moderation, uploads, messaging, payouts, admin actions) were tested only with fixtures/mocked browser tests, not against production data.
 - No production writes were made. The waitlist RPC was probed only with deliberately invalid input so it returned a validation error without inserting a row.
 - No real email delivery, Firebase push delivery, Google Play purchase, or bank/cash payout was exercised.
@@ -40,7 +42,7 @@ What was **not** possible in this environment:
   3. **Billing/purchases are not wired** (`getPlayBillingAdapter()` returns `null`), and several Plus/Premium and landing-page features are advertised but not implemented.
   4. **Email SMTP/templates and Firebase push are not configured**, and Android release signing/APK/AAB has not been produced.
   5. **Early-access `priority_verification` and `boost_credit` are stored/displayed only**; only `early_supporter` badge and `plus_trial_days` entitlement have functional effects.
-- **Android `lintDebug` failure fix is applied locally** (removed API 27/29-only XML attributes from base `values/styles.xml`; configured system bars at runtime with API guards in `MainActivity.java`) and guarded by `scripts/verify-static.mjs`. It needs the pushed CI run to confirm Gradle lint/assemble passes.
+- **Android `lintDebug` failure fixed and verified in CI:** removed API 27/29-only XML attributes from base `values/styles.xml`, configured system bars at runtime with API guards in `MainActivity.java`, and guarded by `scripts/verify-static.mjs`. GitHub Actions run `51938194103` on commit `f5d7eda` passed `Compile and lint debug APK`, all browser tests, regression checks, and artifact upload.
 - **Documentation drift fixed:** `docs/BACKEND-DEPLOYMENT.md` and `supabase/README.md` previously said 29 migrations were applied and that Early Access/sponsor benefactor migrations were pending. Both were updated in this pass (along with the corresponding static-doc assertions) to reflect run `51913990737`, all 31 recorded migrations, and 25 deployed functions.
 
 ---
@@ -77,7 +79,7 @@ What was **not** possible in this environment:
 | 15 | Messaging and notifications | **NEEDS CONFIG** | In-app messaging/inbox implemented and fixture-tested; FCM secret and `google-services.json` not configured, so native push is unavailable. |
 | 16 | Privacy, reporting and safety controls | **NEEDS CONFIG** | Report/block, consent, privacy requests, screenshot protection, inactivity lock and RLS/grants checks exist; authenticated live UAT pending. |
 | 17 | Landing website | **PARTIAL** | Builds and passes release checks; waitlist backend works; deployment not confirmed in Vercel; some advertised features do not exist. |
-| 18 | Android host / APK / release | **PARTIAL / NEEDS CONFIG** | Capacitor host and native plugins exist; debug lint fix pending CI; no signed APK/AAB and no release signing secrets. |
+| 18 | Android host / APK / release | **PARTIAL / NEEDS CONFIG** | Capacitor host and native plugins exist; debug lint/build passes in CI (`51938194103`); no signed APK/AAB and no release signing secrets. |
 | 19 | Backend, database and deployment docs | **NEEDS CONFIG** | Deployed and live reads pass; web CORS origins, SMTP, FCM and operator credentials missing; deployment doc updated in this pass. |
 
 ---
@@ -336,7 +338,7 @@ What was **not** possible in this environment:
   - Removed both attributes from all three styles in `values/styles.xml`.
   - In `MainActivity.onCreate`, set status/navigation bar colors to `signal_background`, set `setNavigationBarContrastEnforced(false)` only when `Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q`, and set light status/navigation bar appearance to `false` via `WindowCompat.getInsetsController(...)`.
   - Added a regression guard in `scripts/verify-static.mjs` rejecting reintroduction of the API-gated XML attributes and requiring the guarded runtime setup.
-- **Remaining verification:** push and confirm the new Android workflow run passes `lintDebug`, `assembleDebug`, and the browser/static steps.
+- **Verified in CI:** GitHub Actions run `51938194103` on commit `f5d7eda` completed successfully in 4m50s. `Compile and lint debug APK`, web asset/portal builds, launch/asset isolation, regression checks, all browser test steps, checksum generation and artifact upload passed. The signed release step was skipped because the run used `release=false` (and signing secrets are not configured); the live-account step was skipped because no dedicated test credentials are configured.
 
 **Release gaps:**
 
@@ -345,7 +347,7 @@ What was **not** possible in this environment:
 - No physical-device UAT for launch/splash, auth, KYC camera uploads, location, share, notification, biometric/unlock, or screenshot protection.
 - `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and `VITE_SPONSOR_SITE_URL` GitHub variables are not set; the app falls back to checked-in public backend config, and the sponsor link falls back to the unresolved sponsor domain.
 
-### 5.18 Backend, database and live deployment — NEEDS CONFIG / DOC DRIFT
+### 5.18 Backend, database and live deployment — NEEDS CONFIG
 
 **Verified live (26 December 2026):**
 
@@ -388,7 +390,8 @@ What was **not** possible in this environment:
 | `scripts/test-deploy-pglite.mjs` | Passed |
 | Browser suite (`tests/browser-*.mjs`, Chromium/Playwright, fixtures) | Passed (22/22 scripts; 10 + 12 batches after a server restart; fixtures only) |
 | Builds: app, `web/admin`, `web/sponsor`, landing | Passed |
-| Android Gradle `lintDebug` / `assembleDebug` | Pending GitHub Actions after push |
+| Android Gradle `lintDebug` / `assembleDebug` | Passed in GitHub Actions run `51938194103` on `f5d7eda` (debug APK built and artifact uploaded) |
+| Android workflow end-to-end (builds, isolation, 21 browser steps, regression checks) | Passed in run `51938194103`; release signing and live-account steps skipped by input/credentials |
 
 **Browser suite coverage note:** browser tests use mocked/fixture backend responses and explicitly avoid creating real accounts/content. They verify UI flows and states, not production data or live credentials.
 
@@ -447,7 +450,7 @@ These items must either be implemented or removed from UI/landing claims before 
 8. **Implement or relabel early-access perks** (`priority_verification`, `boost_credit`) so displayed benefits correspond to actual behavior.
 9. **Resolve cross-platform sponsor KYC dependency** (currently web sponsor portal requires Android app KYC); decide whether to support web KYC or clearly gate/message it.
 10. **Keep deployment/release evidence current:** `docs/BACKEND-DEPLOYMENT.md` was updated in this pass; update release evidence and release notes after the next backend/Android releases.
-11. **Confirm Android CI green after pushing the lint fix** (`lintDebug`, `assembleDebug`, browser and static jobs).
+11. **Android CI confirmed green** in run `51938194103` (`lintDebug`/`assembleDebug`, browser and static jobs); preserve these checks on future changes.
 
 ### P2 — Follow-up quality work
 
