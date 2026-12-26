@@ -6,6 +6,8 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Window;
+import androidx.core.view.WindowCompat;
 import com.getcapacitor.BridgeActivity;
 import java.util.Arrays;
 import java.util.Collections;
@@ -29,7 +31,15 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NotificationSettingsPlugin.class);
         super.onCreate(savedInstanceState);
         int launchBackground = getColor(R.color.signal_background);
-        getWindow().getDecorView().setBackgroundColor(launchBackground);
+        Window window = getWindow();
+        window.setStatusBarColor(launchBackground);
+        window.setNavigationBarColor(launchBackground);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.setNavigationBarContrastEnforced(false);
+        }
+        WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightStatusBars(false);
+        WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightNavigationBars(false);
+        window.getDecorView().setBackgroundColor(launchBackground);
         if (getBridge() != null) getBridge().getWebView().setBackgroundColor(launchBackground);
         createNotificationChannels();
 
