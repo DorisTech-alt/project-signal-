@@ -94,6 +94,21 @@ try {
     assert.ok(layout.documentFits && layout.pageFits && layout.cards === 3, `Billing layout broke at ${width}px: ${JSON.stringify(layout)}`);
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  const compactBilling = await page.evaluate(() => {
+    const size = selector => parseFloat(getComputedStyle(document.querySelector(selector)).fontSize);
+    const pending = document.querySelector('.billing-pending-banner');
+    return {
+      title: size('.settings-detail-heading h2'),
+      current: size('.billing-current-tier'),
+      tier: size('.billing-tier-card:not(.billing-skeleton-card) h3'),
+      price: size('.billing-tier-price'),
+      feature: size('.billing-tier-features li'),
+      interval: size('.billing-interval button'),
+      pendingReadable: Boolean(pending) && parseFloat(getComputedStyle(pending).fontSize) >= 13 && pending.getBoundingClientRect().height < 110,
+    };
+  });
+  assert.ok(compactBilling.title <= 18 && compactBilling.current <= 19 && compactBilling.tier <= 16 && compactBilling.price <= 16 && compactBilling.feature <= 13 && compactBilling.interval <= 13, `Plan & Billing headings and tiers must stay compact: ${JSON.stringify(compactBilling)}`);
+  assert.equal(compactBilling.pendingReadable, true, 'The pending-payment banner stays compact and readable without activating purchases.');
 
   billingStatus = { tier: 'premium', status: 'active', starts_at: new Date().toISOString(), ends_at: '2027-02-15T12:00:00.000Z' };
   await page.getByRole('button', { name: 'Back to Settings', exact: true }).click();

@@ -41,6 +41,11 @@ await context.route('https://localhost/**', route => {
  await page.getByRole('heading',{name:'Yaba Repairs',exact:true}).waitFor();
  await page.getByRole('alert').filter({hasText:'Reviews:'}).waitFor();
  assert.equal(await page.locator('.product-area-hero,.product-area-list').count(),0);
+ assert.equal(await page.locator('.product-section-heading').count(),0,'Local services drops the promo banner card');
+ assert.equal(await page.locator('.product-area-compact-help').count(),1,'Local services keeps a compact Help row');
+ assert.equal(await page.getByText('Find local providers',{exact:true}).count(),0,'Local services promo copy is removed');
+ assert.equal(await page.getByRole('heading',{name:'Approved local services',exact:true}).count(),0,'Local services skips the intro panel heading');
+ assert.equal(await page.getByText('Explore reviewed providers by service and area.',{exact:false}).count(),0,'Local services drops the verbose intro copy');
  await page.getByRole('button',{name:'Help',exact:true}).click();
  const help=page.getByRole('dialog',{name:'Help',exact:true}); await help.waitFor();
  assert.equal(await help.getByText('Browse by service.',{exact:true}).isVisible(),true);

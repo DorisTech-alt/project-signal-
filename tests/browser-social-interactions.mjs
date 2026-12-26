@@ -23,7 +23,7 @@ try{
  const news=[...Array(6)].map((_,index)=>({id:`72000000-0000-4000-8000-00000000000${index+1}`,title:`Fixture news story ${index+1} with a clear headline`,body:'This fixture story has enough context for the news list.',category_key:'Community',source_url:null,status:'published',published_at:date,updated_at:date,retraction_note:null,has_photo:false,audience:'regular'}));
  const campaigns=[...Array(6)].map((_,index)=>({id:`73000000-0000-4000-8000-00000000000${index+1}`,title:`Fixture campaign ${index+1}`,description:'A fixture campaign with enough description.',campaign_type:'survey',eligibility:'Adults only please',evidence_instructions:'Submit survey evidence',reward_kobo:10000,max_participants:10,ends_at:date}));
  const showcase=[...Array(6)].map((_,index)=>({id:`81000000-0000-4000-8000-00000000000${index+1}`,sponsor_name:`Fixture Sponsor ${index+1}`,benefactor_type:'Company',item_title:'Mathematics textbooks',quantity:'40 packs',institution_name:'Ikeja Senior Grammar School',state_name:'Lagos',category:'Books and supplies',support_type:'Textbooks',target_country:'Nigeria',currency:'NGN',estimated_value_kobo:15000000,status:'approved',published_at:date,fulfilled_at:null,has_photo:false}));
- let failLike=false,failFeed=false,emptyFeed=false;
+ let failLike=false,failFeed=false,emptyFeed=false,adultVerified=true;
  let comments=[],reports=[],likeCalls=0,saveCalls=0,commentCalls=[],editCalls=0,deleteCalls=0,muteCalls=0,hideCalls=0;
  await context.route('https://localhost/**',route=>{const p=new URL(route.request().url()).pathname;return route.fulfill({path:path.resolve(root,'.'+(p==='/'?'/index.html':p))});});
  await context.route(`${backend}/**`,async route=>{
@@ -32,7 +32,7 @@ try{
   else if(url.pathname.endsWith('/auth/v1/user'))data=user;
   else if(url.pathname.endsWith('/product-api')){
    if(b.action==='get_account_access')data={data:{roles:['requester'],aal:'aal1'}};
-   else if(b.action==='get_my_age_status')data={data:{adultVerified:true}};
+   else if(b.action==='get_my_age_status')data={data:{adultVerified}};
    else if(b.action==='get_feed_ads')data={data:adPolicy};
    else if(b.action==='set_social_post_like'){likeCalls++;if(failLike){status=503;data={error:'Like failed'};}else data={data:{liked:b.liked,like_count:b.liked?1:0}};}
    else if(b.action==='set_social_post_save'){saveCalls++;data={data:{post_id:b.postId,saved:b.saved}};}
@@ -58,6 +58,37 @@ try{
  await setupAuth(page,'user');
  await navigateTo(page,'social');
  await page.getByRole('button',{name:'Like',exact:true}).first().waitFor();
+
+ // Compact Social header: tabs and actions share one row at every width, and the old footnote is gone.
+ assert.equal(await page.locator('.social-footnote').count(),0,'Social drops the service-listing footnote');
+ assert.equal(await page.getByText('Business updates are separate from reviewed service listings.',{exact:true}).count(),0,'Social footnote copy is removed');
+ for(const width of [320,360,390,1440]){
+  await page.setViewportSize({width,height:844});
+  const toolbar=await page.evaluate(()=>{
+   const bar=document.querySelector('.social-toolbar'),tabs=document.querySelector('.social-feed-tabs'),actions=document.querySelector('.social-toolbar-actions');
+   if(!bar||!tabs||!actions)return null;
+   const barBox=bar.getBoundingClientRect(),tabBox=tabs.getBoundingClientRect(),actionBox=actions.getBoundingClientRect();
+   const buttonHeights=[...actions.querySelectorAll('button')].map(button=>button.getBoundingClientRect().height);
+   return {sameRow:tabBox.right<=actionBox.left+1&&Math.abs((tabBox.top+tabBox.height/2)-(actionBox.top+actionBox.height/2))<=2,toolbarHeight:barBox.height,buttonMax:Math.max(...buttonHeights),fits:barBox.left>=-1&&barBox.right<=innerWidth+1};
+  });
+  assert.ok(toolbar&&toolbar.sameRow&&toolbar.toolbarHeight<=48&&toolbar.buttonMax<=40&&toolbar.fits,`Social toolbar must stay one compact row at ${width}px: ${JSON.stringify(toolbar)}`);
+ }
+ await page.setViewportSize({width:390,height:844});
+
+ // Verification notice renders as a compact inline chip only while unverified.
+ adultVerified=false;
+ await page.getByRole('button',{name:'Refresh social feed'}).click();
+ const notice=page.locator('.social-notice');
+ await notice.waitFor();
+ assert.equal(await notice.textContent(),'Verify your account to post, like, reply or follow.');
+ const noticeLayout=await notice.evaluate(element=>{
+  const style=getComputedStyle(element),box=element.getBoundingClientRect(),shell=document.querySelector('.social-shell').getBoundingClientRect();
+  return {display:style.display,radius:parseFloat(style.borderRadius),width:box.width,height:box.height,shellWidth:shell.width};
+ });
+ assert.ok((noticeLayout.display==='inline-flex'||noticeLayout.display==='flex')&&noticeLayout.radius>=18&&noticeLayout.width<noticeLayout.shellWidth*0.9&&noticeLayout.height<=32,`Verification notice must be a compact inline chip: ${JSON.stringify(noticeLayout)}`);
+ adultVerified=true;
+ await page.getByRole('button',{name:'Refresh social feed'}).click();
+ await notice.waitFor({state:'detached'});
 
  // Sponsored card sits between the fifth and sixth organic posts, visibly labelled.
  const feedOrder=async selector=>page.evaluate(root=>[...document.querySelector(root).children].map(el=>el.className),selector);
@@ -175,6 +206,15 @@ try{
  await page.getByText('No posts to show.',{exact:true}).waitFor();
  emptyFeed=false;
  await page.getByRole('button',{name:'Refresh',exact:true}).click();
+ await page.locator('.social-post-card').first().waitFor();
+
+ // Following keeps a compact empty state and offers Explore Discover.
+ await page.locator('.social-feed-tabs').getByRole('button',{name:'Following',exact:true}).click();
+ await page.getByText('No posts from people you follow yet',{exact:true}).waitFor();
+ assert.equal(await page.locator('.social-state .text-button').count(),1,'Following empty state has one compact action');
+ const stateHeight=await page.locator('.social-state').evaluate(element=>element.getBoundingClientRect().height);
+ assert.ok(stateHeight<=180,`Following empty state must stay compact: ${stateHeight}px`);
+ await page.getByRole('button',{name:'Explore Discover',exact:true}).click();
  await page.locator('.social-post-card').first().waitFor();
 
  // News and Earn browse lists carry ads; their detail screens stay ad-free.

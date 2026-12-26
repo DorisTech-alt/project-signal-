@@ -164,7 +164,26 @@ try {
   await page.locator('.community-category-chip').filter({ hasText: 'All categories' }).click();
   await page.getByText('Showing 3 of 3 groups', { exact: true }).waitFor();
 
-  for (const [label, heading] of [['Explore', 'Approved summaries'], ['Trust & safety', 'Report concerns'], ['Privacy & controls', 'Privacy and account settings'], ['News', 'Reviewed news']]) {
+  // Explore now opens straight on its search toolbar with no promo card.
+  await nav('Explore');
+  await page.getByRole('heading', { name: 'Explore needs', exact: true }).waitFor();
+  await page.getByPlaceholder('Search approved summaries').waitFor();
+  assert.equal(await page.locator('.compact-section-head').count(), 0, 'Explore no longer shows a promo card');
+  assert.equal(await page.getByText('Reviewed and privacy-checked.', { exact: true }).count(), 0, 'Explore promo copy is removed');
+  assert.equal(await page.locator('.explore-intro').count(), 0, 'Explore has no oversized promo hero card');
+  await page.getByRole('heading', { name: 'No approved summaries yet', exact: true }).waitFor();
+  assert.equal(await page.getByText('We will not add sample requests to make the page look busy.', { exact: false }).count(), 0, 'Explore empty state copy is compact');
+  assert.equal(await page.getByText('No live discovery service is connected.', { exact: false }).count(), 0, 'Explore empty state drops developer copy');
+
+  // Privacy goes straight to the request controls with no promo card.
+  await nav('Privacy & controls');
+  await page.getByRole('heading', { name: 'Privacy & account controls', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Submit a privacy request', exact: true }).waitFor();
+  assert.equal(await page.locator('.compact-section-head').count(), 0, 'Privacy no longer shows a promo card');
+  assert.equal(await page.getByText('Manage contact sharing and privacy requests.', { exact: true }).count(), 0, 'Privacy promo copy is removed');
+  assert.equal(await page.locator('.privacy-hero').count(), 0, 'Privacy has no oversized promo hero card');
+
+  for (const [label, heading] of [['Trust & safety', 'Report concerns'], ['News', 'Reviewed news']]) {
     await nav(label);
     await page.getByRole('heading', { name: heading, exact: true }).waitFor();
     assert.equal(await page.locator('.compact-section-head').count(), 1, `${label} uses a compact heading`);

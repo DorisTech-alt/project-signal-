@@ -1,6 +1,8 @@
 import { feedback } from '../lib/feedback';
 import { supabase } from '../lib/supabase';
-import { uploadAppPhoto } from './messagingApi';
+import { MessagingError, uploadAppPhoto } from './messagingApi';
+
+export const PROFILE_SAVE_ERROR = "Couldn't save your changes. Try again.";
 
 export type ProfileVisibility = 'public' | 'community' | 'only_me';
 export type RelationshipStatus = 'single' | 'in_a_relationship' | 'engaged' | 'married' | 'prefer_not_to_say';
@@ -30,19 +32,14 @@ function normalizeProfileDetails(value: unknown, fallbackEarlySupporter = false)
   return { ...(raw as ProfileDetails), earlySupporter };
 }
 
-async function profileAction<T>(payload: Record<string, unknown>): Promise<T> {
+async function profileAction<T>(payload: Record<string, unknown>, actionError = 'Your profile could not be updated. Check your connection and try again.'): Promise<T> {
   if (!supabase) throw new Error('Online services are unavailable. Please try again later.');
   const { data, error } = await supabase.functions.invoke('product-api', { body: payload, timeout: 20000 });
   if (error) {
-    if (error.context instanceof Response) {
-      try {
-        const body = await error.context.clone().json();
-        if (typeof body?.error === 'string') throw new Error(body.error);
-      } catch (cause) { if (cause instanceof Error && cause.name !== 'SyntaxError') throw cause; }
-    }
-    throw new Error('Your profile could not be updated. Check your connection and try again.');
+    // Surface one honest, friendly message instead of the raw backend error.
+    throw new Error(actionError);
   }
-  if (data?.error) throw new Error(String(data.error));
+  if (data?.error) throw new Error(actionError);
   if (!data || typeof data !== 'object' || !Object.prototype.hasOwnProperty.call(data, 'data')) {
     throw new Error('Your profile could not be confirmed. Please try again.');
   }
@@ -50,7 +47,7 @@ async function profileAction<T>(payload: Record<string, unknown>): Promise<T> {
 }
 
 export async function fetchProfileDetails(): Promise<ProfileDetails> {
-  const result = await profileAction<{ data: ProfileDetails }>({ action: 'get_profile_details' });
+  const result = await profileAction<{ data: ProfileDetails }>({ action: 'get_profile_details' }, 'Your profile could not be loaded. Try again.');
   return normalizeProfileDetails(result.data);
 }
 
@@ -60,7 +57,7 @@ export async function saveProfileDetails(payload: {
   stateName: string | null; country: string; visibility: Record<string, ProfileVisibility>;
   locationPermission: boolean; latitude: number | null; longitude: number | null;
 }, fallbackEarlySupporter = false): Promise<ProfileDetails> {
-  const result = await profileAction<{ data: ProfileDetails }>({ action: 'save_profile_details', ...payload });
+  const result = await profileAction<{ data: ProfileDetails }>({ action: 'save_profile_details', ...payload }, PROFILE_SAVE_ERROR);
   feedback('success');
   return normalizeProfileDetails(result.data, fallbackEarlySupporter);
 }
@@ -70,9 +67,16 @@ export async function uploadProfilePhoto(file: File): Promise<void> {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size < 1 || file.size > 2097152) {
     throw new Error('Choose a JPEG, PNG or WebP photo up to 2 MB.');
   }
-  const photoId = await uploadAppPhoto(file, { purpose: 'profile' });
-  await profileAction<{ data: { saved: boolean } }>({ action: 'save_profile_photo', photoId });
-  feedback('success');
+  try {
+    const photoId = await uploadAppPhoto(file, { purpose: 'profile' });
+    await profileAction<{ data: { saved: boolean } }>({ action: 'save_profile_photo', photoId }, PROFILE_SAVE_ERROR);
+    feedback('success');
+  } catch (cause) {
+    // Keep the honest rate-limit copy; everything else becomes one friendly save error.
+    if (cause instanceof MessagingError && cause.retryAfter > 0) throw cause;
+    if (cause instanceof Error && cause.message === PROFILE_SAVE_ERROR) throw cause;
+    throw new Error(PROFILE_SAVE_ERROR);
+  }
 }
 
 export async function fetchProfilePhoto(): Promise<string | null> {

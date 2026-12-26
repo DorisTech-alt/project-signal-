@@ -12,7 +12,7 @@ import {
 } from '../lib/locationPermission';
 import { pickProfilePhoto } from '../lib/profilePhoto';
 import {
-  fetchProfileDetails, fetchProfilePhoto, saveProfileDetails, uploadProfilePhoto,
+  PROFILE_SAVE_ERROR, fetchProfileDetails, fetchProfilePhoto, saveProfileDetails, uploadProfilePhoto,
   type ProfileDetails, type ProfileVisibility, type RelationshipStatus,
 } from '../services/profileApi';
 
@@ -38,7 +38,7 @@ const visibilityOptions: { value: ProfileVisibility; label: string }[] = [
 ];
 
 type LocationStatus = 'idle' | 'checking' | 'granted' | 'denied' | 'error';
-type Feedback = { tone: 'success' | 'error'; text: string };
+type Feedback = { tone: 'success' | 'error' | 'info'; text: string };
 
 const LOCATION_ENABLED_COPY = 'Location enabled. Your public profile shows city or area only.';
 const LOCATION_DENIED_COPY = 'Location is off. You can still enter your city manually.';
@@ -60,6 +60,7 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
   const [locationStatus, setLocationStatus] = useState<LocationStatus>('idle');
   const [coordinates, setCoordinates] = useState<LocationCoordinates | null>(null);
   const [photoMenuOpen, setPhotoMenuOpen] = useState(false);
+  const [photoPreviewFailed, setPhotoPreviewFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -155,6 +156,8 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
     return () => window.removeEventListener('signal:early-access-updated', refreshBadge);
   }, []);
 
+  useEffect(() => { setPhotoPreviewFailed(false); }, [photoUrl]);
+
   const syncLocationOnResume = async () => {
     if (!mountedRef.current || resumeCheckRef.current || locationStatusRef.current === 'checking') return;
     resumeCheckRef.current = true;
@@ -208,15 +211,23 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
       setDetails(current => current ? { ...current, hasPhoto: true } : current);
       setFeedback({ tone: 'success', text: 'Profile photo saved.' });
     } catch (cause) {
-      setFeedback({ tone: 'error', text: cause instanceof Error ? cause.message : 'Your profile photo could not be saved.' });
+      setFeedback({ tone: 'error', text: cause instanceof Error ? cause.message : "Couldn't save your changes. Try again." });
     } finally { setBusy(false); }
   };
 
   const chooseNativePhoto = async (source: 'gallery' | 'camera') => {
     setPhotoMenuOpen(false);
-    const file = await pickProfilePhoto(source);
-    if (file) await handlePhoto(file);
-    else setFeedback(null);
+    setFeedback(null);
+    const result = await pickProfilePhoto(source);
+    if (!mountedRef.current) return;
+    if (result.status === 'picked') {
+      await handlePhoto(result.file);
+      return;
+    }
+    if (result.status === 'cancelled') setFeedback({ tone: 'info', text: 'Photo not changed.' });
+    else if (result.status === 'denied') setFeedback({ tone: 'error', text: source === 'camera' ? 'Camera permission is needed to take a photo.' : 'Photo access is needed to choose a photo.' });
+    else if (result.status === 'unavailable') setFeedback({ tone: 'error', text: 'No camera is available on this device.' });
+    else setFeedback({ tone: 'error', text: 'The selected photo could not be opened. Try a different photo.' });
   };
   const nativePhotoPicker = Capacitor.getPlatform() !== 'web';
 
@@ -278,7 +289,7 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
       setDetails(saved);
       setFeedback({ tone: 'success', text: 'Profile saved.' });
     } catch (cause) {
-      setFeedback({ tone: 'error', text: cause instanceof Error ? cause.message : 'Your profile could not be saved. Try again.' });
+      setFeedback({ tone: 'error', text: cause instanceof Error ? cause.message : PROFILE_SAVE_ERROR });
     } finally { setBusy(false); }
   };
 
@@ -288,7 +299,7 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
   return <section className="settings-detail-card profile-editor">
     {loading ? <p className="profile-editor-loading" role="status">Loading your profile…</p> : <form className="product-workspace-form profile-editor-form" onSubmit={event => void save(event)}>
       <div className="profile-editor-avatar-row">
-        <span className="profile-editor-avatar" aria-hidden="true">{photoUrl ? <img src={photoUrl} alt="" loading="lazy"/> : initials}</span>
+        <span className="profile-editor-avatar" aria-hidden="true">{photoUrl && !photoPreviewFailed ? <img src={photoUrl} alt="" loading="lazy" onError={() => setPhotoPreviewFailed(true)}/> : initials}</span>
         <div className="profile-editor-photo-actions">
           {nativePhotoPicker ? <>
             <button type="button" className="outline-button profile-editor-change-photo" disabled={busy}
