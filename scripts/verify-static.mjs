@@ -52,13 +52,16 @@ const providerListFunction = await readFile(new URL('supabase/functions/get-prov
 const studentDirectoryMigration = await readFile(new URL('supabase/migrations/20261221010000_student_registration_directory.sql', root), 'utf8');
 const studentVerificationMigration = await readFile(new URL('supabase/migrations/20261222010000_student_academic_verification.sql', root), 'utf8');
 const studentVerificationPanel = await readFile(new URL('src/components/StudentVerificationPanel.tsx', root), 'utf8');
-const studentVerificationReview = await readFile(new URL('src/components/StudentVerificationReview.tsx', root), 'utf8');
+const studentVerificationReview = await readFile(new URL('web/admin/src/components/StudentVerificationReview.tsx', root), 'utf8');
 const studentVerificationService = await readFile(new URL('src/services/studentVerificationApi.ts', root), 'utf8');
 const productFunction = await readFile(new URL('supabase/functions/product-api/index.ts', root), 'utf8');
 const sponsorMigration = await readFile(new URL('supabase/migrations/20261223010000_sponsor_portal.sql', root), 'utf8');
 const messagingFunction = await readFile(new URL('supabase/functions/messaging-api/index.ts', root), 'utf8');
-const sponsorScreen = await readFile(new URL('src/components/SponsorPortalScreen.tsx', root), 'utf8');
-const sponsorReviewPanel = await readFile(new URL('src/components/SponsorReviewPanel.tsx', root), 'utf8');
+const desk = await readFile(new URL('web/admin/src/components/ReviewDesk.tsx', root),'utf8');
+const apkSponsor = await readFile(new URL('src/components/SponsorPortalScreen.tsx', root),'utf8');
+const sponsorService = await readFile(new URL('web/sponsor/src/services/productApi.ts', root),'utf8');
+const sponsorScreen = await readFile(new URL('web/sponsor/src/components/SponsorPortalScreen.tsx', root), 'utf8');
+const sponsorReviewPanel = await readFile(new URL('web/admin/src/components/SponsorReviewPanel.tsx', root), 'utf8');
 const sponsorBrowser = await readFile(new URL('tests/browser-sponsor.mjs', root), 'utf8');
 const feedService = await readFile(new URL('src/services/feedApi.ts', root), 'utf8');
 const institutionService = await readFile(new URL('src/services/institutionApi.ts', root), 'utf8');
@@ -88,7 +91,7 @@ const interactionSettings = await readFile(new URL('src/components/InteractionSe
 const accountSections = await readFile(new URL('src/components/AccountSections.tsx', root), 'utf8');
 const screenshotSettings = await readFile(new URL('src/components/ScreenshotSettings.tsx', root), 'utf8');
 const profileApi = await readFile(new URL('src/services/profileApi.ts', root), 'utf8');
-const newsReporterPanel = await readFile(new URL('src/components/NewsReporterReviewPanel.tsx', root), 'utf8');
+const newsReporterPanel = await readFile(new URL('web/admin/src/components/NewsReporterReviewPanel.tsx', root), 'utf8');
 const newsReporterBrowser = await readFile(new URL('tests/browser-news-reporter.mjs', root), 'utf8');
 const billingScreen = await readFile(new URL('src/components/BillingScreen.tsx', root), 'utf8');
 const billingStyles = await readFile(new URL('src/styles/billing.css', root), 'utf8');
@@ -97,12 +100,12 @@ const billingBrowser = await readFile(new URL('tests/browser-billing.mjs', root)
 const earlyAccessApi = await readFile(new URL('src/services/earlyAccessApi.ts', root), 'utf8');
 const earlyAccessPanel = await readFile(new URL('src/components/EarlyAccessPanel.tsx', root), 'utf8');
 const earlySupporterBadge = await readFile(new URL('src/components/EarlySupporterBadge.tsx', root), 'utf8');
-const earlyAccessAdminApi = await readFile(new URL('src/services/earlyAccessAdminApi.ts', root), 'utf8');
-const earlyAccessAdminPanel = await readFile(new URL('src/components/EarlyAccessAdminPanel.tsx', root), 'utf8');
+const earlyAccessAdminApi = await readFile(new URL('web/admin/src/services/earlyAccessAdminApi.ts', root), 'utf8');
+const earlyAccessAdminPanel = await readFile(new URL('web/admin/src/components/EarlyAccessAdminPanel.tsx', root), 'utf8');
 const earlyAccessStyles = await readFile(new URL('src/styles/early-access.css', root), 'utf8');
 const earlyAccessTest = await readFile(new URL('scripts/test-early-access.mjs', root), 'utf8');
 const earlyAccessBrowser = await readFile(new URL('tests/browser-early-access.mjs', root), 'utf8');
-const adminConsole = await readFile(new URL('src/components/AdminConsole.tsx', root), 'utf8');
+const adminConsole = await readFile(new URL('web/admin/src/components/AdminConsole.tsx', root), 'utf8');
 const authAccess = await readFile(new URL('src/components/AuthAccess.tsx', root), 'utf8');
 const signUpScreen = await readFile(new URL('src/components/SignUpScreen.tsx', root), 'utf8');
 
@@ -118,7 +121,7 @@ for (const testFile of [
   assert.ok(testSource.includes('https://localhost/#account'), `${testFile} must explicitly open the Account route before testing account/authentication UI.`);
 }
 
-for (const route of ["'home'", "'create'", "'review'", "'submitted'", "'explore'", "'proposal'", "'contact'", "'provider'", "'trust'", "'privacy'", "'account'", "'services'", "'communities'", "'news'", "'earn'", "'crypto'", "'sponsor'"]) {
+for (const route of ["'home'", "'create'", "'review'", "setPublished(true)", "'explore'", "'proposal'", "'contact'", "'provider'", "'trust'", "'privacy'", "'account'", "'services'", "'communities'", "'news'", "'earn'", "'crypto'", "'sponsor'"]) {
   assert.ok(app.includes(route), `Missing screen route ${route}`);
 }
 for (const guardrail of [
@@ -180,7 +183,7 @@ const ownerMigration = await readFile(new URL('supabase/migrations/2026110405201
 const auditMigration = await readFile(new URL('supabase/migrations/20261104064037_admin_only_audit_log.sql', root), 'utf8');
 assert.ok(ownerMigration.includes('manage_owned_service_listing') && ownerMigration.includes('resubmit_news_submission') && auditMigration.includes("service_user_has_role(p_actor_user_id, 'admin')"), 'Owner workflows and administrator-only audit migration must be packaged.');
 assert.ok(productFunction.includes("manage_owned_service_listing") && productFunction.includes("resubmit_news_submission"), 'Product API must expose the owner workflow actions.');
-assert.ok(app.includes('request_community_occupation_access') && app.includes('communityOccupationRequests') && app.includes('Work verification required') && app.includes('Group rules'), 'Community UI must support occupation requests, plain-language rules and moderator decisions.');
+assert.ok(app.includes('request_community_occupation_access') && desk.includes('communityOccupationRequests') && app.includes('Work verification required') && app.includes('Group rules'), 'Community UI must support occupation requests, plain-language rules and moderator decisions.');
 assert.ok(databaseScript.includes('trade group cannot be joined without moderator approval') && databaseScript.includes('pending request is not enough to join a trade group') && databaseScript.includes('approval adds the member to the trade group'), 'Database tests must cover trade-group access controls.');
 
 for (const marker of [
@@ -322,7 +325,7 @@ assert.ok(!/note,|photo_id,|object_path/.test(sponsorExpansionMigration.slice(sp
 for (const marker of ['get_sponsor_workspace','save_sponsor_profile','create_sponsor_request','get_sponsor_review_queue','review_sponsor_request']) assert.ok(productFunction.includes(`'${marker}'`), `Missing Sponsor Portal product API action: ${marker}`);
 assert.ok(productFunction.includes("!roles.includes('admin') || aal !== 'aal2'"), 'Sponsor review must require an administrator with two-step verification.');
 for (const marker of ['sponsorBenefactorTypes', 'sponsorSupportTypes', 'sponsorCurrencies', 'p_benefactor_type: benefactorType', 'p_support_type: supportType', 'p_target_country: targetCountry', 'p_currency: currency', 'Sponsorship is available in Nigeria only right now.', 'Choose a listed support type.', 'Choose a listed currency.']) assert.ok(productFunction.includes(marker), `Missing Sponsor Portal API validation marker: ${marker}`);
-for (const marker of ['SponsorBenefactorType', 'SponsorSupportType', 'SponsorCurrency', 'sponsorBenefactorTypes', 'sponsorSupportTypes', 'sponsorCurrencies', 'sponsorProfileCountries', 'benefactor_type', 'support_type', 'target_country', 'currency']) assert.ok(productService.includes(marker), `Missing Sponsor Portal client contract marker: ${marker}`);
+for (const marker of ['SponsorBenefactorType', 'SponsorSupportType', 'SponsorCurrency', 'sponsorBenefactorTypes', 'sponsorSupportTypes', 'sponsorCurrencies', 'sponsorProfileCountries', 'benefactor_type', 'support_type', 'target_country', 'currency']) assert.ok(sponsorService.includes(marker), `Missing Sponsor Portal client contract marker: ${marker}`);
 assert.ok(messagingFunction.includes("'chat','news','social','sponsor'") && messagingFunction.includes('read_sponsor_media') && messagingFunction.includes("eq('purpose','sponsor')"), 'Sponsor photos must use the private media flow with purpose and ownership checks.');
 for (const retired of ['Choose a photo destination.', 'That action is not available.']) {
   assert.ok(!messagingFunction.includes(retired) && !productFunction.includes(retired) && !sponsorScreen.includes(retired) && !profileEditor.includes(retired), `Retired system copy must be removed: ${retired}`);
@@ -350,9 +353,12 @@ assert.ok(androidManifest.includes('com.google.android.gms.metadata.ModuleDepend
 // Commit A: mobile switches, APK staff removal, intro replay, screenshot scope, compact layouts and taxonomy.
 assert.ok(settingsToggle.includes('role="switch"') && settingsToggle.includes('aria-checked') && uxPolish.includes('.settings-toggle-track') && uxPolish.includes('var(--teal)') && !uxPolish.slice(uxPolish.indexOf('.settings-toggle {'), uxPolish.indexOf('/* Compact section headers')).includes('#'), 'Notification switches must use accessible roles and shared design tokens.');
 assert.ok(!/input type="checkbox" role="switch"/.test(await readFile(new URL('src/components/AccountSections.tsx', root), 'utf8')), 'Raw square checkboxes must be replaced by mobile switches.');
-for (const marker of ['webStaffTools', "title=\"Staff tools\"", 'isAndroidDevice']) assert.ok(await readFile(new URL('src/components/AccountSections.tsx', root), 'utf8').then(source => source.includes(marker)), 'Staff tools must be hidden from the APK.');
-for (const file of ['src/components/AdminConsole.tsx', 'src/components/KycReview.tsx', 'src/components/StudentVerificationReview.tsx', 'src/components/ProductWorkspace.tsx', 'src/App.tsx']) {
-  assert.ok((await readFile(new URL(file, root), 'utf8')).includes('isAndroidDevice()'), `Staff review gating is missing in ${file}.`);
+assert.doesNotMatch(app+accountSections+apkSponsor+productService,/Staff tools|AdminConsole|staffQueue|get_product_review_queue|review_payout|save_sponsor_profile|create_sponsor_request|My Sponsor Space|sponsor-profile-form/i);
+for(const marker of ['Impact Showcase','Become a sponsor','VITE_SPONSOR_SITE_URL','fetchSponsorShowcase']) assert.ok(apkSponsor.includes(marker));
+for(const marker of ['review_payout','review_news_submission','moderate_community_post','review_community_occupation_request']) assert.ok(desk.includes(marker));
+for(const target of ['admin','landing','sponsor']) {
+  const readme = await readFile(new URL(`web/${target}/README.md`,root),'utf8');
+  for(const marker of [`web/${target}`, 'Root Directory','Vite','dist']) assert.ok(readme.includes(marker));
 }
 assert.ok(app.includes('intro-overlay') && app.includes('replayingIntroduction') && onboarding.includes('replay = false') && onboarding.includes('Done <Check size={18}/>'), 'Introduction replay must be an authenticated dismissible overlay that does not start login/signup.');
 assert.ok(!app.includes("next === 'earn' ? 'payment'") && !sessionGuard.includes("hash === 'earn' ? 'payment'"), 'Earn browsing must not force screenshot protection.');

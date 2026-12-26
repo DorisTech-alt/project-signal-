@@ -9,9 +9,7 @@ import {disableDeviceNotifications,enableDeviceNotifications,isAndroidDevice} fr
 import { PushNotifications } from '@capacitor/push-notifications';
 import {resetMessagingCooldown} from './services/messagingApi';
 import KycEntryScreen from './components/KycEntryScreen';
-import KycReview from './components/KycReview';
 import StudentVerificationPanel from './components/StudentVerificationPanel';
-import StudentVerificationReview from './components/StudentVerificationReview';
 import ContactSettings from './components/ContactSettings';
 import NeedCreateFlow from './components/NeedCreateFlow';
 import ChangePassword from './components/ChangePassword';
@@ -23,7 +21,6 @@ import ScreenshotSettings from './components/ScreenshotSettings';
 import { setProtectedForRoute } from './lib/screenshotProtection';
 import { installFeedback } from './lib/feedback';
 import AccountSecurity from './components/AccountSecurity';
-import AdminConsole from './components/AdminConsole';
 import ProductAreaScreen from './components/ProductWorkspace';
 import SocialFeedScreen from './components/SocialFeedScreen';
 import SponsorPortalScreen from './components/SponsorPortalScreen';
@@ -87,7 +84,7 @@ const navGroups: { label: string; keys: Screen[]; help?: boolean }[] = [
 
 function App() {
   const [screen, setScreen] = useState<Screen>(readInitialScreen);
-  const [accountTab, setAccountTab] = useState<'profile' | 'security' | 'verification' | 'staff'>('profile');
+  const [accountTab, setAccountTab] = useState<'profile' | 'security' | 'verification'>('profile');
   const [accountDetail, setAccountDetail] = useState(false);
   const [privacyRequestType, setPrivacyRequestType] = useState<PrivacyRequestType>('access');
   const [introductionOpen, setIntroductionOpen] = useState(() => !hasSeenIntroduction());
@@ -400,7 +397,7 @@ function App() {
             {screen === 'messages' && <MessagingPanel key={currentUser?.id ?? 'guest'} user={currentUser} onAccount={()=>navTo('account')}/>}
             {screen === 'notifications' && <NotificationInbox key={currentUser?.id ?? 'guest'} user={currentUser} onAccount={()=>navTo('account')} onOpenNotice={openNotificationDestination}/>}
             {screen === 'social' && <SocialFeedScreen key={currentUser?.id ?? 'guest'} user={currentUser} noticeTarget={socialTarget} onAccount={()=>navTo('account')}/>}
-            {screen === 'sponsor' && <SponsorPortalScreen key={currentUser?.id ?? 'guest'} user={currentUser} onAccount={()=>navTo('account')}/>}
+            {screen === 'sponsor' && <SponsorPortalScreen/>}
             {screen === 'home' && <HomeScreen onHelp={() => setHelpOpen(true)} onArea={navTo} onSponsor={() => navTo('sponsor')} onCreate={() => navTo('create')} onExplore={() => navTo('explore')} onProvider={() => navTo('provider')} onTrust={() => navTo('trust')} />}
             {screen === 'create' && <NeedCreateFlow signedIn={Boolean(currentUser)} onBack={() => navTo('home')} onRequireSignIn={() => navTo('account')} onSaveDraft={() => { toast('Draft saved.'); navTo('home'); }} />}
             {screen === 'explore' && <ExploreScreen search={exploreSearch} setSearch={setExploreSearch} onProposal={(proposal) => { setSelectedProposal(proposal ?? null); setInterest(''); navTo('proposal'); }} backendConfigured={isSupabaseConfigured} signedIn={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in before reporting a concern.'), 0); }} />}
@@ -409,7 +406,7 @@ function App() {
             {screen === 'provider' && <ProviderScreen onViewRules={() => navTo('privacy')} backendConfigured={isSupabaseConfigured} signedIn={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to access an approved provider account.'), 0); }} />}
             {screen === 'trust' && <TrustScreen onShowTips={() => setShowTips((value) => !value)} showTips={showTips} />}
             {screen === 'privacy' && <PrivacyScreen key={`privacy-${privacyRequestType}`} initialRequestType={privacyRequestType} onBack={() => navTo('home')} backendConfigured={isSupabaseConfigured} hasAccount={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to submit or review your privacy requests.'), 0); }} />}
-            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<AccountSections email={currentUser.email ?? ''} userId={currentUser.id} fallbackName={String(currentUser.user_metadata?.display_name ?? '')} initialTab={accountTab} onSensitiveRoute={setProtectedForRoute} onSignOut={handleSignOut} onAccountDeleted={handleAccountDeleted} onDetailChange={setAccountDetail} changePassword={<ChangePassword/>} security={<AccountSecurity/>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycEntryScreen/></>} screenshots={<ScreenshotSettings/>} contacts={<ContactSettings/>} interactions={<InteractionSettings/>} staff={isAndroidDevice() ? null : <><AdminConsole/><StudentVerificationReview/><KycReview/></>}/>:<AuthAccess initialMode={authMode} onSensitiveRoute={setProtectedForRoute} onAuthenticated={()=>setRoute('home')} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
+            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<AccountSections email={currentUser.email ?? ''} userId={currentUser.id} fallbackName={String(currentUser.user_metadata?.display_name ?? '')} initialTab={accountTab} onSensitiveRoute={setProtectedForRoute} onSignOut={handleSignOut} onAccountDeleted={handleAccountDeleted} onDetailChange={setAccountDetail} changePassword={<ChangePassword/>} security={<AccountSecurity/>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycEntryScreen/></>} screenshots={<ScreenshotSettings/>} contacts={<ContactSettings/>} interactions={<InteractionSettings/>}/>:<AuthAccess initialMode={authMode} onSensitiveRoute={setProtectedForRoute} onAuthenticated={()=>setRoute('home')} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
             {(['services', 'communities', 'news', 'earn', 'crypto'] as const).includes(screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto') && <ProductAreaScreen key={`${screen}:${currentUser?.id ?? 'guest'}`} area={screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto'} user={currentUser} onAccount={() => navTo('account')} onArea={navTo} />}
 
 

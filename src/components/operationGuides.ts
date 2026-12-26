@@ -30,7 +30,6 @@ export const operationGuides: OperationGuide[] = [
     "paragraphs": [
       "After five minutes without activity, your account locks and private screens close. On Android, choose Unlock with device to use a fingerprint, supported face unlock, or the device PIN/pattern/password. Set up a screen lock in Android settings first. Cancelling keeps the account locked. App restart also locks an existing session. Device unlock resumes an existing valid session; it cannot replace initial login, email verification, or the staff authenticator. Choose Sign in again to end the local session and log in normally. Explicit Sign out always requires normal login. Other browsers require normal login after the inactivity lock.",
       "Open Account → Security to change your password or manage your authenticator. Confirm your current password before choosing a new one. If a security code is requested, send it to your account email and enter the latest code before retrying. Password changes require another login and device verification.",
-      "For staff access, set up an authenticator, add its private QR code in your authenticator app, verify a code and open Staff tools. Keep the setup key and codes private."
     ]
   },
   {
@@ -78,16 +77,6 @@ export const operationGuides: OperationGuide[] = [
       "Choose a proposal to view contact details. You need permission each time, and each view is recorded.",
       "Do not export contact details into lead lists, sell them, share them with third parties or use them for unrelated marketing. Each request is checked by the database and audited. A successful provider login alone does not authorise access.",
       "Use this route to request access to your information, correction, or deletion. Our support team reviews and handles each request."
-    ]
-  },
-  {
-    "key": "staff",
-    "title": "Staff reviews and account access",
-    "paragraphs": [
-      "Reviewing uploads alone does not verify NIN authenticity, origin or business activity. Complete the independent checks and record external case references. Never approve yourself or paste full NIN numbers into review notes.",
-      "Complete the actual export, correction or deletion through the approved operating process before marking a request complete.",
-      "Use this only after checking evidence through the approved verification process. Do not upload identity documents, bank numbers or passwords here. You cannot verify yourself.",
-      "Reports go to the review team. Only share details needed to explain the problem; do not include passwords or private contact information."
     ]
   },
   {
@@ -147,7 +136,7 @@ export const operationGuides: OperationGuide[] = [
     "key": "help-logging-in",
     "title": "Logging in",
     "paragraphs": [
-      "Enter your email and password. A new installation or browser also needs a code from your email. Verified devices are remembered for up to 30 days. Clearing app data, reinstalling, changing your password or trust expiry requires verification again. Staff still need their authenticator for staff tools."
+      "Enter your email and password. A new installation or browser also needs a code from your email. Verified devices are remembered for up to 30 days. Clearing app data, reinstalling, changing your password or trust expiry requires verification again."
     ]
   },
   {
@@ -182,7 +171,7 @@ export const operationGuides: OperationGuide[] = [
     "key": "help-keeping-your-account-safe",
     "title": "Keeping your account safe",
     "paragraphs": [
-      "Keep codes and passwords private. Staff will never ask for them. Protect your email account, use a unique password, and enrol an authenticator for staff access."
+      "Keep codes and passwords private. Staff will never ask for them. Protect your email account, use a unique password and use an authenticator."
     ]
   },
   {

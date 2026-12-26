@@ -143,7 +143,7 @@ async function waitForScreen(page, screen, contract) {
  * a previous fixture user, reloads the same URL, and waits for the signed-in
  * account indicator before returning.
  */
-export async function setupAuth(page, role) {
+export async function setupAuth(page, role, target = 'app') {
   const fixture = AUTH_USERS[role];
   if (!fixture) {
     throw new Error('setupAuth role must be "user", "admin", or "reviewer". Received: ' + role);
@@ -213,6 +213,10 @@ export async function setupAuth(page, role) {
   }, { storageKey, session });
 
   await page.reload();
+  if (target === 'sponsor') {
+    await page.getByRole('button',{name:'Sign out',exact:true}).waitFor();
+    return { user, session, storageKey };
+  }
   const initials = fixture.email.slice(0, 2).toUpperCase();
   try {
     await page.waitForFunction(expected => {

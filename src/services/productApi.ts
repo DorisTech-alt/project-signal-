@@ -108,7 +108,6 @@ export type CommunityPost = { id: string; community_id: string; community_slug: 
 export type NewsArticle = { has_photo:boolean; id: string; title: string; body: string; category_key: string; source_url: string | null; status: string; published_at: string; updated_at: string; retraction_note: string | null; audience?: 'regular' | 'student' };
 export type NewsReporterStatus = 'not_applied' | 'pending_review' | 'approved' | 'rejected';
 export type NewsReporterState = { accountType: 'regular' | 'student'; status: NewsReporterStatus; reviewReason: string | null; reviewedAt: string | null };
-export type NewsReporterReviewItem = { user_id: string; display_name: string; account_type: 'regular' | 'student'; status: 'pending_review'; note: string | null; review_reason: string | null; created_at: string };
 export type EarningCampaign = { id: string; title: string; description: string; campaign_type: string; eligibility: string; evidence_instructions: string; reward_kobo: number; max_participants: number; ends_at: string };
 export type CryptoCampaign = { id: string; title: string; summary: string; official_url: string; official_domain: string; risk_notes: string; reviewed_at: string; expires_at: string | null };
 export type CampaignApplication = { id: string; campaign_id: string; status: string; evidence_text: string | null; evidence_url: string | null; review_reason: string | null; applied_at: string; has_appeal: boolean };
@@ -126,62 +125,7 @@ export type SponsorShowcaseItem = {
   estimated_value_kobo: number; status: 'approved' | 'fulfilled';
   published_at: string; fulfilled_at: string | null; has_photo: boolean;
 };
-export type SponsorProfile = {
-  organisation_name: string; benefactor_type: SponsorBenefactorType;
-  title_role: string | null; country: string; state_town: string;
-  created_at: string; updated_at: string;
-};
-export type SponsorRequestStatus = 'pending_review' | 'approved' | 'fulfilled' | 'declined';
-export type SponsorRequest = {
-  id: string; item_title: string; quantity: string; institution_id: string | null;
-  institution_name: string; state_name: string; category: string;
-  support_type: SponsorSupportType; target_country: string; currency: SponsorCurrency;
-  estimated_value_kobo: number; note: string | null; photo_id: string | null;
-  status: SponsorRequestStatus; review_reason: string | null;
-  reviewed_at: string | null; fulfilled_at: string | null; published_at: string | null;
-  created_at: string; updated_at: string;
-};
-export type SponsorWorkspace = { adultVerified: boolean; profile: SponsorProfile | null; requests: SponsorRequest[] };
-export type SponsorReviewRequest = SponsorRequest & { sponsor_id: string; sponsor_name: string; has_photo: boolean };
-export const sponsorBenefactorTypes: SponsorBenefactorType[] = ['Company','Church','Mosque','Traditional Ruler (Oba/Palace)','Community Group','Individual','International'];
-export const sponsorSupportTypes: SponsorSupportType[] = ['Textbooks','Scholarship','Fees','Equipment','Community program'];
-export const sponsorCurrencies: { value: SponsorCurrency; label: string }[] = [
-  { value: 'NGN', label: 'NGN · Nigerian naira' },
-  { value: 'USD', label: 'USD · US dollar' },
-  { value: 'GBP', label: 'GBP · British pound' },
-  { value: 'EUR', label: 'EUR · Euro' },
-];
-export const sponsorProfileCountries = ['Nigeria','Ghana','Kenya','South Africa','United Kingdom','United States','Canada','Other'];
 export const fetchSponsorShowcase = () => list<SponsorShowcaseItem>('sponsor_showcase_feed', 'id,sponsor_name,benefactor_type,item_title,quantity,institution_name,state_name,category,support_type,target_country,currency,estimated_value_kobo,status,published_at,fulfilled_at,has_photo', 50);
-export async function getSponsorWorkspace(): Promise<SponsorWorkspace> {
-  const result = await productAction<{data: SponsorWorkspace}>({action:'get_sponsor_workspace'});
-  return result.data;
-}
-export async function saveSponsorProfile(payload: {
-  organisationName: string; benefactorType: SponsorBenefactorType;
-  country: string; stateTown: string; titleRole?: string | null;
-}) {
-  const result = await productAction<{data: SponsorProfile}>({action:'save_sponsor_profile',...payload});
-  return result.data;
-}
-export async function createSponsorRequest(payload: {
-  itemTitle: string; quantity: string; institutionId?: string | null;
-  institutionName?: string | null; stateName: string;
-  supportType: SponsorSupportType; targetCountry: string; currency: SponsorCurrency;
-  amount: string | number; note?: string | null; photoId?: string | null;
-}) {
-  const result = await productAction<{data:{id:string;status:SponsorRequestStatus};message?:string}>({action:'create_sponsor_request',...payload});
-  return result;
-}
-export async function getSponsorReviewQueue(): Promise<SponsorReviewRequest[]> {
-  const result = await productAction<{data:{requests?:SponsorReviewRequest[]}}>({action:'get_sponsor_review_queue'});
-  return result.data?.requests ?? [];
-}
-export async function reviewSponsorRequest(id: string, decision: 'approve' | 'decline' | 'fulfill', reason: string) {
-  const result = await productAction<{data:{id:string;status:SponsorRequestStatus}}>({action:'review_sponsor_request',id,decision,reason});
-  return result.data;
-}
-
 async function requireClient() {
   if (!supabase) throw new Error('Online services are unavailable. Please try again later.');
   const { data } = await supabase.auth.getSession();
@@ -223,14 +167,6 @@ export async function getNewsReporterState(): Promise<NewsReporterState> {
 export async function applyNewsReporter(note?: string) {
   const result = await productAction<{data:{status:NewsReporterStatus};message?:string}>({action:'apply_news_reporter',...(note ? {note} : {})});
   return result;
-}
-export async function getNewsReporterQueue(): Promise<NewsReporterReviewItem[]> {
-  const result = await productAction<{data:{requests?:NewsReporterReviewItem[]}}>({action:'get_news_reporter_queue'});
-  return result.data?.requests ?? [];
-}
-export async function reviewNewsReporter(userId: string, decision: 'approve' | 'reject', reason: string) {
-  const result = await productAction<{data:{user_id:string;status:string}}>({action:'review_news_reporter',userId,decision,reason});
-  return result.data;
 }
 export const fetchEarningCampaigns = () => list<EarningCampaign>('funded_campaign_feed', 'id,title,description,campaign_type,eligibility,evidence_instructions,reward_kobo,max_participants,ends_at', 50, true);
 export const fetchCryptoCampaigns = () => list<CryptoCampaign>('crypto_campaign_feed', 'id,title,summary,official_url,official_domain,risk_notes,reviewed_at,expires_at');

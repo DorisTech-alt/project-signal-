@@ -3,15 +3,14 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { ArrowLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import packageMetadata from '../../package.json';
-import { productAction } from '../services/productApi';
-import { enableDeviceNotifications, isAndroidDevice } from '../lib/deviceNotifications';
+import { enableDeviceNotifications } from '../lib/deviceNotifications';
 import BillingScreen from './BillingScreen';
 import DeleteAccountAction from './DeleteAccountAction';
 import ProfileEditor from './ProfileEditor';
 import SettingsToggle from './SettingsToggle';
 
-type InitialTab = 'profile' | 'security' | 'verification' | 'staff';
-type View = 'home' | 'profile' | 'password' | 'verification' | 'billing' | 'security' | 'staff' | 'notifications' | 'appearance' | 'privacy' | 'about';
+type InitialTab = 'profile' | 'security' | 'verification';
+type View = 'home' | 'profile' | 'password' | 'verification' | 'billing' | 'security' | 'notifications' | 'appearance' | 'privacy' | 'about';
 
 type NativeNotificationStatus = {
   appEnabled: boolean;
@@ -40,7 +39,6 @@ const viewTitles: Record<Exclude<View, 'home'>, string> = {
   verification: 'Verification',
   billing: 'Plan & Billing',
   security: 'Security',
-  staff: 'Staff tools',
   notifications: 'Notifications',
   appearance: 'Appearance & interaction',
   privacy: 'Privacy & account controls',
@@ -212,7 +210,6 @@ export default function AccountSections({
   changePassword,
   security,
   verification,
-  staff,
   screenshots,
   contacts,
   interactions,
@@ -229,7 +226,6 @@ export default function AccountSections({
   changePassword: ReactNode;
   security: ReactNode;
   verification: ReactNode;
-  staff: ReactNode;
   screenshots: ReactNode;
   contacts: ReactNode;
   interactions: ReactNode;
@@ -240,15 +236,14 @@ export default function AccountSections({
   onDetailChange?: (detail: boolean) => void;
 }) {
   const [view, setView] = useState<View>(() =>
-    initialTab === 'verification' || initialTab === 'security' || initialTab === 'staff' ? initialTab : 'home');
-  const [canStaff, setCanStaff] = useState(false);
+    initialTab === 'verification' || initialTab === 'security' ? initialTab : 'home');
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const signOutDialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    setView(initialTab === 'verification' || initialTab === 'security' || initialTab === 'staff' ? initialTab : 'home');
+    setView(initialTab === 'verification' || initialTab === 'security' ? initialTab : 'home');
   }, [initialTab]);
 
   const detailOpen = view !== 'home';
@@ -259,25 +254,13 @@ export default function AccountSections({
   }, [detailOpen, onDetailChange]);
 
   useLayoutEffect(() => {
-    onSensitiveRoute(view === 'verification' || view === 'staff' ? 'kyc'
+    onSensitiveRoute(view === 'verification' ? 'kyc'
       : view === 'security' || view === 'password' ? 'password' : null);
   }, [view, onSensitiveRoute]);
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('signal:guide-context', { detail: view === 'home' ? 'account' : view }));
   }, [view]);
-
-  const webStaffTools = !isAndroidDevice();
-
-  useEffect(() => {
-    if (!webStaffTools) { setCanStaff(false); return; }
-    let active = true;
-    void productAction<{data:{roles:string[]}}>({ action: 'get_account_access' }).then(result => {
-      if (active) setCanStaff(Array.isArray(result.data?.roles) && result.data.roles.some(role =>
-        ['admin','moderator','support','editor','community_moderator','campaign_reviewer','finance_reviewer'].includes(role)));
-    }).catch(() => { if (active) setCanStaff(false); });
-    return () => { active = false; };
-  }, [webStaffTools]);
 
   useEffect(() => {
     if (signOutOpen && !signOutDialog.current?.open) signOutDialog.current?.showModal();
@@ -359,7 +342,6 @@ export default function AccountSections({
         )}
         {view === 'privacy' && <><div className="settings-embedded-control">{screenshots}</div>{contacts}</>}
         {view === 'about' && legalRows}
-        {view === 'staff' && canStaff && staff}
       </section>
     );
   }
@@ -377,7 +359,6 @@ export default function AccountSections({
           <SettingsRow title="Verification" detail="View your identity and student verification." onClick={() => navigate('verification')} />
           <SettingsRow title="Plan & Billing" detail="Compare Basic, Plus and Premium." badge="Premium" onClick={() => navigate('billing')} />
           <SettingsRow title="Security" detail="Manage two-step verification." onClick={() => navigate('security')} />
-          {webStaffTools && canStaff && <SettingsRow title="Staff tools" detail="Open the staff review area." onClick={() => navigate('staff')} />}
         </div>
       </section>
 

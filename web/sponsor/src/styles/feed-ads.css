@@ -1,0 +1,12 @@
+/* Native in-feed sponsor cards. Token-based only; no hardcoded colors or spacing. */
+.sponsored-feed-card{display:grid;gap:calc(var(--radius) * 0.5);min-width:0;padding:var(--radius);border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+.sponsored-feed-card-top{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--radius) * 0.625);flex-wrap:wrap}
+.sponsored-feed-label{flex:0 0 auto;padding:calc(var(--radius) * 0.25) calc(var(--radius) * 0.625);border-radius:999px;background:var(--teal-soft);color:var(--teal-dark);font-size:.72rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+.sponsored-feed-sponsor{min-width:0;font-size:.78rem;font-weight:700;color:var(--muted);overflow-wrap:anywhere}
+.sponsored-feed-headline{margin:0;color:var(--ink);font-size:1rem;line-height:1.35}
+.sponsored-feed-body{margin:0;color:var(--muted);font-size:.86rem;line-height:1.55;overflow-wrap:anywhere}
+.sponsored-feed-cta{justify-self:start;display:inline-flex;align-items:center;gap:calc(var(--radius) * 0.375);min-height:calc(var(--radius) * 2.5);padding:calc(var(--radius) * 0.5) calc(var(--radius) * 0.875);border-radius:calc(var(--radius) * 0.625);background:var(--teal);color:var(--surface);font-size:.84rem;font-weight:750;text-decoration:none}
+.sponsored-feed-cta:hover{background:var(--teal-dark)}
+.sponsored-feed-cta:focus-visible{outline:2px solid var(--ux-focus);outline-offset:2px}
+@media(max-width:600px){.sponsored-feed-card{padding:calc(var(--radius) * 0.875)}}
+@media(prefers-reduced-motion:reduce){.sponsored-feed-card,.sponsored-feed-cta{transition:none!important}}

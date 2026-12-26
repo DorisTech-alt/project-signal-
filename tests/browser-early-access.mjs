@@ -43,10 +43,10 @@ async function fulfillJson(route, request, status, data) {
   });
 }
 
-async function serveLocal(context) {
+async function serveLocal(context, directory = root) {
   await context.route('https://localhost/**', route => {
     const pathname = new URL(route.request().url()).pathname;
-    return route.fulfill({ path: path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname)) });
+    return route.fulfill({ path: path.resolve(directory, '.' + (pathname === '/' ? '/index.html' : pathname)) });
   });
 }
 
@@ -1069,7 +1069,7 @@ async function runAdminConsoleFlow() {
     localStorage.setItem('signal:introduction:v1', 'done');
     localStorage.setItem(key, value);
   }, { key: authStorageKey, value: JSON.stringify(session()) });
-  await serveLocal(context);
+  await serveLocal(context, fileURLToPath(new URL('../web/admin/dist/', import.meta.url)));
   await context.route(`${backend}/**`, async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -1174,7 +1174,7 @@ async function runAdminConsoleFlow() {
   try {
     await page.goto('https://localhost/#account');
     await page.locator('#boot-splash').waitFor({ state: 'detached', timeout: 10000 });
-    await waitForHeading(page, 'Account / Profile');
+    await waitForHeading(page, 'Team account');
     await page.getByRole('button', { name: /Staff tools/ }).waitFor({ state: 'visible' });
     await page.getByRole('button', { name: /Staff tools/ }).click();
     await waitForHeading(page, 'Administration');
@@ -1182,15 +1182,15 @@ async function runAdminConsoleFlow() {
     assert.equal(await page.locator('.early-admin').count(), 0, 'AAL1 staff view never mounts Early Access admin tools');
     assert.equal(state.earlyCalls.length, 0, 'no waitlist or grant calls happen before AAL2');
 
-    await page.getByRole('button', { name: 'Back to Settings', exact: true }).click();
-    await waitForHeading(page, 'Account / Profile');
-    await page.locator('.settings-row').filter({ hasText: 'Security' }).click();
+    await page.getByRole('button', { name: 'Back to team account', exact: true }).click();
+    await waitForHeading(page, 'Team account');
+    await page.getByRole('button',{ name: 'Security', exact: true }).click();
     await waitForHeading(page, 'Security');
     await page.getByLabel('Authenticator code', { exact: true }).fill('123456');
     await page.getByRole('button', { name: 'Verify code', exact: true }).click();
     await page.getByText('Two-step verification active', { exact: true }).waitFor({ state: 'visible' });
-    await page.getByRole('button', { name: 'Back to Settings', exact: true }).click();
-    await waitForHeading(page, 'Account / Profile');
+    await page.getByRole('button', { name: 'Back to team account', exact: true }).click();
+    await waitForHeading(page, 'Team account');
     state.waitlistGateHeld = true;
     await page.getByRole('button', { name: /Staff tools/ }).click();
     await waitForHeading(page, 'Administration');
@@ -1428,7 +1428,7 @@ async function runAdminConsoleFlow() {
 async function runNonAdminStaffFlow() {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, ignoreHTTPSErrors: true });
   await context.addInitScript(() => { localStorage.setItem('signal:introduction:v1', 'done'); });
-  await serveLocal(context);
+  await serveLocal(context, fileURLToPath(new URL('../web/admin/dist/', import.meta.url)));
   const user = makeUser('moderator@example.invalid', {
     app_metadata: { provider: 'email', providers: ['email'] },
     user_metadata: { display_name: 'Fixture moderator' },
@@ -1477,7 +1477,7 @@ async function runNonAdminStaffFlow() {
   try {
     await page.goto('https://localhost/#account');
     await page.locator('#boot-splash').waitFor({ state: 'detached', timeout: 10000 });
-    await waitForHeading(page, 'Account / Profile');
+    await waitForHeading(page, 'Team account');
     await page.getByRole('button', { name: /Staff tools/ }).click();
     await waitForHeading(page, 'Administration');
     assert.equal(await page.locator('.early-admin').count(), 0, 'non-admin staff never see Early Access administration');

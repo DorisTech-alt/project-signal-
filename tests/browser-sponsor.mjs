@@ -1,9 +1,9 @@
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { setupAuth, navigateTo } from './helpers/navigation.mjs';
+import { setupAuth } from './helpers/navigation.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'npm:playwright@1.62.1');
-const root = fileURLToPath(new URL('../dist/', import.meta.url));
+const root = fileURLToPath(new URL('../web/sponsor/dist/', import.meta.url));
 const backend = process.env.VITE_SUPABASE_URL || 'https://gnzjjlwkzouppyrmxtoq.supabase.co';
 const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXECUTABLE || undefined, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 try {
@@ -38,8 +38,8 @@ try {
     note: undefined,
   }] : [];
 
-  const installRoutes = async (ctx) => {
-    await ctx.route('https://localhost/**', route => { const p = new URL(route.request().url()).pathname; return route.fulfill({ path: path.resolve(root, '.' + (p === '/' ? '/index.html' : p)) }); });
+  const installRoutes = async (ctx, directory = root) => {
+    await ctx.route('https://localhost/**', route => { const p = new URL(route.request().url()).pathname; return route.fulfill({ path: path.resolve(directory, '.' + (p === '/' ? '/index.html' : p)) }); });
     await ctx.route(`${backend}/**`, async route => {
       const req = route.request(), url = new URL(req.url());
       const body = req.postData() && req.headers()['content-type']?.includes('application/json') ? JSON.parse(req.postData()) : {};
@@ -138,7 +138,7 @@ try {
   await page.goto('https://localhost/#account');
   await page.getByRole('heading', { name: 'Welcome back', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Browse first', exact: true }).click();
-  await navigateTo(page, 'sponsor');
+  assert.equal(await page.getByRole('button',{ name:'Sign in or create an account' }).count(),1);
   await page.getByRole('heading', { name: 'Sponsor Portal', exact: true }).waitFor();
 
   // Public showcase: tabbed layout, country availability, classification badges, imagery fallback and filters.
@@ -203,7 +203,7 @@ try {
 
   // Signed-in sponsor space: loading/error recovery, onboarding, saving and contribution submission.
   failWorkspace = true;
-  await setupAuth(page, 'user');
+  await setupAuth(page, 'user', 'sponsor');
   await page.getByRole('heading', { name: 'Sponsor Portal', exact: true }).waitFor();
   await page.getByRole('tab', { name: 'My Sponsor Space', exact: true }).click();
   await page.getByRole('alert').filter({ hasText: "Couldn't load your sponsor space. Try again." }).waitFor();
@@ -218,7 +218,7 @@ try {
   releaseWorkspace();
   workspaceGate = null;
   await page.getByRole('heading', { name: 'Set up your sponsor profile', exact: true }).waitFor();
-  assert.deepEqual(await page.locator('#sponsor-benefactor-type').locator('option').allTextContents(), ['Company', 'Church', 'Mosque', 'Traditional Ruler', 'Individual']);
+  assert.deepEqual(await page.locator('#sponsor-benefactor-type').locator('option').allTextContents(), ['Company', 'Church', 'Mosque', 'Traditional Ruler (Oba/Palace)', 'Community Group', 'Individual', 'International']);
   await page.locator('#sponsor-benefactor-type').selectOption('Church');
   await page.locator('#sponsor-organisation').fill('Fixture Sponsors');
   await page.locator('#sponsor-profile-country').selectOption('Nigeria');
@@ -287,12 +287,12 @@ try {
   };
   const adminContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, ignoreHTTPSErrors: true });
   await adminContext.addInitScript(({ session, key }) => { localStorage.setItem('signal:introduction:v1', 'done'); localStorage.setItem(key, JSON.stringify(session)); }, { session: adminSession, key: `sb-${new URL(backend).hostname.split('.')[0]}-auth-token` });
-  await installRoutes(adminContext);
+  await installRoutes(adminContext, fileURLToPath(new URL('../web/admin/dist/', import.meta.url)));
   const adminPage = await adminContext.newPage();
   adminPage.on('pageerror', error => errors.push(error.message));
   await adminPage.goto('https://localhost/#account');
   await adminPage.locator('#boot-splash').waitFor({ state: 'detached' });
-  await adminPage.locator('.settings-row').filter({ hasText: /Staff tools/ }).click();
+  await adminPage.getByRole('button').filter({ hasText: /Staff tools/ }).click();
   await adminPage.getByRole('heading', { name: 'Sponsor contribution review', exact: true }).waitFor();
   await adminPage.getByText('Science kits · 12 boxes', { exact: true }).waitFor();
   await adminPage.getByText(/Equipment · Nigeria/).waitFor();

@@ -22,8 +22,8 @@ try {
     { id: '93000000-0000-4000-8000-000000000002', slug: 'signal-service-community', name: 'General Service Community', description: 'Open group.', rules: 'Be respectful.', category_key: 'General services', access_type: 'open', created_at: date },
   ];
 
-  const installRoutes = async (ctx) => {
-    await ctx.route('https://localhost/**', route => { const p = new URL(route.request().url()).pathname; return route.fulfill({ path: path.resolve(root, '.' + (p === '/' ? '/index.html' : p)) }); });
+  const installRoutes = async (ctx, directory = root) => {
+    await ctx.route('https://localhost/**', route => { const p = new URL(route.request().url()).pathname; return route.fulfill({ path: path.resolve(directory, '.' + (p === '/' ? '/index.html' : p)) }); });
     await ctx.route(`${backend}/**`, async route => {
       const req = route.request(), url = new URL(req.url());
       const body = req.postData() && req.headers()['content-type']?.includes('application/json') ? JSON.parse(req.postData()) : {};
@@ -96,12 +96,12 @@ try {
   };
   const adminContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, ignoreHTTPSErrors: true });
   await adminContext.addInitScript(({ session, key }) => { localStorage.setItem('signal:introduction:v1', 'done'); localStorage.setItem(key, JSON.stringify(session)); }, { session: adminSession, key: `sb-${new URL(backend).hostname.split('.')[0]}-auth-token` });
-  await installRoutes(adminContext);
+  await installRoutes(adminContext, fileURLToPath(new URL('../web/admin/dist/', import.meta.url)));
   const adminPage = await adminContext.newPage();
   adminPage.on('pageerror', error => errors.push(error.message));
   await adminPage.goto('https://localhost/#account');
   await adminPage.locator('#boot-splash').waitFor({ state: 'detached' });
-  await adminPage.locator('.settings-row').filter({ hasText: /Staff tools/ }).click();
+  await adminPage.getByRole('button').filter({ hasText: /Staff tools/ }).click();
   await adminPage.getByRole('heading', { name: 'News reporter applications', exact: true }).waitFor();
   await adminPage.getByText('Fixture reporter', { exact: true }).waitFor();
   await adminPage.getByRole('textbox', { name: 'Review reason', exact: true }).fill('Editorial checks completed');

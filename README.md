@@ -26,3 +26,7 @@ Student registration phase 1 and institution catalog maintenance are described i
 ## Android
 
 GitHub Actions builds Android using JDK 21 and Android SDK 36. The ZIP contains Android source, not a compiled APK. Follow [START-HERE.md](START-HERE.md) to run checks and download the APK artifact. A signed release requires your own protected keystore and the four documented GitHub Actions secrets.
+
+## Independent web deployments
+
+Deploy [landing](web/landing/README.md), [sponsor](web/sponsor/README.md) and [admin](web/admin/README.md) as separate Vercel projects. Configure `VITE_SPONSOR_SITE_URL` with the sponsor deployment URL before building Android. Capacitor syncs only the root `dist/`. Sponsor accounts need identity verification in the app; staff use Security on the admin site for two-step verification before opening Staff tools.

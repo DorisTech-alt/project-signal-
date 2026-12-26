@@ -313,7 +313,7 @@ try {
 for (const [name, text] of [
   ['earlyAccessApi.ts', apiSource],
   ['EarlyAccessPanel.tsx', source('../src/components/EarlyAccessPanel.tsx')],
-  ['earlyAccessAdminApi.ts', source('../src/services/earlyAccessAdminApi.ts')],
+  ['earlyAccessAdminApi.ts', source('../web/admin/src/services/earlyAccessAdminApi.ts')],
 ]) {
   ok(!/localStorage|sessionStorage|document\.cookie/.test(text), `${name} must not persist or unlock Early Access state locally.`);
 }
@@ -323,7 +323,7 @@ for (const [name, text] of [
 // ---------------------------------------------------------------------------
 const adminCalls = [];
 let adminResponder = async () => ({ data: {} });
-const adminApi = loadModule('../src/services/earlyAccessAdminApi.ts', {
+const adminApi = loadModule('../web/admin/src/services/earlyAccessAdminApi.ts', {
   './productApi': {
     productAction: async (payload) => {
       adminCalls.push(payload);
@@ -586,7 +586,7 @@ const ReactForPanel = {
   useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}],
   useRef: (initial) => ({ current: initial }),
 };
-const panelModule = loadModule('../src/components/EarlyAccessAdminPanel.tsx', {
+const panelModule = loadModule('../web/admin/src/components/EarlyAccessAdminPanel.tsx', {
   react: ReactForPanel,
   '@capacitor/core': { Capacitor: { getPlatform: () => panelPlatform } },
   '../lib/deviceNotifications': { isAndroidDevice: () => panelAndroid },
@@ -641,7 +641,7 @@ panelPlatform = 'web';
 // Panel and integration guardrails in source.
 panelOutput = await renderAdminPanel(['admin'], 'aal2');
 ok(describeNode(panelOutput).includes('Export waitlist CSV') || describeNode(panelOutput).includes('Generate invite code'), 'Admin panel exposes waitlist and grant controls.');
-const adminPanelSource = source('../src/components/EarlyAccessAdminPanel.tsx');
+const adminPanelSource = source('../web/admin/src/components/EarlyAccessAdminPanel.tsx');
 for (const marker of [
   "!isAndroidDevice() && Capacitor.getPlatform() === 'web'",
   "roles.includes('admin')",
@@ -653,7 +653,7 @@ for (const marker of [
 ]) ok(adminPanelSource.includes(marker), `Admin panel source marker: ${marker}`);
 ok(!/fake|simulate|purchase|localStorage/i.test(adminPanelSource), 'Admin panel never simulates purchases or persists unlocks locally.');
 
-const adminConsoleSource = source('../src/components/AdminConsole.tsx');
+const adminConsoleSource = source('../web/admin/src/components/AdminConsole.tsx');
 ok(adminConsoleSource.includes("import EarlyAccessAdminPanel from './EarlyAccessAdminPanel'") && adminConsoleSource.includes('<EarlyAccessAdminPanel roles={roles} aal={aal}/>'), 'AdminConsole wires the web-only Early Access panel inside the admin tools.');
 ok(adminConsoleSource.indexOf('<EarlyAccessAdminPanel roles={roles} aal={aal}/>') > adminConsoleSource.indexOf("roles.includes('admin')&&<>"), 'Early Access admin panel stays gated behind the admin role branch.');
 ok(adminConsoleSource.includes('if(isAndroidDevice()||'), 'The staff console remains hidden on Android.');
