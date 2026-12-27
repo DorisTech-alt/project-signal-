@@ -1557,3 +1557,64 @@ summary:focus-visible,
     margin-top: 0;
   }
 }
+
+/* Official crypto campaigns: compact reviewed link list with one safety line. */
+.crypto-campaigns {
+  gap: calc(var(--radius) * 0.75);
+}
+
+.crypto-campaigns-head {
+  display: grid;
+  gap: calc(var(--radius) * 0.25);
+}
+
+.crypto-campaigns-head h3 {
+  margin: 0;
+}
+
+.crypto-safety-line {
+  margin: 0;
+  color: var(--muted);
+  font: 600 var(--ux-mobile-caption)/1.5 Manrope, sans-serif;
+}
+
+.crypto-campaign-list {
+  gap: calc(var(--radius) * 0.5);
+}
+
+.crypto-campaign-card {
+  display: grid;
+  gap: calc(var(--radius) * 0.375);
+  padding: calc(var(--radius) * 0.75);
+}
+
+.crypto-campaign-card h4 {
+  margin: 0;
+  color: var(--ink);
+  font: 800 14px/1.4 Manrope, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.crypto-campaign-card p {
+  margin: 0;
+  color: var(--muted);
+  font: 400 var(--ux-mobile-caption)/1.55 Manrope, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.crypto-campaign-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--radius) * 0.5);
+  width: 100%;
+  min-width: 0;
+}
+
+.crypto-campaign-actions a,
+.crypto-campaign-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--radius) * 0.25);
+}

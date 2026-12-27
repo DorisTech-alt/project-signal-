@@ -79,6 +79,26 @@ try {
     assert.equal(destination.protocol, 'https:');
     assert.notEqual(destination.hostname, 'localhost');
   }
+  const refresh = main.getByRole('button', { name: 'Refresh contributions', exact: true });
+  assert.equal(await refresh.isVisible(), true, 'Refresh stays in the Sponsor Portal header');
+  assert.equal(await page.locator('.sponsor-panel-head').getByRole('button', { name: 'Refresh contributions', exact: true }).count(), 1, 'Refresh is compacted into the header row');
+  const countryTabs = await page.evaluate(() => {
+    const tabs = document.querySelector('.sponsor-country-tabs');
+    const kenya = [...(tabs?.querySelectorAll('button') ?? [])].find(button => button.textContent?.includes('Kenya'));
+    if (!tabs || !kenya) return null;
+    const before = tabs.getBoundingClientRect();
+    kenya.scrollIntoView({ inline: 'center', block: 'nearest' });
+    const after = kenya.getBoundingClientRect();
+    const tabsAfter = tabs.getBoundingClientRect();
+    const style = getComputedStyle(tabs);
+    return {
+      scrollable: tabs.scrollWidth > tabs.clientWidth && ['auto', 'scroll'].includes(style.overflowX),
+      scrolled: tabs.scrollLeft > 0,
+      kenyaVisible: after.width > 0 && after.left >= tabsAfter.left - 1 && after.right <= tabsAfter.right + 1,
+      fits: !kenya || before.width > 0,
+    };
+  });
+  assert.ok(countryTabs && countryTabs.scrollable && countryTabs.scrolled && countryTabs.kenyaVisible, `Sponsor country tabs must scroll horizontally so Kenya · Coming soon is reachable and not clipped: ${JSON.stringify(countryTabs)}`);
   assert.deepEqual(failures, []);
 } finally {
   await browser.close();

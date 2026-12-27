@@ -89,10 +89,12 @@ export default function SponsorPortalScreen() {
           <div>
             <h2>Impact Showcase</h2>
             <p>Verified contributions to Nigerian schools.</p>
-            <a className="primary-button" href={sponsorSite()} target="_blank" rel="noopener noreferrer">Become a sponsor <ArrowRight size={15}/></a>
           </div>
-          <button type="button" className="icon-button" aria-label="Refresh contributions" title="Refresh contributions"
-            disabled={showcaseLoading} onClick={() => setShowcaseRevision((value) => value + 1)}><RefreshCw size={17}/></button>
+          <div className="sponsor-panel-actions">
+            <button type="button" className="icon-button" aria-label="Refresh contributions" title="Refresh contributions"
+              disabled={showcaseLoading} onClick={() => setShowcaseRevision((value) => value + 1)}><RefreshCw size={17}/></button>
+            <a className="primary-button sponsor-external-link" href={sponsorSite()} target="_blank" rel="noopener noreferrer">Become a sponsor <ArrowRight size={15}/></a>
+          </div>
         </div>
         <div className="sponsor-country-tabs" role="tablist" aria-label="Country">
           <button type="button" role="tab" aria-selected="true">Nigeria</button>
