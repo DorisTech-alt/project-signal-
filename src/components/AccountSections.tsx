@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import {
-  ArrowLeft, BadgeCheck, Bell, ChevronRight, Contact, CreditCard, ExternalLink, Eye,
+  ArrowLeft, BadgeCheck, Bell, ChevronRight, CreditCard, ExternalLink, Eye,
   HeartHandshake, KeyRound, LockKeyhole, Search, ShieldCheck, Sparkles, UserRound, X,
 } from 'lucide-react';
 import packageMetadata from '../../package.json';
@@ -10,11 +10,11 @@ import { enableDeviceNotifications } from '../lib/deviceNotifications';
 import { fetchBillingStatus } from '../services/productApi';
 import BillingScreen from './BillingScreen';
 import DeleteAccountAction from './DeleteAccountAction';
-import ProfileEditor from './ProfileEditor';
+import ProfileEditor, { ProfileVisibilityEditor } from './ProfileEditor';
 import SettingsToggle from './SettingsToggle';
 
 type InitialTab = 'profile' | 'security' | 'verification';
-type View = 'home' | 'profile' | 'password' | 'verification' | 'billing' | 'security' | 'notifications' | 'appearance' | 'privacy';
+type View = 'home' | 'profile' | 'visibility' | 'password' | 'verification' | 'billing' | 'security' | 'notifications' | 'appearance' | 'privacy';
 
 type NativeNotificationStatus = {
   appEnabled: boolean;
@@ -39,13 +39,14 @@ const notificationCategories = [
 
 const viewTitles: Record<Exclude<View, 'home'>, string> = {
   profile: 'Edit profile',
+  visibility: 'Profile visibility',
   password: 'Change password',
   verification: 'Verification',
   billing: 'Plan & Billing',
   security: 'Security',
   notifications: 'Notifications',
   appearance: 'Appearance & interaction',
-  privacy: 'Privacy & account controls',
+  privacy: 'Privacy & controls',
 };
 
 function externalLink(value: unknown) {
@@ -217,6 +218,7 @@ export default function AccountSections({
   screenshots,
   contacts,
   interactions,
+  privacyRequests,
   initialTab = 'profile',
   onSensitiveRoute,
   onSignOut,
@@ -235,6 +237,7 @@ export default function AccountSections({
   screenshots: ReactNode;
   contacts: ReactNode;
   interactions: ReactNode;
+  privacyRequests?: ReactNode;
   initialTab?: InitialTab;
   onSensitiveRoute: (routeName: string | null) => void | Promise<void>;
   onSignOut: () => Promise<boolean>;
@@ -354,6 +357,7 @@ export default function AccountSections({
           <h2 id="page-title" tabIndex={-1}>{viewTitles[view]}</h2>
         </header>
         {view === 'profile' && (profile ?? <ProfileEditor userId={userId} fallbackName={fallbackName} />)}
+        {view === 'visibility' && <ProfileVisibilityEditor />}
         {view === 'password' && changePassword}
         {view === 'verification' && verification}
         {view === 'billing' && <BillingScreen />}
@@ -368,13 +372,18 @@ export default function AccountSections({
             {interactions}
           </>
         )}
-        {view === 'privacy' && <><div className="settings-embedded-control">{screenshots}</div>{contacts}</>}
+        {view === 'privacy' && <>
+          <div className="settings-embedded-control">{screenshots}</div>
+          {contacts}
+          <section className="panel product-workspace-panel"><h3>Contact sharing</h3><p>Your contact details are only shared after you give explicit, time-limited consent for a specific proposal. Changing your contact details above revokes earlier sharing permissions.</p></section>
+          {privacyRequests}
+        </>}
       </section>
     );
   }
 
   const accountRows = [
-    { icon: <UserRound size={17} strokeWidth={1.9} />, title: 'Edit profile', detail: 'Photo, username, about and visibility.', view: 'profile' as View },
+    { icon: <UserRound size={17} strokeWidth={1.9} />, title: 'Edit profile', detail: 'Photo, name, handle, bio, school and location.', view: 'profile' as View },
     { icon: <KeyRound size={17} strokeWidth={1.9} />, title: 'Change password', detail: 'Choose a new password for your account.', view: 'password' as View },
     { icon: <BadgeCheck size={17} strokeWidth={1.9} />, title: 'Verification', detail: 'View your identity and student verification.', view: 'verification' as View },
     { icon: <LockKeyhole size={17} strokeWidth={1.9} />, title: 'Security', detail: 'Manage two-step verification.', view: 'security' as View },
@@ -384,11 +393,10 @@ export default function AccountSections({
     { icon: <Sparkles size={17} strokeWidth={1.9} />, title: 'Appearance & interaction', detail: 'Theme and touch feedback.', view: 'appearance' as View },
   ];
   const audienceRows = [
-    { icon: <Eye size={17} strokeWidth={1.9} />, title: 'Profile visibility', detail: 'Choose who sees each profile detail.', view: 'profile' as View },
-    { icon: <ShieldCheck size={17} strokeWidth={1.9} />, title: 'Privacy & account controls', detail: 'Screen privacy and account data.', view: 'privacy' as View },
+    { icon: <Eye size={17} strokeWidth={1.9} />, title: 'Profile visibility', detail: 'Choose who sees each profile detail.', view: 'visibility' as View },
   ];
   const informationRows = [
-    { icon: <Contact size={17} strokeWidth={1.9} />, title: 'Contact & account data', detail: 'Contact sharing and privacy requests.', view: 'privacy' as View },
+    { icon: <ShieldCheck size={17} strokeWidth={1.9} />, title: 'Privacy & controls', detail: 'Screen privacy, contact details, sharing and privacy requests.', view: 'privacy' as View },
   ];
   const visibleRows = <T extends { title: string; detail: string; view: View }>(rows: T[]) =>
     rows.filter((row) => matchesSearch(row.title, row.detail));

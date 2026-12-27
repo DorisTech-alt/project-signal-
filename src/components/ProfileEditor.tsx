@@ -44,6 +44,98 @@ const LOCATION_DENIED_COPY = 'Location is off. You can still enter your city man
 const LOCATION_ERROR_COPY = 'Location could not be checked. You can still enter your city manually.';
 const LOCATION_PRIVACY_COPY = 'Your exact location stays private. Your profile only shows your city or area.';
 
+export function ProfileVisibilityEditor() {
+  const [details, setDetails] = useState<ProfileDetails | null>(null);
+  const [visibility, setVisibility] = useState<Record<string, ProfileVisibility>>({});
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const mountedRef = useRef(true);
+
+  const load = async () => {
+    setLoading(true);
+    setFeedback(null);
+    try {
+      const profile = await fetchProfileDetails();
+      if (!mountedRef.current) return;
+      setDetails(profile);
+      setVisibility(profile.visibility ?? {});
+    } catch (cause) {
+      if (!mountedRef.current) return;
+      setFeedback({ tone: 'error', text: !navigator.onLine ? "You're offline. Check your connection and try again." : cause instanceof Error ? cause.message : 'Your profile could not be loaded.' });
+    } finally {
+      if (mountedRef.current) setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    void load();
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (busy || !details) return;
+    setBusy(true); setFeedback(null);
+    try {
+      // Visibility is saved through the profile RPC. When location is enabled,
+      // confirm the current private coordinates so saving visibility never
+      // clears the stored city/area coordinates.
+      let latitude: number | null = null;
+      let longitude: number | null = null;
+      if (details.locationPermission) {
+        const permission = await currentLocationPermission();
+        const position = permission === 'granted' ? await readLocationCoordinates() : null;
+        if (!position) {
+          setFeedback({ tone: 'error', text: 'Location could not be confirmed. Update your location in Edit profile and try again.' });
+          return;
+        }
+        latitude = position.latitude;
+        longitude = position.longitude;
+      }
+      const saved = await saveProfileDetails({
+        displayName: details.displayName,
+        username: details.username,
+        bio: details.bio,
+        schoolAttended: details.schoolAttended,
+        relationshipStatus: details.relationshipStatus,
+        city: details.city,
+        stateName: details.stateName,
+        country: details.country || 'Nigeria',
+        visibility,
+        locationPermission: details.locationPermission,
+        latitude,
+        longitude,
+      }, details.earlySupporter);
+      if (!mountedRef.current) return;
+      setDetails(saved);
+      setVisibility(saved.visibility ?? {});
+      setFeedback({ tone: 'success', text: 'Visibility saved.' });
+    } catch (cause) {
+      if (!mountedRef.current) return;
+      setFeedback({ tone: 'error', text: cause instanceof Error ? cause.message : PROFILE_SAVE_ERROR });
+    } finally {
+      if (mountedRef.current) setBusy(false);
+    }
+  };
+
+  return <section className="settings-detail-card profile-editor profile-visibility-editor">
+    {loading ? <p className="profile-editor-loading" role="status">Loading your privacy choices…</p> : !details && feedback ? <p className="profile-editor-feedback error" role="alert">{feedback.text} <button type="button" className="text-button" onClick={() => void load()}>Try again</button></p> : details ? <form className="product-workspace-form profile-editor-form profile-visibility-form" onSubmit={event => void save(event)}>
+      <p className="profile-visibility-intro">Choose who can see each detail on your profile.</p>
+      <div className="profile-visibility" role="group" aria-labelledby="profile-visibility-title">
+        <p className="profile-visibility-title" id="profile-visibility-title">Who can see these details?</p>
+        {visibilityFields.map(field => <div className="profile-visibility-row" key={field.key}>
+          <label htmlFor={`profile-visibility-${field.key}`}>{field.label}</label>
+          <select id={`profile-visibility-${field.key}`} value={visibility[field.key] ?? 'public'} disabled={busy} onChange={event => setVisibility(current => ({ ...current, [field.key]: event.target.value as ProfileVisibility }))}>{visibilityOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+        </div>)}
+      </div>
+      {feedback && <p className={`profile-editor-feedback ${feedback.tone}`} role={feedback.tone === 'error' ? 'alert' : 'status'}>{feedback.text}</p>}
+      <button type="submit" className="primary-button profile-editor-save" disabled={busy}>{busy ? 'Saving…' : 'Save visibility'}</button>
+    </form> : null}
+  </section>;
+}
+
 export default function ProfileEditor({ userId, fallbackName = '' }: { userId: string; fallbackName?: string }) {
   const [details, setDetails] = useState<ProfileDetails | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -341,13 +433,6 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
       <div className="preference-row profile-location-row" data-location-status={locationStatus}>
         <span><b>Allow Project Signal to use your location</b><small>{LOCATION_PRIVACY_COPY}</small></span>
         <SettingsToggle checked={locationPermission} disabled={busy || locationChecking} label="Allow Project Signal to use your location" onChange={next => void handleLocationToggle(next)}/>
-      </div>
-      <div className="profile-visibility" role="group" aria-labelledby="profile-visibility-title">
-        <p className="profile-visibility-title" id="profile-visibility-title">Who can see these details?</p>
-        {visibilityFields.map(field => <div className="profile-visibility-row" key={field.key}>
-          <label htmlFor={`profile-visibility-${field.key}`}>{field.label}</label>
-          <select id={`profile-visibility-${field.key}`} value={visibility[field.key] ?? 'public'} disabled={busy} onChange={event => setVisibility(current => ({ ...current, [field.key]: event.target.value as ProfileVisibility }))}>{visibilityOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
-        </div>)}
       </div>
       {feedback && <p className={`profile-editor-feedback ${feedback.tone}`} role={feedback.tone === 'error' ? 'alert' : 'status'}>{feedback.text}</p>}
       <button type="submit" className="primary-button profile-editor-save" disabled={busy || locationChecking}>{busy ? 'Saving…' : 'Save changes'}</button>

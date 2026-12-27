@@ -48,7 +48,11 @@ assert.deepEqual(await page.locator('.settings-group-heading h2').allTextContent
 await page.locator('.profile-button > span').waitFor();assert.equal(await page.locator('.profile-button img').count(),0,'The top bar shows initials while no profile photo exists');
 assert.equal(await page.getByText('Unavailable',{exact:true}).count(),0,'Settings rows must not show raw unavailable values');assert.equal(await page.getByText('Not linked yet',{exact:true}).count(),2,'Unconfigured legal links are honestly labelled');
 assert.equal(await page.locator('.settings-plan-badge').count(),0,'A free plan must never show a Premium badge');
-assert.equal(await page.locator('.settings-row-icon').count(),11,'Every grouped settings row has an outline icon');
+assert.equal(await page.locator('.settings-row-icon').count(),10,'Every grouped settings row has an outline icon');
+assert.equal(await page.locator('.settings-row').filter({hasText:'Privacy'}).count(),1,'Settings shows one merged privacy control row');
+assert.equal(await page.getByText('Privacy & account controls',{exact:false}).count(),0,'The duplicate privacy row label is gone');
+assert.equal(await page.locator('.settings-row').filter({hasText:'Contact & account data'}).count(),0,'Contact settings are merged into Privacy & controls');
+assert.ok(!/visibility/i.test(await page.locator('.settings-row').filter({hasText:'Edit profile'}).innerText()),'Edit profile no longer advertises visibility controls');
 await page.getByRole('button',{name:'Search settings',exact:true}).click();await page.getByLabel('Search settings',{exact:true}).fill('zzz-no-match');await page.getByText('No matching settings.',{exact:true}).waitFor();await page.getByLabel('Search settings',{exact:true}).fill('billing');assert.equal(await page.locator('.settings-row').filter({hasText:'Plan & Billing'}).count(),1,'Search keeps the matching row');assert.equal(await page.locator('.settings-row').filter({hasText:'Edit profile'}).count(),0,'Search hides non-matching rows');await page.getByRole('button',{name:'Close settings search',exact:true}).click();
 await page.locator('.settings-row').filter({hasText:'Notifications'}).click();await page.getByRole('heading',{name:'Notifications',exact:true}).waitFor();await page.locator('.page-heading').waitFor({state:'detached'});assert.equal(await page.locator('.settings-detail-heading').count(),1);assert.equal(await page.getByRole('button',{name:'Back to Settings',exact:true}).count(),1);
 assert.equal(await page.locator('.settings-notification-controls button[role="switch"]').count(),4);assert.equal(await page.locator('.settings-notification-controls button[role="switch"]:disabled').count(),4);
@@ -75,9 +79,8 @@ await page.locator('input[type="file"]').setInputFiles({name:'avatar.png',mimeTy
 await page.getByText('Profile photo saved.',{exact:true}).waitFor();await page.locator('.profile-editor-avatar img').waitFor();assert.equal(uploadedPhoto,true,'Profile photo uses the private signed upload flow');
 await page.locator('.profile-button img.profile-avatar-img').waitFor({timeout:8000});assert.equal(await page.locator('.profile-button > span').count(),0,'The top bar avatar prefers the uploaded profile photo over initials');
 assert.equal(await page.locator('#profile-username').inputValue(),'test_member');assert.equal(await page.locator('#profile-bio').inputValue(),'Original bio');assert.equal(await page.locator('#profile-school').inputValue(),'Original College');assert.equal(await page.locator('#profile-relationship').inputValue(),'single');assert.equal(await page.locator('#profile-city').inputValue(),'Ikeja');assert.equal(await page.locator('#profile-state').inputValue(),'Lagos');assert.equal(await page.locator('#profile-country').inputValue(),'Nigeria');
-assert.deepEqual(await page.locator('.profile-visibility-row label').allTextContents(),['About','School attended','Relationship status','City / Area','State','Profile photo']);
-assert.deepEqual(await page.locator('.profile-visibility select').first().locator('option').allTextContents(),['Public','Community','Only me']);
-assert.equal(await page.locator('.profile-visibility select').count(),6,'Every profile visibility field has its own select');
+assert.equal(await page.locator('.profile-visibility').count(),0,'Edit profile no longer contains visibility controls');
+assert.equal(await page.getByText('Who can see these details?',{exact:false}).count(),0,'Visibility choices live on their own sub-page');
 const visibilityLayout=()=>page.evaluate(()=>{
  const card=document.querySelector('.profile-visibility');
  const rows=[...document.querySelectorAll('.profile-visibility-row')];
@@ -106,8 +109,6 @@ const visibilityLayout=()=>page.evaluate(()=>{
   title:document.querySelector('.profile-visibility-title')?.textContent??'',
  };
 });
-const compactVisibility=await visibilityLayout();
-assert.ok(compactVisibility.cardCount===1&&compactVisibility.title==='Who can see these details?'&&compactVisibility.cardFits&&compactVisibility.rowsHorizontal&&compactVisibility.compactSelects&&compactVisibility.touchTargets&&compactVisibility.uniformSelects&&compactVisibility.dividers&&compactVisibility.labelSize>=13&&compactVisibility.labelSize<=14,`Profile visibility rows must be compact 48dp horizontal controls inside one card: ${JSON.stringify(compactVisibility)}`);
 const locationSwitch=page.getByRole('switch',{name:'Allow Project Signal to use your location',exact:true});
 const locationEnabledCopy='Location enabled. Your public profile shows city or area only.';
 const locationDeniedCopy='Location is off. You can still enter your city manually.';
@@ -145,11 +146,10 @@ assert.equal(await page.locator('.profile-editor-feedback.error').count(),0);
 assert.equal(await page.locator('.profile-editor-feedback.success').count(),1);
 await page.getByText('Your exact location stays private. Your profile only shows your city or area.',{exact:true}).waitFor();
 await page.locator('#profile-display-name').fill('Updated Test Member');await page.locator('#profile-username').fill('updated_member');await page.locator('#profile-bio').fill('Updated fixture bio');await page.locator('#profile-school').fill('Updated College');await page.locator('#profile-relationship').selectOption('in_a_relationship');await page.locator('#profile-city').fill('Ikeja');await page.locator('#profile-state').fill('Lagos');await page.locator('#profile-country').fill('Nigeria');
-await page.locator('#profile-visibility-bio').selectOption('only_me');
 assert.equal(await locationSwitch.getAttribute('aria-checked'),'true');
 await page.getByText(locationEnabledCopy,{exact:true}).waitFor();
 await page.getByRole('button',{name:'Save changes',exact:true}).click();await page.getByText('Profile saved.',{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Retry',exact:true}).count(),0,'Edit Profile must not show a floating retry control');
-assert.equal(lastProfileSave.displayName,'Updated Test Member');assert.equal(lastProfileSave.username,'updated_member');assert.equal(lastProfileSave.relationshipStatus,'in_a_relationship');assert.equal(lastProfileSave.visibility.bio,'only_me');assert.equal(lastProfileSave.locationPermission,true);assert.equal(lastProfileSave.latitude,6.6018);assert.equal(lastProfileSave.longitude,3.3515);
+assert.equal(lastProfileSave.displayName,'Updated Test Member');assert.equal(lastProfileSave.username,'updated_member');assert.equal(lastProfileSave.relationshipStatus,'in_a_relationship');assert.equal(lastProfileSave.visibility.bio,'public','Saving Edit profile preserves the stored visibility choices');assert.equal(lastProfileSave.locationPermission,true);assert.equal(lastProfileSave.latitude,6.6018);assert.equal(lastProfileSave.longitude,3.3515);
 for(const width of [320,360,390,412,1440]){
  await page.setViewportSize({width,height:900});
  const layout=await page.evaluate(()=>{
@@ -161,19 +161,14 @@ for(const width of [320,360,390,412,1440]){
    const label=field.querySelector('label'),input=field.querySelector('input,select,textarea');
    return !label||!input||label.getBoundingClientRect().bottom<=input.getBoundingClientRect().top+1;
   });
-  const selectsUniform=[...document.querySelectorAll('.profile-visibility select')].every(select=>{
-   const height=select.getBoundingClientRect().height;
-   return Math.abs(height-48)<=1;
-  });
   return {
    documentFits:document.documentElement.scrollWidth<=innerWidth,
    bodyFits:document.body.scrollWidth<=innerWidth,
    formFits:Boolean(form)&&form.getBoundingClientRect().right<=innerWidth+1&&form.getBoundingClientRect().left>=-1,
-   offenders,labelsAbove,selectsUniform,
+   offenders,labelsAbove,
   };
  });
- const compact=await visibilityLayout();
- assert.ok(layout.documentFits&&layout.bodyFits&&layout.formFits&&layout.offenders.length===0&&layout.labelsAbove&&layout.selectsUniform&&compact.cardFits&&compact.rowsHorizontal&&compact.compactSelects&&compact.touchTargets&&compact.dividers,`Profile editor layout break at ${width}px: ${JSON.stringify({layout,compact})}`);
+ assert.ok(layout.documentFits&&layout.bodyFits&&layout.formFits&&layout.offenders.length===0&&layout.labelsAbove,`Profile editor layout break at ${width}px: ${JSON.stringify(layout)}`);
 }
 await page.setViewportSize({width:390,height:844});
 failProfileSave=true;
@@ -195,10 +190,24 @@ await page.locator('.profile-editor-avatar').getByText('TE',{exact:true}).waitFo
 assert.equal(await page.locator('.profile-editor-avatar img').count(),0,'A broken photo falls back to initials instead of a broken image');
 assert.equal(await page.locator('.profile-editor-avatar img[alt]:not([alt=""])').count(),0,'Profile photo fallback never exposes broken-image alt text');
 await page.getByRole('button',{name:'Back to Settings',exact:true}).click();await page.getByRole('heading',{name:'Settings & privacy',exact:true}).waitFor();
-await page.locator('.settings-row').filter({hasText:'Privacy & account controls'}).click();await page.getByRole('heading',{name:'Privacy & account controls',exact:true}).waitFor();
+await page.locator('.settings-row').filter({hasText:'Profile visibility'}).click();await page.getByRole('heading',{name:'Profile visibility',exact:true}).waitFor();
+assert.equal(await page.locator('.page-heading').count(),0,'Profile visibility opens as a Settings sub-page');
+assert.deepEqual(await page.locator('.profile-visibility-row label').allTextContents(),['About','School attended','Relationship status','City / Area','State','Profile photo']);
+assert.deepEqual(await page.locator('.profile-visibility select').first().locator('option').allTextContents(),['Public','Community','Only me']);
+assert.equal(await page.locator('.profile-visibility select').count(),6,'Every profile visibility field has its own select');
+const compactVisibility=await visibilityLayout();
+assert.ok(compactVisibility.cardCount===1&&compactVisibility.title==='Who can see these details?'&&compactVisibility.cardFits&&compactVisibility.rowsHorizontal&&compactVisibility.compactSelects&&compactVisibility.touchTargets&&compactVisibility.uniformSelects&&compactVisibility.dividers&&compactVisibility.labelSize>=13&&compactVisibility.labelSize<=14,`Profile visibility rows must be compact 48dp horizontal controls inside one card: ${JSON.stringify(compactVisibility)}`);
+for(const width of [320,360,390,1440]){await page.setViewportSize({width,height:900});const compact=await visibilityLayout();assert.ok(compact.cardFits&&compact.rowsHorizontal&&compact.compactSelects&&compact.touchTargets&&compact.uniformSelects,`Profile visibility layout break at ${width}px: ${JSON.stringify(compact)}`);}
+await page.setViewportSize({width:390,height:844});
+await page.locator('#profile-visibility-bio').selectOption('only_me');await page.getByRole('button',{name:'Save visibility',exact:true}).click();await page.getByText('Visibility saved.',{exact:true}).waitFor();
+assert.equal(lastProfileSave.visibility.bio,'only_me');assert.equal(lastProfileSave.displayName,'Test Member','Saving visibility preserves the stored profile details');assert.equal(lastProfileSave.username,'updated_member');assert.equal(lastProfileSave.locationPermission,true);
+await page.getByRole('button',{name:'Back to Settings',exact:true}).click();await page.getByRole('heading',{name:'Settings & privacy',exact:true}).waitFor();
+await page.locator('.settings-row').filter({hasText:'Privacy & controls'}).click();await page.getByRole('heading',{name:'Privacy & controls',exact:true}).waitFor();
+assert.equal(await page.locator('.settings-detail-heading').count(),1,'The merged privacy sub-page has one heading');assert.equal(await page.locator('.settings-detail-page h2').count(),1,'The merged privacy sub-page repeats no heading');
+await page.getByRole('heading',{name:'Personal contact details',exact:true}).waitFor();await page.getByRole('heading',{name:'Contact sharing',exact:true}).waitFor();await page.getByRole('heading',{name:'Submit a privacy request',exact:true}).waitFor();
 await page.getByLabel('Phone / WhatsApp number (optional)',{exact:true}).fill('-------');await page.getByRole('button',{name:'Save contact details',exact:true}).click();await page.getByText('Enter a valid contact phone number or leave it blank.',{exact:true}).waitFor();assert.equal(writes,0);
 await page.getByLabel('Phone / WhatsApp number (optional)',{exact:true}).fill('+234 801 234 5678');await page.getByRole('button',{name:'Save contact details',exact:true}).click();await page.getByText('Private contact details saved. Changed details revoke earlier sharing permissions.',{exact:true}).waitFor();assert.equal(writes,1);assert.equal(otpRequests,0,'Contact edits must not send an OTP');
-await page.getByRole('button',{name:'Back to Settings',exact:true}).click();await page.getByRole('heading',{name:'Settings & privacy',exact:true}).waitFor();await page.locator('.settings-row').filter({hasText:'Privacy & account controls'}).click();await page.getByRole('heading',{name:'Privacy & account controls',exact:true}).waitFor();assert.equal(await page.getByLabel('Phone / WhatsApp number (optional)',{exact:true}).inputValue(),'+234 801 234 5678');await page.getByRole('button',{name:'Back to Settings',exact:true}).click();await page.getByRole('heading',{name:'Settings & privacy',exact:true}).waitFor();
+await page.getByRole('button',{name:'Back to Settings',exact:true}).click();await page.getByRole('heading',{name:'Settings & privacy',exact:true}).waitFor();await page.locator('.settings-row').filter({hasText:'Privacy & controls'}).click();await page.getByRole('heading',{name:'Privacy & controls',exact:true}).waitFor();assert.equal(await page.getByLabel('Phone / WhatsApp number (optional)',{exact:true}).inputValue(),'+234 801 234 5678');await page.getByRole('button',{name:'Back to Settings',exact:true}).click();await page.getByRole('heading',{name:'Settings & privacy',exact:true}).waitFor();
 await page.locator('.settings-row').filter({hasText:'Change password'}).click();
 await page.getByLabel('Current password',{exact:true}).fill('wrong-current');await page.getByLabel('New account password',{exact:true}).fill('replacement-password');await page.getByLabel('Confirm new password',{exact:true}).fill('does-not-match');await page.getByRole('button',{name:'Change password',exact:true}).click();await page.getByText('The new passwords do not match.',{exact:true}).waitFor();assert.equal(passwordUpdates,0);await page.getByLabel('Confirm new password',{exact:true}).fill('replacement-password');await page.getByRole('button',{name:'Change password',exact:true}).click();await page.getByText('Your current password could not be verified.',{exact:true}).waitFor();
 await page.getByLabel('Current password',{exact:true}).fill('correct-password');await page.getByLabel('New account password',{exact:true}).fill('replacement-password');await page.getByLabel('Confirm new password',{exact:true}).fill('replacement-password');await page.getByRole('button',{name:'Change password',exact:true}).click();await page.getByText('Request a security code, enter the latest code from your account email and try again.',{exact:true}).waitFor();

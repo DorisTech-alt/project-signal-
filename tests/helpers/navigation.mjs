@@ -23,7 +23,7 @@ const SCREEN_TARGETS = {
   create: { label: 'Describe a need', selector: '#page-title' },
   provider: { label: 'For providers', heading: 'My services', selector: '#page-title' },
   trust: { label: 'Trust & safety', selector: '#page-title' },
-  privacy: { label: 'Privacy & controls', heading: 'Privacy & account controls', selector: '#page-title' },
+  privacy: { label: 'Privacy & controls', heading: 'Privacy & controls', selector: '#page-title' },
   services: { label: 'Services', heading: 'Local services', selector: '#page-title' },
   communities: { label: 'Communities', selector: '#page-title' },
   news: { label: 'News', heading: 'News and updates', selector: '#page-title' },

@@ -177,7 +177,7 @@ try {
 
   // Privacy goes straight to the request controls with no promo card.
   await nav('Privacy & controls');
-  await page.getByRole('heading', { name: 'Privacy & account controls', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Privacy & controls', exact: true }).waitFor();
   await page.getByRole('heading', { name: 'Submit a privacy request', exact: true }).waitFor();
   assert.equal(await page.locator('.compact-section-head').count(), 0, 'Privacy no longer shows a promo card');
   assert.equal(await page.getByText('Manage contact sharing and privacy requests.', { exact: true }).count(), 0, 'Privacy promo copy is removed');
