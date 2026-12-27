@@ -65,13 +65,15 @@ try{
  for(const width of [320,360,390,1440]){
   await page.setViewportSize({width,height:844});
   const toolbar=await page.evaluate(()=>{
-   const bar=document.querySelector('.social-toolbar'),tabs=document.querySelector('.social-feed-tabs'),actions=document.querySelector('.social-toolbar-actions');
+   const bar=document.querySelector('.social-toolbar'),tabs=document.querySelector('.social-feed-tabs'),actions=document.querySelector('.social-toolbar-actions'),heading=document.querySelector('.page-heading');
    if(!bar||!tabs||!actions)return null;
    const barBox=bar.getBoundingClientRect(),tabBox=tabs.getBoundingClientRect(),actionBox=actions.getBoundingClientRect();
    const buttonHeights=[...actions.querySelectorAll('button')].map(button=>button.getBoundingClientRect().height);
-   return {sameRow:tabBox.right<=actionBox.left+1&&Math.abs((tabBox.top+tabBox.height/2)-(actionBox.top+actionBox.height/2))<=2,toolbarHeight:barBox.height,buttonMax:Math.max(...buttonHeights),fits:barBox.left>=-1&&barBox.right<=innerWidth+1};
+   const headingBox=heading?heading.getBoundingClientRect():null;
+   return {sameRow:tabBox.right<=actionBox.left+1&&Math.abs((tabBox.top+tabBox.height/2)-(actionBox.top+actionBox.height/2))<=2,toolbarHeight:barBox.height,buttonMax:Math.max(...buttonHeights),fits:barBox.left>=-1&&barBox.right<=innerWidth+1,headingGap:headingBox?barBox.top-headingBox.bottom:null};
   });
   assert.ok(toolbar&&toolbar.sameRow&&toolbar.toolbarHeight<=48&&toolbar.buttonMax<=40&&toolbar.fits,`Social toolbar must stay one compact row at ${width}px: ${JSON.stringify(toolbar)}`);
+  assert.ok(toolbar&&toolbar.headingGap!==null&&toolbar.headingGap<=14,`The Social heading must sit close above the toolbar controls, without a large white gap: ${JSON.stringify(toolbar)}`);
  }
  await page.setViewportSize({width:390,height:844});
 
