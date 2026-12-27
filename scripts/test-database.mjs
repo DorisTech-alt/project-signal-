@@ -140,7 +140,8 @@ try {
   await rejects(`select * from public.social_follows`,'42501','browser cannot read follow graph directly');
   await db.exec(`reset role;`);
   await equal(`select public.submit_report('${member}','social-post-report-001','${'a'.repeat(64)}','social_post','${socialPost}','spam','Repeated spam')->>'status'`,'open','social post reports enter the existing moderation queue');
-  await equal(`select jsonb_array_length(public.read_app_feed('social_post_feed','${member}',50))`,2,'social feed includes text and photo posts through the server-side feed RPC');
+  await equal(`select jsonb_array_length(public.read_app_feed('social_post_feed','${member}',50))`,3,'social feed includes text and photo posts plus the official welcome post through the server-side feed RPC');
+  await equal(`select (select count(*)::int from jsonb_array_elements(public.read_app_feed('social_post_feed','${member}',50)) item where item->>'id'='5f000000-0000-4000-8000-000000000002')`,1,'the official welcome post is reportable and visible inside social_post_feed');
 
   // Commit B: saves, hides, mutes, edit/delete, threaded replies and comment reports.
   await equal(`select (public.set_social_post_save('${member}','${socialPost}',true)->>'saved')::boolean`,true,'verified member can save a post');
@@ -148,11 +149,11 @@ try {
   await equal(`select (public.set_social_post_save('${member}','${socialPost}',false)->>'saved')::boolean`,false,'member can unsave a post');
   await rejects(`select public.set_social_post_save('${member}',gen_random_uuid(),true)`,'P0002','saving an unknown post is denied');
   await equal(`select (public.set_social_post_hide('${member}','${socialPost}',true)->>'hidden')::boolean`,true,'member can hide a post');
-  await equal(`select jsonb_array_length(public.read_app_feed('social_post_feed','${member}',50))`,1,'hidden post leaves the member feed');
+  await equal(`select jsonb_array_length(public.read_app_feed('social_post_feed','${member}',50))`,2,'hidden post leaves the member feed while the official welcome post remains');
   await equal(`select (public.set_social_post_hide('${member}','${socialPost}',false)->>'hidden')::boolean`,false,'member can unhide a post');
-  await equal(`select jsonb_array_length(public.read_app_feed('social_post_feed','${member}',50))`,2,'unhidden post returns to the feed');
+  await equal(`select jsonb_array_length(public.read_app_feed('social_post_feed','${member}',50))`,3,'unhidden post returns to the feed');
   await equal(`select (public.set_social_author_mute('${member}','${author}',true)->>'muted')::boolean`,true,'member can mute an author');
-  await equal(`select jsonb_array_length(public.read_app_feed('social_post_feed','${member}',50))`,1,'muted author posts leave the feed');
+  await equal(`select jsonb_array_length(public.read_app_feed('social_post_feed','${member}',50))`,2,'muted author posts leave the feed while the official welcome post remains');
   await rejects(`select public.set_social_author_mute('${member}','${member}',true)`,'22023','self-mute is rejected');
   await equal(`select (public.set_social_author_mute('${member}','${author}',false)->>'muted')::boolean`,false,'member can unmute an author');
   await equal(`select (public.update_social_post('${author}','${socialPost}','An updated useful update from a local business owner')->>'edited_at' is not null)::boolean`,true,'editing stamps edited_at for the owner');
@@ -175,6 +176,32 @@ try {
   await rejects(`select public.submit_report('${member}','social-comment-report-002','${'c'.repeat(64)}','social_comment','${reportedComment}','spam','Blocked reporter')`,'P0002','blocked author comments are not reportable targets');
   await db.exec(`delete from public.user_blocks;`);
   await equal(`select (public.submit_report('${member}','social-comment-report-001','${'b'.repeat(64)}','social_comment','${reportedComment}','spam','Repeated spam')->>'status')`,'open','social comment reports enter the moderation queue');
+
+  // Official welcome post: guest-readable public feed, sign-in gated interactions and service-only view.
+  await equal(`select count(*)::int from public.social_posts where id='5f000000-0000-4000-8000-000000000002' and status='published' and media_id is null`,1,'the official welcome post is seeded as a published post without media');
+  await equal(`select username||' · '||country||' · '||account_type from public.profiles where id='5f000000-0000-4000-8000-000000000001'`,'project_signal_official · Nigeria · regular','the official author profile is seeded with the fixed identity');
+  await equal(`select count(*)::int from public.user_roles where user_id='5f000000-0000-4000-8000-000000000001' and role='requester'`,1,'the official author keeps the requester role only');
+  await equal(`select count(*)::int from public.user_roles where user_id='5f000000-0000-4000-8000-000000000001'`,1,'the official author holds no additional roles');
+  await equal(`select jsonb_array_length(public.read_app_feed('official_welcome_feed',null,50))`,1,'guests can read the official welcome feed without a session');
+  await equal(`select author_name||' · '||author_handle from public.official_welcome_feed where id='5f000000-0000-4000-8000-000000000002'`,`Project Signal Official · project_signal_official`,'the official welcome feed exposes the fixed author identity');
+  await equal(`select (media_id is null)::text from public.official_welcome_feed`,(await scalar(`select (media_id is null)::text from public.social_posts where id='5f000000-0000-4000-8000-000000000002'`)),'the official welcome feed never exposes a media reference for the seeded post');
+  await equal(`select has_table_privilege('authenticated','public.official_welcome_feed','SELECT')::text`,'false','browser roles cannot read the official welcome view directly');
+  await equal(`select has_table_privilege('anon','public.official_welcome_feed','SELECT')::text`,'false','anonymous browser roles cannot read the official welcome view directly');
+  await equal(`select has_table_privilege('service_role','public.official_welcome_feed','SELECT')::text`,'true','only the service role can read the official welcome view');
+  await db.exec(`set role authenticated;`);
+  await rejects(`select * from public.official_welcome_feed`,'42501','browser cannot read the official welcome view directly');
+  await db.exec('reset role;');
+  await db.exec(`insert into public.social_post_hides(post_id,user_id) values('5f000000-0000-4000-8000-000000000002','${member}');`);
+  await equal(`select jsonb_array_length(public.read_app_feed('official_welcome_feed','${member}',50))`,0,'a hidden official welcome post leaves the member feed');
+  await db.exec(`delete from public.social_post_hides where post_id='5f000000-0000-4000-8000-000000000002' and user_id='${member}';
+    insert into public.social_author_mutes(muter_id,muted_id) values('${member}','5f000000-0000-4000-8000-000000000001');`);
+  await equal(`select jsonb_array_length(public.read_app_feed('official_welcome_feed','${member}',50))`,0,'a muted official author leaves the member official feed');
+  await db.exec(`delete from public.social_author_mutes where muter_id='${member}' and muted_id='5f000000-0000-4000-8000-000000000001';
+    insert into public.user_blocks(blocker_id,blocked_id) values('${member}','5f000000-0000-4000-8000-000000000001');`);
+  await equal(`select jsonb_array_length(public.read_app_feed('official_welcome_feed','${member}',50))`,0,'blocking the official author hides the official welcome post');
+  await db.exec(`delete from public.user_blocks where blocker_id='${member}' and blocked_id='5f000000-0000-4000-8000-000000000001';`);
+  await equal(`select jsonb_array_length(public.read_app_feed('official_welcome_feed','${member}',50))`,1,'the official welcome post returns after the member lifts the block');
+  await equal(`select (public.submit_report('${member}','official-welcome-report-001','${'d'.repeat(64)}','social_post','5f000000-0000-4000-8000-000000000002','spam','Repeated spam')->>'status')`,'open','the official welcome post accepts social post reports through the existing moderation intake');
 
   // Commit B: feed ads — tier policy, surface gating, expiry and server-only access.
   const adCampaign='83000000-0000-4000-8000-000000000001';
