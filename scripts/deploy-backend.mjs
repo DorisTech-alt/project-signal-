@@ -615,6 +615,36 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   if(!avatarState||!avatarAllObjects.every(key=>avatarState[key]===true))throw new Error('Profile avatar storage checks failed. Stop and review deployment before continuing.');
   log('Profile avatar storage, private bucket and server-side avatar binding verified.');
  }
+ // The view may not exist yet on a clean pre-check, so every privilege probe is
+ // guarded by to_regclass; a missing view can never satisfy the full check.
+ const officialWelcomeStateSql = `select
+  exists(select 1 from public.social_posts where id='5f000000-0000-4000-8000-000000000002' and author_id='5f000000-0000-4000-8000-000000000001' and status='published' and media_id is null) as welcome_post,
+  to_regclass('public.official_welcome_feed') is not null as welcome_view,
+  (to_regclass('public.official_welcome_feed') is null or not has_table_privilege('authenticated','public.official_welcome_feed','SELECT')) as browser_view,
+  (to_regclass('public.official_welcome_feed') is null or not has_table_privilege('anon','public.official_welcome_feed','SELECT')) as anon_view,
+  (to_regclass('public.official_welcome_feed') is not null and has_table_privilege('service_role','public.official_welcome_feed','SELECT')) as service_view,
+  exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='read_app_feed' and pg_get_functiondef(p.oid) like '%official_welcome_feed%') as feed_route;`;
+ let officialWelcomeState=(await query(officialWelcomeStateSql))[0];
+ const officialWelcomeRecorded=history.some(m=>m.name==='official_welcome_post');
+ const officialWelcomeObjects=['welcome_post','welcome_view','browser_view','anon_view','service_view','feed_route'];
+ // Only the seeded post, the view and the feed route prove schema presence;
+ // browser_view/anon_view/service_view are grant assertions, not schema objects.
+ const officialWelcomeSchemaObjects=['welcome_post','welcome_view','feed_route'];
+ if(officialWelcomeRecorded){
+  if(!officialWelcomeState||!officialWelcomeObjects.every(key=>officialWelcomeState[key]===true))throw new Error('Official welcome post migration history exists but its seed or access controls are incomplete. Stop and review.');
+  log('Official welcome post migration is already installed; skipping schema changes.');
+ }else{
+  if(officialWelcomeState&&officialWelcomeSchemaObjects.some(key=>officialWelcomeState[key]===true))throw new Error('Official welcome post objects exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('Official welcome post migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261227010000_official_welcome_post.sql');
+  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
+  if(schema===sql)throw new Error('Official welcome post migration format changed; review it before deploying.');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261227010000','official_welcome_post',array[${quote(sql)}]);\ncommit;`);
+  officialWelcomeState=(await query(officialWelcomeStateSql))[0];
+  if(!officialWelcomeState||!officialWelcomeObjects.every(key=>officialWelcomeState[key]===true))throw new Error('Official welcome post checks failed. Stop and review deployment before continuing.');
+  log('Official welcome post, public-safe feed view and service-only grants verified.');
+ }
  const sponsorGrants=(await query(`select
   has_table_privilege('authenticated','public.sponsor_profiles','SELECT') as browser_profiles,
   has_table_privilege('authenticated','public.sponsor_requests','SELECT') as browser_requests,
