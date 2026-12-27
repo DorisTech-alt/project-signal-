@@ -1,0 +1,28 @@
+/* Official welcome post: branded fallback art, Home card and guest preview.
+   Token-driven only — no raw colors, no hardcoded spacing, Manrope inherited,
+   and motion respects prefers-reduced-motion. */
+.official-welcome-art{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:calc(var(--radius) * 0.5);padding:calc(var(--radius) * 0.75);border:1px solid var(--border);border-radius:calc(var(--radius) * 0.75);background:var(--teal-soft)}
+.official-welcome-tile{display:grid;place-items:center;aspect-ratio:1;border-radius:calc(var(--radius) * 0.5);background:var(--surface);color:var(--teal);border:1px solid var(--border)}
+.official-welcome-art-compact{grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(var(--radius) * 0.25);padding:calc(var(--radius) * 0.375)}
+.official-welcome-card{display:grid;gap:calc(var(--radius) * 0.75);padding:calc(var(--radius) * 1);border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+.official-welcome-head{display:flex;align-items:center;gap:calc(var(--radius) * 0.625);min-width:0}
+.official-welcome-head>div{display:grid;gap:calc(var(--radius) * 0.125);min-width:0}
+.official-welcome-head strong{font-size:.92rem;color:var(--ink)}
+.official-welcome-head small{font-size:.75rem;color:var(--muted)}
+.official-welcome-badge{margin-left:auto;flex:0 0 auto;display:inline-flex;align-items:center;gap:calc(var(--radius) * 0.25);padding:calc(var(--radius) * 0.25) calc(var(--radius) * 0.625);border-radius:999px;background:var(--teal-soft);color:var(--teal-dark);font-size:.7rem;font-weight:800}
+.official-welcome-body{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:.9rem;color:var(--ink)}
+.official-welcome-actions{display:flex;align-items:center;gap:calc(var(--radius) * 0.5);flex-wrap:wrap;border-top:1px solid var(--border);padding-top:calc(var(--radius) * 0.625)}
+.official-welcome-actions button{display:flex;align-items:center;gap:calc(var(--radius) * 0.4375);border:0;background:transparent;color:var(--muted);padding:calc(var(--radius) * 0.5);border-radius:calc(var(--radius) * 0.625);min-height:calc(var(--radius) * 2.625);font-size:.82rem;font-weight:700;cursor:pointer;transition:background .18s ease,color .18s ease}
+.official-welcome-actions button:hover:not(:disabled){background:var(--bg);color:var(--ink)}
+.official-welcome-actions button:disabled{opacity:.45;cursor:not-allowed}
+.official-welcome-actions button:focus-visible,.official-welcome-card button:focus-visible{outline:2px solid var(--ux-focus);outline-offset:2px}
+.official-welcome-actions .primary-button{background:var(--teal);color:var(--surface);border-color:var(--teal)}
+.official-welcome-actions .primary-button:hover:not(:disabled){background:var(--teal-dark)}
+.official-welcome-avatar{width:calc(var(--radius) * 2.625);height:calc(var(--radius) * 2.625);flex:0 0 auto;border-radius:50%;display:grid;place-items:center;background:var(--teal-soft);color:var(--teal-dark);border:1px solid var(--border)}
+.official-welcome-skeleton{display:grid;gap:calc(var(--radius) * 0.75);padding:calc(var(--radius) * 1);border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+.official-welcome-skeleton span{height:calc(var(--radius) * 0.75);border-radius:calc(var(--radius) * 0.375);background:color-mix(in srgb,var(--ink) 8%,transparent);animation:official-welcome-pulse .8s ease-in-out infinite alternate}
+.official-welcome-skeleton span:nth-child(2){width:72%}
+.official-welcome-skeleton span:nth-child(3){width:46%}
+@keyframes official-welcome-pulse{from{opacity:.35}to{opacity:1}}
+@media(max-width:600px){.official-welcome-art{grid-template-columns:repeat(3,minmax(0,1fr))}.official-welcome-actions button{min-height:calc(var(--radius) * 2.75)}}
+@media(prefers-reduced-motion:reduce){.official-welcome-skeleton span{animation:none!important}.official-welcome-actions button{transition:none!important}}

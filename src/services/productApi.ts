@@ -11,6 +11,9 @@ export type FeedAdTier = 'free' | 'plus' | 'premium';
 export type FeedAd = { id:string; sponsor_name:string; headline:string; body:string; cta_label:string; destination_url:string; label:'Sponsored' | 'Promoted' };
 export type FeedAdPolicy = { tier:FeedAdTier; every:number; max_ads:number; ads:FeedAd[] };
 export const fetchSocialPosts = (followingOnly=false) => list<SocialPost>(followingOnly?'social_following_post_feed':'social_post_feed','id,author_id,author_name,author_handle,body,media_id,created_at,edited_at,like_count,comment_count,liked_by_me,saved_by_me',50,true);
+// The official welcome post is public-safe: guests and signed-in members read
+// the same seeded row through the service-only official_welcome_feed view.
+export const fetchOfficialWelcomePosts = () => list<SocialPost>('official_welcome_feed','id,author_id,author_name,author_handle,body,media_id,created_at,edited_at,like_count,comment_count,liked_by_me,saved_by_me',10);
 export async function fetchSocialProfile(userId:string):Promise<SocialProfile>{const result=await productAction<{data:SocialProfile}>({action:'get_social_profile',userId});return result.data;}
 export async function fetchSocialComments(postId:string):Promise<SocialComment[]>{const result=await productAction<{data:SocialComment[]}>({action:'get_social_comments',postId});return Array.isArray(result?.data)?result.data:[];}
 export async function fetchSocialConnections(userId:string,kind:'followers'|'following'){const result=await productAction<{data:{id:string;display_name:string}[]}>({action:'get_social_connections',userId,kind});return result.data??[];}
@@ -135,7 +138,7 @@ async function requireClient() {
 async function list<T>(view: string, columns = '*', limit = 50, authRequired = false): Promise<T[]> {
   if (!supabase) throw new Error('Online services are unavailable. Please try again later.');
   const client = supabase;
-  if (['service_listing_feed','service_review_feed','community_directory','community_post_feed','social_post_feed','social_following_post_feed','news_feed','funded_campaign_feed','crypto_campaign_feed','sponsor_showcase_feed'].includes(view)) return readAppFeed<T>(view, limit);
+  if (['service_listing_feed','service_review_feed','community_directory','community_post_feed','social_post_feed','social_following_post_feed','official_welcome_feed','news_feed','funded_campaign_feed','crypto_campaign_feed','sponsor_showcase_feed'].includes(view)) return readAppFeed<T>(view, limit);
   if (authRequired) { const { data } = await client.auth.getSession(); if (!data.session) throw new Error('Sign in to use this feature.'); }
   const orderColumn = view === 'community_memberships' ? 'joined_at' : view === 'sponsor_showcase_feed' ? 'published_at' : 'created_at';
   const { data, error } = await client.from(view).select(columns).order(orderColumn, { ascending: false }).limit(limit);

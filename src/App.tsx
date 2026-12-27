@@ -1,7 +1,9 @@
 import SessionGuard, { forgetSessionLock } from './components/SessionGuard';
 import AccountSections from './components/AccountSections';
 import Onboarding, { hasSeenIntroduction, rememberIntroduction } from './components/Onboarding';
-import { fetchServices, fetchNews, type ServiceListing, type NewsArticle, type ProductArea } from './services/productApi';
+import { fetchServices, fetchNews, fetchOfficialWelcomePosts, type ServiceListing, type NewsArticle, type ProductArea, type SocialPost } from './services/productApi';
+import OfficialWelcomeArt from './components/OfficialWelcomeArt';
+import { isOfficialWelcomePost } from './lib/officialWelcome';
 import MessagingPanel from './components/MessagingPanel';
 import NotificationInbox from './components/NotificationInbox';
 import type { AppNotice } from './services/messagingApi';
@@ -133,7 +135,8 @@ function App() {
   const openMobileMenu = () => {
     if (mobileMenuOpenRef.current) return;
     // Keep the drawer on its own history entry so Android/system Back closes it.
-    window.history.pushState({ screen, mobileMenu: true }, '', `#${screen}`);
+    // The current query (for example a shared ?post= target) must survive.
+    window.history.pushState({ screen, mobileMenu: true }, '', `${window.location.search}#${screen}`);
     menuHistoryOpenRef.current = true;
     updateMobileMenu(true);
   };
@@ -247,23 +250,30 @@ function App() {
       const next = (event.state?.screen as Screen) ?? 'home';
       void setProtectedForRoute(next).catch(() => {});
       setScreen(next);
+      // Returning to Social restores a shared ?post= target so the deep link
+      // keeps pointing at the same post after a Back navigation.
+      const sharedPost = new URLSearchParams(window.location.search).get('post');
+      setSocialTarget(next === 'social' && sharedPost ? { type: 'post', id: sharedPost } : null);
       updateMobileMenu(false); setNotice(''); window.setTimeout(() => window.scrollTo({top:0,behavior:'instant'}), 0);
     };
     window.addEventListener('popstate', onBack);
     return () => window.removeEventListener('popstate', onBack);
   }, []);
 
-  const setRoute = (next: Screen) => {
+  // Route changes may carry a Social post target (?post=<id>#social) so shared
+  // links and the Home welcome card survive navigation and Back.
+  const routeUrl = (next: Screen, postId?: string) => `${window.location.pathname}${next === 'social' && postId ? `?post=${encodeURIComponent(postId)}` : ''}#${next}`;
+  const setRoute = (next: Screen, options?: { postId?: string }) => {
     const drawerOpen = mobileMenuOpenRef.current;
     const routeChanged = next !== screen;
     void setProtectedForRoute(next).catch(() => {});
     if (routeChanged) {
       if (drawerOpen && menuHistoryOpenRef.current) {
         // Replace the drawer entry so Back from the new screen returns to the previous screen.
-        window.history.replaceState({ screen: next }, '', `#${next}`);
+        window.history.replaceState({ screen: next }, '', routeUrl(next, options?.postId));
         menuHistoryOpenRef.current = false;
       } else {
-        window.history.pushState({ screen: next }, '', `#${next}`);
+        window.history.pushState({ screen: next }, '', routeUrl(next, options?.postId));
       }
     }
     setScreen(next);
@@ -343,9 +353,9 @@ function App() {
   };
 
 
-  const navTo = (next: Screen) => {
+  const navTo = (next: Screen, options?: { postId?: string }) => {
     if (next === 'privacy') setPrivacyRequestType('access');
-    setRoute(next);
+    setRoute(next, options);
   };
   const openNotificationDestination = (item: AppNotice) => {
     const content = `${item.title} ${item.body}`.toLocaleLowerCase();
@@ -423,7 +433,7 @@ function App() {
             {screen === 'notifications' && <NotificationInbox key={currentUser?.id ?? 'guest'} user={currentUser} onAccount={()=>navTo('account')} onOpenNotice={openNotificationDestination}/>}
             {screen === 'social' && <SocialFeedScreen key={currentUser?.id ?? 'guest'} user={currentUser} noticeTarget={socialTarget} onAccount={()=>navTo('account')}/>}
             {screen === 'sponsor' && <SponsorPortalScreen/>}
-            {screen === 'home' && <HomeScreen onHelp={() => setHelpOpen(true)} onArea={navTo} onSponsor={() => navTo('sponsor')} onCreate={() => navTo('create')} onExplore={() => navTo('explore')} onProvider={() => navTo('provider')} onTrust={() => navTo('trust')} />}
+            {screen === 'home' && <HomeScreen onHelp={() => setHelpOpen(true)} onArea={navTo} onSponsor={() => navTo('sponsor')} onCreate={() => navTo('create')} onExplore={() => navTo('explore')} onProvider={() => navTo('provider')} onTrust={() => navTo('trust')} onOpenWelcome={postId => navTo('social', postId ? { postId } : undefined)} />}
             {screen === 'create' && <NeedCreateFlow signedIn={Boolean(currentUser)} onBack={() => navTo('home')} onRequireSignIn={() => navTo('account')} onSaveDraft={() => { toast('Draft saved.'); navTo('home'); }} />}
             {screen === 'explore' && <ExploreScreen search={exploreSearch} setSearch={setExploreSearch} onProposal={(proposal) => { setSelectedProposal(proposal ?? null); setInterest(''); navTo('proposal'); }} backendConfigured={isSupabaseConfigured} signedIn={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in before reporting a concern.'), 0); }} />}
             {screen === 'proposal' && <ProposalScreen interest={interest} setInterest={setInterest} onContinue={() => navTo('contact')} onBack={() => navTo('explore')} proposal={selectedProposal} backendConfigured={isSupabaseConfigured} signedIn={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in before saving proposal interest.'), 0); }} />}
@@ -452,11 +462,24 @@ function App() {
   return currentUser ? <SessionGuard key={currentUser.id} userId={currentUser.id}>{content}</SessionGuard> : content;
 }
 
-function HomeScreen({ onCreate, onExplore, onProvider, onTrust, onHelp, onArea, onSponsor }: { onCreate: () => void; onExplore: () => void; onProvider: () => void; onTrust: () => void; onHelp: () => void; onArea: (area: ProductArea) => void; onSponsor: () => void }) {
+function HomeScreen({ onCreate, onExplore, onProvider, onTrust, onHelp, onArea, onSponsor, onOpenWelcome }: { onCreate: () => void; onExplore: () => void; onProvider: () => void; onTrust: () => void; onHelp: () => void; onArea: (area: ProductArea) => void; onSponsor: () => void; onOpenWelcome: (postId?: string) => void }) {
   const [services, setServices] = useState<ServiceListing[] | null>(null);
   const [news, setNews] = useState<NewsArticle[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  // The official welcome post is public-safe and loads for guests and members
+  // alike; it never blocks the rest of Home and hides itself when absent.
+  const [welcome, setWelcome] = useState<SocialPost | null>(null);
+  const [welcomeState, setWelcomeState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const welcomeRequestId = useRef(0);
+  const loadWelcome = async () => {
+    const id = ++welcomeRequestId.current; setWelcomeState('loading');
+    try {
+      const rows = await fetchOfficialWelcomePosts();
+      if (id !== welcomeRequestId.current) return;
+      setWelcome(rows.find(isOfficialWelcomePost) ?? null); setWelcomeState('ready');
+    } catch { if (id === welcomeRequestId.current) setWelcomeState('error'); }
+  };
   const requestId = useRef(0);
   const load = async () => {
     const id = ++requestId.current; setLoading(true); setError('');
@@ -467,7 +490,7 @@ function HomeScreen({ onCreate, onExplore, onProvider, onTrust, onHelp, onArea, 
     if (results.some(result => result.status === 'rejected')) setError('Some updates could not be loaded. Check your connection and try again.');
     setLoading(false);
   };
-  useEffect(() => { void load(); return () => { ++requestId.current; }; }, []);
+  useEffect(() => { void load(); void loadWelcome(); return () => { ++requestId.current; ++welcomeRequestId.current; }; }, []);
   const shortcuts = [
     { area: 'services', label: 'Services', text: 'Find local providers', icon: Store },
     { area: 'communities', label: 'Communities', text: 'Learn and connect', icon: UsersRound },
@@ -486,6 +509,20 @@ function HomeScreen({ onCreate, onExplore, onProvider, onTrust, onHelp, onArea, 
         <button type="button" className="outline-button" onClick={onCreate}><Plus size={16}/> Describe a need</button>
       </div>
     </section>
+    {welcomeState === 'loading' ? <div className="official-welcome-skeleton" role="status" aria-label="Loading the official welcome post"><span /><span /><span /></div>
+      : welcomeState === 'error' ? <div className="product-status-message error" role="alert">Welcome post could not be loaded.<button type="button" className="outline-button" onClick={() => void loadWelcome()}>Retry</button></div>
+      : welcome ? <section className="official-welcome-card home-welcome-card" aria-label="Official welcome">
+        <div className="official-welcome-head">
+          <span className="official-welcome-avatar" aria-hidden="true"><BadgeCheck size={18} /></span>
+          <div><strong>{welcome.author_name || 'Project Signal Official'}</strong><small>{new Date(welcome.created_at).toLocaleDateString()}</small></div>
+          <span className="official-welcome-badge">Official</span>
+        </div>
+        <OfficialWelcomeArt />
+        <p className="official-welcome-body">{welcome.body.slice(0, 280)}{welcome.body.length > 280 ? '…' : ''}</p>
+        <div className="official-welcome-actions">
+          <button type="button" className="primary-button" onClick={() => onOpenWelcome(welcome.id)}>Open in Social <ArrowRight size={15} /></button>
+        </div>
+      </section> : null}
     <section className="home-shortcuts" aria-label="Explore Project Signal">
       {shortcuts.map(item => { const Icon = item.icon; return <button type="button" className="panel home-shortcut" key={item.area} onClick={() => onArea(item.area)}><span className="home-shortcut-icon"><Icon size={19}/></span><span className="home-shortcut-copy"><strong>{item.label}</strong><span>{item.text}</span></span><ArrowRight className="home-shortcut-arrow" size={15}/></button>; })}
     </section>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { User } from '@supabase/supabase-js';
 import { Share } from '@capacitor/share';
-import { ArrowLeft, Bookmark, Heart, MessageCircle, MoreHorizontal, RefreshCw, Send, Share2, Store, UserCheck, UserPlus, Users, X } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Bookmark, Heart, MessageCircle, MoreHorizontal, RefreshCw, Send, Share2, Store, UserCheck, UserPlus, Users, X } from 'lucide-react';
 import '../styles/social.css';
 import { submitReport, type ReportReasonCode } from '../services/reportApi';
 import { messagingAction } from '../services/messagingApi';
@@ -10,8 +10,10 @@ import { supabase } from '../lib/supabase';
 import PrivatePhoto from './PrivatePhoto';
 import SponsoredFeedCard from './SponsoredFeedCard';
 import EarlySupporterBadge from './EarlySupporterBadge';
+import OfficialWelcomeArt from './OfficialWelcomeArt';
+import { isOfficialWelcomePost } from '../lib/officialWelcome';
 import { placeFeedAds, useFeedAds } from '../lib/feedAds';
-import { createSocialComment, deleteSocialPost, fetchSocialComments, fetchSocialConnections, fetchSocialPosts, fetchSocialProfile, productAction, setSocialAuthorMute, setSocialPostHide, setSocialPostSave, updateSocialPost, type SocialComment, type SocialPost, type SocialProfile } from '../services/productApi';
+import { createSocialComment, deleteSocialPost, fetchOfficialWelcomePosts, fetchSocialComments, fetchSocialConnections, fetchSocialPosts, fetchSocialProfile, productAction, setSocialAuthorMute, setSocialPostHide, setSocialPostSave, updateSocialPost, type SocialComment, type SocialPost, type SocialProfile } from '../services/productApi';
 
 type Connection = { id:string; display_name:string };
 function relationshipLabel(value:string){return ({single:'Single',in_a_relationship:'In a relationship',engaged:'Engaged',married:'Married',prefer_not_to_say:'Prefer not to say'} as Record<string,string>)[value]??value;}
@@ -62,6 +64,10 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
  const [editingPost,setEditingPost]=useState('');
  const [editDraft,setEditDraft]=useState('');
  const [deletingPost,setDeletingPost]=useState('');
+ // Guests see a read-only preview of the seeded official welcome post. It is
+ // fetched through the public feed and never triggers authenticated RPCs.
+ const [officialPreview,setOfficialPreview]=useState<SocialPost|null>(null);
+ const [officialState,setOfficialState]=useState<'loading'|'ready'|'error'>('loading');
   const [expandedPosts,setExpandedPosts]=useState<Record<string,boolean>>({});
  const sharedPostHandled=useRef(false);
  const discoverAds=useFeedAds('discover',user,{enabled:!selectedProfile&&!followingFeed});
@@ -77,7 +83,24 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
  useEffect(()=>{setPosts([]);setProfile(null);setSelectedProfile('');setComments({});setConnectionKind('');if(user)void load();else setLoading(false);},[user?.id,followingFeed]);
  useEffect(()=>{if(!user)return;const online=()=>{if(!document.hidden)void load();};window.addEventListener('online',online);return()=>window.removeEventListener('online',online);},[user?.id,followingFeed]);
  useEffect(()=>{const update=()=>setOffline(!navigator.onLine);window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update);};},[]);
- useEffect(()=>{if(noticeTarget?.type==='profile')setSelectedProfile(noticeTarget.id);else if(noticeTarget?.type==='post'){setSelectedProfile('');setCommentOpen(noticeTarget.id);void fetchSocialComments(noticeTarget.id).then(rows=>setComments(current=>({...current,[noticeTarget.id]:rows}))).catch(e=>setError(e instanceof Error?e.message:"Couldn't load comments. Try again."));document.getElementById(`social-post-${noticeTarget.id}`)?.scrollIntoView({behavior:'smooth',block:'center'});}},[noticeTarget?.type,noticeTarget?.id,posts.length]);
+ // Guest read-only preview: the official welcome post is public, so it loads
+ // without a session and without invoking any authenticated RPC.
+ const loadOfficialPreview=async()=>{
+  setOfficialState('loading');
+  try{const rows=await fetchOfficialWelcomePosts();setOfficialPreview(rows.find(isOfficialWelcomePost)??null);setOfficialState('ready');}
+  catch{setOfficialState('error');}
+ };
+ useEffect(()=>{if(user)return;void loadOfficialPreview();},[user?.id]);
+ // A shared ?post= deep link focuses the official preview for guests too.
+ useEffect(()=>{
+  if(user||officialState!=='ready'||!officialPreview)return;
+  const sharedId=new URLSearchParams(window.location.search).get('post');
+  if(!sharedId||sharedId!==officialPreview.id)return;
+  const element=document.getElementById(`social-post-${sharedId}`);
+  element?.scrollIntoView({behavior:'smooth',block:'center'});
+  element?.focus({preventScroll:true});
+ },[user?.id,officialState,officialPreview?.id]);
+ useEffect(()=>{if(!user)return;if(noticeTarget?.type==='profile')setSelectedProfile(noticeTarget.id);else if(noticeTarget?.type==='post'){setSelectedProfile('');setCommentOpen(noticeTarget.id);void fetchSocialComments(noticeTarget.id).then(rows=>setComments(current=>({...current,[noticeTarget.id]:rows}))).catch(e=>setError(e instanceof Error?e.message:"Couldn't load comments. Try again."));document.getElementById(`social-post-${noticeTarget.id}`)?.scrollIntoView({behavior:'smooth',block:'center'});}},[noticeTarget?.type,noticeTarget?.id,posts.length]);
  // A shared ?post= link scrolls straight to the referenced post once the feed is ready.
  useEffect(()=>{
   if(sharedPostHandled.current||loading||!posts.length)return;
@@ -271,10 +294,15 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
   finally{setBusy(false);}
  };
  const renderPost=(post:SocialPost)=>{
-  const isOwn=post.author_id===user?.id;
-  return <article className="social-post-card" id={`social-post-${post.id}`} key={post.id} tabIndex={-1}>
+  // The seeded official post is never owned by a signed-in member, so it must
+  // never expose own-edit/delete controls; it keeps like/reply/share/save/report.
+  const isOfficial=isOfficialWelcomePost(post);
+  const isOwn=!isOfficial&&post.author_id===user?.id;
+  return <article className={isOfficial?'social-post-card official-welcome-card':'social-post-card'} id={`social-post-${post.id}`} key={post.id} tabIndex={-1}>
    <div className="social-post-header">
-    <button className="social-author" onClick={()=>setSelectedProfile(post.author_id)}><span className="social-avatar">{(post.author_name||'P').slice(0,1).toUpperCase()}</span><span><strong>{post.author_name||'Project Signal member'}</strong><small>{relativeTime(post.created_at)}{post.edited_at?' · Edited':''}</small></span></button>
+    {isOfficial
+     ?<div className="social-author"><span className="official-welcome-avatar" aria-hidden="true"><BadgeCheck size={18}/></span><span><strong>{post.author_name||'Project Signal Official'}</strong><small>{relativeTime(post.created_at)}</small></span><span className="official-welcome-badge">Official</span></div>
+     :<button className="social-author" onClick={()=>setSelectedProfile(post.author_id)}><span className="social-avatar">{(post.author_name||'P').slice(0,1).toUpperCase()}</span><span><strong>{post.author_name||'Project Signal member'}</strong><small>{relativeTime(post.created_at)}{post.edited_at?' · Edited':''}</small></span></button>}
     <div className="social-post-menu-wrap">
      <button type="button" className="icon-button social-post-menu-button" aria-label="Post options" aria-expanded={menuOpen===post.id} onClick={()=>setMenuOpen(menuOpen===post.id?'':post.id)}><MoreHorizontal size={18}/></button>
      {menuOpen===post.id&&<div className="social-post-menu">
@@ -288,7 +316,8 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
     </div>
    </div>
    <p className="social-post-body">{post.body.slice(0,1200)}{post.body.length>1200&&!expandedPosts[post.id]&&<button type="button" className="see-more-button" onClick={()=>{setExpandedPosts(p=>({...p,[post.id]:true}));}}>… See more</button>}{post.body.length>1200&&expandedPosts[post.id]&&post.body}</p>
-   {post.media_id&&<PrivatePhoto id={post.media_id} social/>}
+   {post.media_id&&!isOfficial&&<PrivatePhoto id={post.media_id} social/>}
+   {isOfficial&&<OfficialWelcomeArt/>}
    {postError?.postId===post.id&&<p className="social-post-inline-error" role="alert">{postError.text}</p>}
    <div className="social-post-actions">
     <button disabled={!adultVerified||isOwn||offline} aria-pressed={post.liked_by_me} className={post.liked_by_me?'liked':''} onClick={()=>void toggleLike(post)}><Heart size={17}/>{post.liked_by_me?'Liked':'Like'}{post.like_count>0?` · ${formatCount(post.like_count)}`:''}</button>
@@ -307,7 +336,33 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
    </div>}
   </article>;
  };
- if(!user)return <section className="panel social-shell"><h2>Social</h2><p>Sign in to see posts.</p><button className="primary-button" onClick={onAccount}>Sign in</button></section>;
+ // Guest Social: a read-only preview of the official welcome post. Share and
+ // Copy link work without a session; Like, Reply, Save and Report route to
+ // sign-in, and no authenticated RPC, comment fetch or profile effect runs.
+ if(!user)return <section className="panel social-shell">
+  <h2>Social</h2>
+  {offline&&<div className="product-status-message error social-feedback" role="status">You're offline. Check your connection.<button type="button" className="text-button" disabled={officialState==='loading'} onClick={()=>void loadOfficialPreview()}>Retry</button></div>}
+  {message&&<div className="product-status-message" role="status">{message}</div>}
+  {officialState==='loading'?<div className="official-welcome-skeleton" role="status" aria-label="Loading the official welcome post"><span/><span/><span/></div>
+   :officialState==='error'?<div className="product-status-message error social-feedback" role="alert">Couldn't load posts. Try again.<button type="button" className="text-button" onClick={()=>void loadOfficialPreview()}>Retry</button></div>
+   :!officialPreview?<div className="social-state" role="status"><Users size={22}/><h3>No posts to show.</h3><p>The official welcome post will appear here once it is published.</p></div>
+   :<article className="social-post-card official-welcome-card" id={`social-post-${officialPreview.id}`} tabIndex={-1}>
+    <div className="social-post-header">
+     <div className="social-author"><span className="official-welcome-avatar" aria-hidden="true"><BadgeCheck size={18}/></span><span><strong>{officialPreview.author_name||'Project Signal Official'}</strong><small>{relativeTime(officialPreview.created_at)}</small></span><span className="official-welcome-badge">Official</span></div>
+    </div>
+    <p className="social-post-body">{officialPreview.body}</p>
+    <OfficialWelcomeArt/>
+    <div className="social-post-actions">
+     <button onClick={onAccount}><Heart size={17}/> Like</button>
+     <button aria-haspopup="dialog" onClick={onAccount}><MessageCircle size={17}/> Reply</button>
+     <button disabled={offline} onClick={()=>void sharePost(officialPreview)}><Share2 size={16}/> Share</button>
+     <button onClick={onAccount}><Bookmark size={16}/> Save</button>
+     <button onClick={onAccount}>Report</button>
+    </div>
+    <p className="social-notice">Sign in to like, reply, save or report.</p>
+   </article>}
+  <button className="primary-button" onClick={onAccount}>Sign in</button>
+ </section>;
  const sheetPost=commentOpen?posts.find(post=>post.id===commentOpen)??null:null;
  const sheetComments=sheetPost?comments[sheetPost.id]??[]:[];
  return <section className="social-shell">
