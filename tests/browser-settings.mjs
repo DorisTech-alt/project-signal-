@@ -192,6 +192,9 @@ assert.equal(await page.locator('.profile-editor-avatar img[alt]:not([alt=""])')
 await page.getByRole('button',{name:'Back to Settings',exact:true}).click();await page.getByRole('heading',{name:'Settings & privacy',exact:true}).waitFor();
 await page.locator('.settings-row').filter({hasText:'Profile visibility'}).click();await page.getByRole('heading',{name:'Profile visibility',exact:true}).waitFor();
 assert.equal(await page.locator('.page-heading').count(),0,'Profile visibility opens as a Settings sub-page');
+// The sub-page heading is synchronous but the rows render after the profile
+// details load, so wait for the first row before asserting the exact labels.
+await page.locator('.profile-visibility-row').first().waitFor();
 assert.deepEqual(await page.locator('.profile-visibility-row label').allTextContents(),['About','School attended','Relationship status','City / Area','State','Profile photo']);
 assert.deepEqual(await page.locator('.profile-visibility select').first().locator('option').allTextContents(),['Public','Community','Only me']);
 assert.equal(await page.locator('.profile-visibility select').count(),6,'Every profile visibility field has its own select');
