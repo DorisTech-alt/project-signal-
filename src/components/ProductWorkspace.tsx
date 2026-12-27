@@ -5,9 +5,9 @@ import SponsoredFeedCard from './SponsoredFeedCard';
 import { placeFeedAds, useFeedAds } from '../lib/feedAds';
 import {uploadAppPhoto} from '../services/messagingApi';
 import { formatStatus } from '../lib/presentation';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { ArrowLeft, ArrowRight, Flag, CircleHelp, Store, UsersRound, MessageCircle, Newspaper, Sparkles, Clock3, ClipboardCheck, WalletCards, ShieldCheck, Search, ChevronDown } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Flag, CircleHelp, Store, UsersRound, MessageCircle, Newspaper, Sparkles, Clock3, ClipboardCheck, WalletCards, ShieldCheck, Search, ChevronDown, Bike, Brush, ChefHat, Code2, Crown, Disc3, Droplets, Footprints, GraduationCap, Laptop, Scissors, Smartphone, Utensils, Zap } from 'lucide-react';
 import { submitReport, type ReportTargetType, type ReportReasonCode } from '../services/reportApi';
 import { fetchServices, fetchServiceReviews, fetchMyServiceListings, fetchMyServiceInquiries, fetchCommunities, fetchMyMemberships, fetchMyCommunityOccupationAccess, type CommunityOccupationAccess, type CommunityMembership, fetchCommunityPosts, fetchNews, getNewsReporterState, applyNewsReporter, type NewsReporterState, fetchEarningCampaigns, fetchCryptoCampaigns, fetchMyApplications, fetchMyRewards, fetchRewardBalance, fetchPayoutDestinations, type RewardBalance, type PayoutDestination, fetchMyPayoutRequests, fetchMyNewsSubmissions, fetchMyBlockedUsers, productAction, type HistoryCursor, type ServiceListing, type ServiceReview, type ServiceInquiry, type Community, type CommunityPost, type NewsArticle, type EarningCampaign, type CryptoCampaign, type CampaignApplication, type RewardEntry, type PayoutRequest, type NewsSubmission, type BlockedUser } from '../services/productApi';
 const communityVisuals: Record<string, { src: string; alt: string }> = {
@@ -21,11 +21,40 @@ const communityVisuals: Record<string, { src: string; alt: string }> = {
   'personal-care-beauty': { src: 'https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=1200&q=85', alt: 'Beauty and personal care tools' },
   'other-local-services': { src: 'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1200&q=85', alt: 'Bright office for local service businesses' },
 };
-function communityVisual(slug: string) { return communityVisuals[slug] ?? communityVisuals['other-local-services']; }
-function CommunityCover({ visual, className = '' }: { visual: { src: string; alt: string }; className?: string }) {
+// Subgroups and new categories get a distinct token-driven icon cover instead of
+// sharing one generic photo. Photos are only shown where a category-specific
+// image has been sourced and verified.
+const communityCoverIcons: Record<string, ReactNode> = {
+  electricians: <Zap size={24}/>,
+  plumbers: <Droplets size={24}/>,
+  barbers: <Scissors size={24}/>,
+  hairdressers: <Brush size={24}/>,
+  'wig-sellers': <Crown size={24}/>,
+  pedicurists: <Footprints size={24}/>,
+  vulcanizers: <Disc3 size={24}/>,
+  'dispatch-riders': <Bike size={24}/>,
+  'gadget-electronics-sellers': <Smartphone size={24}/>,
+  'phone-laptop-repair': <Laptop size={24}/>,
+  developers: <Code2 size={24}/>,
+  'frontend-developers': <Code2 size={24}/>,
+  'backend-developers': <Code2 size={24}/>,
+  'software-engineers': <Code2 size={24}/>,
+  'student-groups': <GraduationCap size={24}/>,
+  'food-sellers': <Utensils size={24}/>,
+  'catering-services': <ChefHat size={24}/>,
+  'news-reporters': <Newspaper size={24}/>,
+};
+function communityVisual(slug: string) { return communityVisuals[slug] ?? null; }
+function CommunityCover({ visual, icon, className = '' }: { visual: { src: string; alt: string } | null; icon?: ReactNode; className?: string }) {
   const [failed, setFailed] = useState(false);
+  const coverIcon = icon ?? <UsersRound size={24}/>;
+  if (!visual || failed) {
+    return <span className={`community-cover-frame community-cover-icon ${className}`.trim()} role="img" aria-label={visual?.alt ?? 'Community group'}>
+      <span className="community-cover-fallback" aria-hidden="true">{coverIcon}</span>
+    </span>;
+  }
   return <span className={`community-cover-frame ${className}`.trim()} role={failed ? 'img' : undefined} aria-label={failed ? visual.alt : undefined}>
-    <span className="community-cover-fallback" aria-hidden="true"><UsersRound size={24}/></span>
+    <span className="community-cover-fallback" aria-hidden="true">{coverIcon}</span>
     <img className={`community-cover-image${failed ? ' is-failed' : ''}`} src={visual.src} alt={visual.alt} loading="lazy" onError={() => setFailed(true)}/>
   </span>;
 }
@@ -284,7 +313,7 @@ export default function ProductAreaScreen({ area, user, onAccount, onArea }: { a
     {!loading && sectionReady && area === 'communities' && <div className="product-workspace community-workspace">
       {selectedCommunity ? <>
         <section className="panel product-workspace-panel community-channel-hero">
-          <CommunityCover className="community-channel-cover" visual={communityVisual(selectedCommunity.slug)}/>
+          <CommunityCover className="community-channel-cover" visual={communityVisual(selectedCommunity.slug)} icon={communityCoverIcons[selectedCommunity.slug]}/>
           <button type="button" className="text-button community-back" onClick={() => setSelectedCommunityId('')}><ArrowLeft size={16}/> All communities</button>
           <div className="community-channel-meta"><span className="product-data-pill">{selectedCommunity.category_key}</span><span className="product-data-pill">{selectedCommunity.access_type === 'open' ? 'Open community' : 'Work-verified group'}</span><span className="product-data-pill">You are a member</span></div>
           <h2 id="community-channel-title" tabIndex={-1}>{selectedCommunity.name}</h2>
@@ -323,7 +352,7 @@ export default function ProductAreaScreen({ area, user, onAccount, onArea }: { a
             const restrictedMembership = ['muted','removed','banned'].includes(membership?.status ?? '');
             return <article className="product-data-card community-directory-card" key={c.id}>
               <div className="community-directory-top">
-                <CommunityCover className="community-directory-cover" visual={communityVisual(c.slug)}/>
+                <CommunityCover className="community-directory-cover" visual={communityVisual(c.slug)} icon={communityCoverIcons[c.slug]}/>
                 <div className="community-directory-copy">
                   <h3>{c.name}</h3>
                   <p className="community-directory-description">{c.description}</p>
@@ -338,7 +367,7 @@ export default function ProductAreaScreen({ area, user, onAccount, onArea }: { a
                 : isReportersGroup ? reporterState?.status === 'approved'
                   ? <button type="button" className="primary-button" disabled={busy || !adultVerified} onClick={() => void joinCommunity(c)}>Join Reporters group</button>
                   : <span className="settings-help">For approved reporters</span>
-                : !isProfessional ? <button type="button" className="primary-button" disabled={busy || !adultVerified} onClick={() => adultVerified ? void joinCommunity(c) : onAccount()}>{adultVerified ? 'Join community' : 'Verify account to join'}</button>
+                : !isProfessional ? <button type="button" className="primary-button" disabled={busy} onClick={() => adultVerified ? void joinCommunity(c) : onAccount()}>{adultVerified ? 'Join community' : 'Verify account to join'}</button>
                 : request?.status === 'approved' ? <button type="button" className="primary-button" disabled={busy || !adultVerified || !occupationAccess?.eligible} onClick={() => void joinCommunity(c)}>Join group</button>
                 : request?.status === 'pending' ? <span className="settings-help">Your request is waiting for a moderator.</span>
                 : !occupationAccess?.eligible ? <button type="button" className="primary-button" onClick={() => onAccount()}>Verify your work first</button>
