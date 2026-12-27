@@ -18,6 +18,7 @@ try{
   {id:'71000000-0000-4000-8000-000000000001',author_id:authorIds[0],author_name:'Ada Fixer',author_handle:'ada_fixer',body:'A useful update with a community photo.',media_id:mediaId,created_at:date,edited_at:null,like_count:0,comment_count:0,liked_by_me:false,saved_by_me:false},
   ...authorIds.slice(1).map((authorId,index)=>({id:`71000000-0000-4000-8000-00000000000${index+2}`,author_id:authorId,author_name:`Fixture author ${index+2}`,author_handle:`fixture_${index+2}`,body:`Useful community update number ${index+2} from a local member.`,media_id:null,created_at:date,edited_at:null,like_count:0,comment_count:0,liked_by_me:false,saved_by_me:false})),
   {id:'71000000-0000-4000-8000-000000000006',author_id:user.id,author_name:'Fixture member',author_handle:'fixture_member',body:'My own post awaiting edits.',media_id:null,created_at:date,edited_at:null,like_count:0,comment_count:0,liked_by_me:false,saved_by_me:false},
+ {id:'5f000000-0000-4000-8000-000000000002',author_id:'5f000000-0000-4000-8000-000000000001',author_name:'Project Signal Official',author_handle:'project_signal_official',body:'Welcome to Project Signal! We are building this platform to connect you with trusted local services, professional communities, student opportunities, verified news, and earn campaigns.',media_id:null,created_at:date,edited_at:null,like_count:0,comment_count:0,liked_by_me:false,saved_by_me:false},
  ];
  const adPolicy={tier:'free',every:5,max_ads:2,ads:[{id:'ad-1',sponsor_name:'Fixture Sponsor',headline:'A useful local service',body:'Learn how a reviewed local provider can help.',cta_label:'Learn more',destination_url:'https://example.invalid/fixture',label:'Sponsored'}]};
  const news=[...Array(6)].map((_,index)=>({id:`72000000-0000-4000-8000-00000000000${index+1}`,title:`Fixture news story ${index+1} with a clear headline`,body:'This fixture story has enough context for the news list.',category_key:'Community',source_url:null,status:'published',published_at:date,updated_at:date,retraction_note:null,has_photo:false,audience:'regular'}));
@@ -96,7 +97,7 @@ try{
  const feedOrder=async selector=>page.evaluate(root=>[...document.querySelector(root).children].map(el=>el.className),selector);
  await page.locator('.sponsored-feed-card').waitFor();
  const socialOrder=await feedOrder('.social-feed');
- assert.equal(socialOrder.filter(c=>c.includes('social-post-card')).length,6,'six organic posts render');
+ assert.equal(socialOrder.filter(c=>c.includes('social-post-card')).length,7,'seven organic posts render including the official welcome post');
  assert.equal(socialOrder.indexOf('sponsored-feed-card'),5,'the sponsored card follows the fifth organic post');
  assert.equal(await page.locator('.sponsored-feed-label').textContent(),'Sponsored','the ad card carries its visible label');
  assert.equal(await page.locator('.sponsored-feed-cta').getAttribute('href'),'https://example.invalid/fixture');
@@ -182,12 +183,41 @@ try{
  await secondCard.getByRole('button',{name:'Post options'}).click();
  await page.getByRole('button',{name:'Mute author',exact:true}).click();
  await page.getByText('You won’t see posts from this member.').waitFor();
- assert.equal((await page.locator('.social-post-card').count()),4,'muted author posts leave the feed');
+ assert.equal((await page.locator('.social-post-card').count()),5,'muted author posts leave the feed while the official welcome post remains');
  const thirdCard=page.locator('.social-post-card').nth(2);
  await thirdCard.getByRole('button',{name:'Post options'}).click();
  await page.getByRole('button',{name:'Hide post',exact:true}).click();
  await page.getByText('This post is hidden from your feed.').waitFor();
- assert.equal((await page.locator('.social-post-card').count()),3);
+ assert.equal((await page.locator('.social-post-card').count()),4);
+
+ // The official welcome post keeps member interactions but never own-edit/delete.
+ const officialCard=page.locator('#social-post-5f000000-0000-4000-8000-000000000002');
+ await officialCard.evaluate(el=>el.scrollIntoView({block:'center'}));
+ assert.ok(((await officialCard.getAttribute('class'))||'').includes('official-welcome-card'),'the official post renders with its branded card class');
+ assert.equal(await officialCard.locator('.official-welcome-art').count(),1,'the official post renders the branded fallback art, never a broken image');
+ assert.equal(await officialCard.locator('img').count(),0,'the official fallback renders no image element at all');
+ assert.ok((await officialCard.textContent()).includes('Project Signal Official'),'the official post shows its fixed author name');
+ await officialCard.getByRole('button',{name:'Post options'}).click();
+ assert.equal(await page.getByRole('button',{name:'Edit',exact:true}).count(),0,'the official post never exposes edit');
+ assert.equal(await page.getByRole('button',{name:'Delete',exact:true}).count(),0,'the official post never exposes delete');
+ assert.equal(await page.getByRole('button',{name:'Report',exact:true}).count(),1,'the official post keeps the report action');
+ await page.keyboard.press('Escape');
+ await officialCard.getByRole('button',{name:'Like',exact:true}).click();
+ await officialCard.getByRole('button',{name:'Liked · 1',exact:true}).waitFor();
+ await officialCard.getByRole('button',{name:'Save',exact:true}).click();
+ await officialCard.getByRole('button',{name:'Saved',exact:true}).waitFor();
+ await officialCard.getByRole('button',{name:/^Reply/}).click();
+ await sheet.waitFor();
+ await sheet.getByLabel('Write a reply').fill('Welcome, team.');
+ await sheet.locator('.social-sheet-form').getByRole('button',{name:'Reply',exact:true}).click();
+ await sheet.getByText('Welcome, team.',{exact:true}).waitFor();
+ await page.keyboard.press('Escape');
+ await sheet.waitFor({state:'detached'});
+ await officialCard.getByRole('button',{name:'Post options'}).click();
+ await page.getByRole('button',{name:'Report',exact:true}).click();
+ await page.getByText('Why are you reporting this post?').waitFor();
+ await page.getByRole('button',{name:'Send report',exact:true}).click();
+ await page.getByText('Thanks. Your report has been sent to the review team.').waitFor();
 
  // Offline: cached posts stay visible and actions disable.
  await page.context().setOffline(true);
@@ -263,7 +293,8 @@ try{
  assert.equal(await page.locator('.sponsored-feed-card').count(),0,'the sponsor workspace shows no ads');
  await page.getByRole('tab',{name:'Showcase',exact:true}).click();
 
- assert.deepEqual(reports.map(report=>report.targetType),['social_comment']);
+ assert.deepEqual(reports.map(report=>report.targetType),['social_comment','social_post']);
+ assert.equal(reports.at(-1).targetId,'5f000000-0000-4000-8000-000000000002','the official welcome post is reportable through the existing moderation intake');
  for(const width of [320,390,1440]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`Overflow at ${width}px`);}
  assert.deepEqual(errors,[]);
  console.log('Social interactions browser checks passed: labelled in-feed ads between organic items on Discover, News, Earn and the Sponsor showcase with ad-free detail and workspace flows, full-screen zoomable photo viewer, optimistic like/save with inline failure copy, reply bottom sheet with nested replies, moderation reports, copy link, mute/hide, edit/delete, offline and error/empty feed states. All backend responses are fixtures.');

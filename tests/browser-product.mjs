@@ -7,7 +7,7 @@ const backend = process.env.VITE_SUPABASE_URL || 'https://gnzjjlwkzouppyrmxtoq.s
 const browser = await chromium.launch({ executablePath:process.env.BROWSER_EXECUTABLE || undefined, headless:true, args:['--no-sandbox','--disable-dev-shm-usage'] });
 try {
  const context = await browser.newContext({ viewport:{width:390,height:844}, isMobile:true, ignoreHTTPSErrors:true });
- const errors=[]; let failReviews=false, failServices=false, serviceCalls=0;
+ const errors=[]; let failReviews=false, failServices=false, serviceCalls=0, productCalls=0;
  await context.addInitScript(() => { localStorage.setItem('signal:introduction:v1', 'done'); });
 await context.route('https://localhost/**', route => {
   const name=new URL(route.request().url()).pathname;
@@ -24,8 +24,10 @@ await context.route('https://localhost/**', route => {
     else data={data:[{id:'service-1',business_name:'Yaba Repairs',category_key:'Home repairs',broad_area:'Yaba',description:'Home and appliance repairs in Yaba.',price_note:null,created_at:'2026-10-19T10:00:00Z'}]};
    }
    if(body.feed==='service_review_feed'&&failReviews) {status=503;data={error:'Unavailable'};}
+   if(body.feed==='official_welcome_feed') data={data:[{id:'5f000000-0000-4000-8000-000000000002',author_id:'5f000000-0000-4000-8000-000000000001',author_name:'Project Signal Official',author_handle:'project_signal_official',body:'Welcome to Project Signal! We connect you with trusted local services, communities, student opportunities, verified news and earn campaigns.',media_id:null,created_at:'2026-12-27T08:00:00Z',edited_at:null,like_count:0,comment_count:0,liked_by_me:false,saved_by_me:false}]};
    if(body.feed==='news_feed') data={data:[{id:'news-1',title:'Local market opens',body:'A new market opened this week.',category_key:'Local',published_at:'2026-10-19T10:00:00Z',updated_at:'2026-10-19T10:00:00Z',status:'published',source_url:null,retraction_note:null}]};
   }
+  if(name.endsWith('/product-api')) { productCalls++; data={data:{}}; }
   return route.fulfill({status,json:data});
  });
  const page=await context.newPage(); page.on('pageerror',error=>errors.push(error.message));
@@ -36,6 +38,27 @@ await context.route('https://localhost/**', route => {
  await page.getByText('Local market opens',{exact:true}).waitFor();
  assert.equal(await page.getByText('Not connected',{exact:true}).count(),0);
  assert.equal(await page.getByText('Preview only',{exact:true}).count(),0);
+ // Guest Home shows the official welcome card with the branded fallback, never an image.
+ await page.getByRole('button',{name:'Open in Social',exact:true}).waitFor();
+ const homeWelcome=page.locator('.home-welcome-card');
+ assert.ok((await homeWelcome.textContent()).includes('Project Signal Official'),'the guest Home card names the official author');
+ assert.equal(await homeWelcome.locator('img').count(),0,'the Home welcome card uses the branded fallback, never an image');
+ assert.equal(await homeWelcome.locator('.official-welcome-art').count(),1,'the Home welcome card renders the token-driven fallback art');
+ // Opening the card deep-links into Social with the shared post target preserved.
+ await homeWelcome.getByRole('button',{name:'Open in Social',exact:true}).click();
+ await page.waitForURL(/\?post=5f000000-0000-4000-8000-000000000002#social/);
+ const guestCard=page.locator('#social-post-5f000000-0000-4000-8000-000000000002');
+ await guestCard.waitFor();
+ assert.ok((await guestCard.textContent()).includes('Welcome to Project Signal!'),'the guest Social preview shows the official welcome post');
+ assert.equal(await guestCard.locator('img').count(),0,'the guest preview fallback renders no image element');
+ assert.ok((await page.textContent('.social-shell')).includes('Sign in to like, reply, save or report.'),'guest actions route to sign-in');
+ await guestCard.getByRole('button',{name:'Share',exact:true}).click();
+ await page.locator('.social-shell [role="status"]').filter({hasText:/Link copied|Sharing isn.t available here/}).first().waitFor();
+ await guestCard.getByRole('button',{name:'Like',exact:true}).click();
+ await page.getByRole('heading',{name:'Welcome back',exact:true}).waitFor();
+ assert.equal(productCalls,0,'guest Social never invokes authenticated RPCs');
+ await page.goto('https://localhost/#home');
+ await page.getByRole('button',{name:'Open in Social',exact:true}).waitFor();
  failReviews=true;
  await page.getByRole('navigation',{name:'Mobile navigation'}).getByRole('button',{name:'Services',exact:true}).click();
  await page.getByRole('heading',{name:'Yaba Repairs',exact:true}).waitFor();
@@ -71,5 +94,5 @@ await context.route('https://localhost/**', route => {
   assert.equal(await page.getByText('Workspace',{exact:true}).count(),0);
  }
  assert.ok(serviceCalls>=5); assert.deepEqual(errors,[]);
- console.log('Product browser checks passed: real Home responses, section Help, independent reviews failure, Retry, failed-feed/empty distinction and responsive layout. Backend responses are fixtures.');
+ console.log('Product browser checks passed: real Home responses, official welcome card with branded fallback and ?post= deep link, read-only guest Social preview with share and sign-in gating and no authenticated RPCs, section Help, independent reviews failure, Retry, failed-feed/empty distinction and responsive layout. Backend responses are fixtures.');
 } finally { await browser.close(); }
