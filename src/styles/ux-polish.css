@@ -17,7 +17,7 @@
   --ux-mobile-safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
   --ux-mobile-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   --ux-mobile-bottom-offset: calc(var(--ux-mobile-bottom-nav-height) + var(--ux-mobile-safe-bottom));
-  --ux-mobile-scroll-padding: calc(var(--ux-mobile-bottom-offset) + 16px);
+  --ux-mobile-scroll-padding: calc(var(--ux-mobile-bottom-nav-height) + var(--ux-mobile-safe-bottom) + 16px);
   --ux-mobile-page-h1: 20px;
   --ux-mobile-h2: 20px;
   --ux-mobile-hero-h2: 24px;
