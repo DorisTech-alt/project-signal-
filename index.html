@@ -12,9 +12,14 @@
     <style>
       @font-face{font-family:Manrope;src:url('/fonts/manrope-latin.woff2') format('woff2');font-weight:200 800;font-display:swap}
       :root{--boot-forest:#102f2d;--boot-mint:#b8f0d8;--boot-white:#fff;--boot-muted:#c3ddd4;--boot-space:.5rem}
-      html:has(#boot-splash),body:has(#boot-splash){background:var(--boot-forest)}
-      #boot-splash{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:var(--boot-forest);color:var(--boot-muted);font-family:Manrope,sans-serif;text-align:center}
-      .boot-center{display:grid;justify-items:center;gap:var(--boot-space)}
+      html:has(#boot-splash),body:has(#boot-splash){width:100%;max-width:100%;height:100dvh;min-height:100svh;overflow:hidden;scrollbar-width:none;background:var(--boot-forest)}
+      html:has(#boot-splash)::-webkit-scrollbar,body:has(#boot-splash)::-webkit-scrollbar{display:none;width:0;height:0}
+      body:has(#boot-splash){margin:0}
+      body:has(#boot-splash) #root{width:100%;max-width:100%;height:100dvh;overflow:hidden}
+      #boot-splash{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;width:100%;max-width:100%;height:100dvh;overflow:hidden;background:var(--boot-forest);color:var(--boot-muted);font-family:Manrope,sans-serif;text-align:center;transition:opacity 200ms ease}
+      #boot-splash::before,#boot-splash::after{content:none;display:none}
+      #boot-splash.is-dismissing{opacity:0;pointer-events:none}
+      .boot-center{display:grid;justify-items:center;gap:var(--boot-space);max-width:100%;padding:0 var(--boot-space)}
       .boot-mark{filter:drop-shadow(0 0 1rem color-mix(in srgb,var(--boot-mint) 18%,transparent))}
       .boot-overline{font-size:.75rem;font-weight:800;letter-spacing:.2em;color:var(--boot-mint)}
       .boot-center h1{margin:0;font-size:clamp(1.8rem,8vw,2.6rem);line-height:1.15;font-weight:800;letter-spacing:-.045em;color:var(--boot-white)}
@@ -22,7 +27,7 @@
       .boot-track{margin-top:calc(3 * var(--boot-space));width:10rem;height:.1875rem;background:color-mix(in srgb,var(--boot-mint) 20%,transparent);overflow:hidden}
       .boot-track span{display:block;height:100%;width:45%;background:var(--boot-mint);animation:progress 1s ease-in-out alternate infinite}
       @keyframes progress{to{transform:translateX(122%)}}
-      @media(prefers-reduced-motion:reduce){.boot-track span{animation:none}}
+      @media(prefers-reduced-motion:reduce){#boot-splash{transition:none}.boot-track span{animation:none}}
     </style>
     <title>Project Signal</title>
   </head>

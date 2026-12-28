@@ -37,7 +37,15 @@ assert.equal(await page.locator('.boot-track').count(),1);assert.equal(await pag
 await page.waitForTimeout(850);
 await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.boot-track span').evaluate(e=>getComputedStyle(e).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});
 if(process.env.SPLASH_SCREENSHOT)await page.screenshot({path:process.env.SPLASH_SCREENSHOT});
-releaseModules();await page.locator('#boot-splash').waitFor({state:'detached'});assert.equal(await page.locator('#root').getAttribute('inert'),null);
+releaseModules();
+let splashDetached=false;
+for(let attempt=0;attempt<200;attempt++){
+ await new Promise(resolve=>setTimeout(resolve,10));
+ await page.clock.runFor(50);
+ if(await page.locator('#boot-splash').count()===0){splashDetached=true;break;}
+}
+assert.equal(splashDetached,true,'Boot splash is removed after its fade without leaving the app inert');
+assert.equal(await page.locator('#root').getAttribute('inert'),null);
 // Successful authentication lands on Home; open Settings with visible controls before asserting account content.
 await page.getByLabel('Email address',{exact:true}).fill(user.email);await page.getByLabel('Password',{exact:true}).fill('correct-password');await page.getByRole('button',{name:'Sign in',exact:true}).click();
 await navigateTo(page,'Settings');await page.getByRole('heading',{name:'Settings & privacy',exact:true}).waitFor();
