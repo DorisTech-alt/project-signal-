@@ -1,5 +1,6 @@
 import HelpDialog from './HelpDialog';
 import { productAreaCopy, type ProductArea } from './productHelp';
+import CryptoComingSoon from './CryptoComingSoon';
 import PrivatePhoto from './PrivatePhoto';
 import SponsoredFeedCard from './SponsoredFeedCard';
 import { placeFeedAds, useFeedAds } from '../lib/feedAds';
@@ -9,7 +10,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import type { User } from '@supabase/supabase-js';
 import { ArrowLeft, ArrowRight, Flag, CircleHelp, Store, UsersRound, MessageCircle, Newspaper, Sparkles, Clock3, ClipboardCheck, WalletCards, ShieldCheck, Search, ChevronDown, Bike, Brush, ChefHat, Code2, Crown, Disc3, Droplets, Footprints, GraduationCap, Laptop, Scissors, Smartphone, Utensils, Zap } from 'lucide-react';
 import { submitReport, type ReportTargetType, type ReportReasonCode } from '../services/reportApi';
-import { fetchServices, fetchServiceReviews, fetchMyServiceListings, fetchMyServiceInquiries, fetchCommunities, fetchMyMemberships, fetchMyCommunityOccupationAccess, type CommunityOccupationAccess, type CommunityMembership, fetchCommunityPosts, fetchNews, getNewsReporterState, applyNewsReporter, type NewsReporterState, fetchEarningCampaigns, fetchCryptoCampaigns, fetchMyApplications, fetchMyRewards, fetchRewardBalance, fetchPayoutDestinations, type RewardBalance, type PayoutDestination, fetchMyPayoutRequests, fetchMyNewsSubmissions, fetchMyBlockedUsers, productAction, type HistoryCursor, type ServiceListing, type ServiceReview, type ServiceInquiry, type Community, type CommunityPost, type NewsArticle, type EarningCampaign, type CryptoCampaign, type CampaignApplication, type RewardEntry, type PayoutRequest, type NewsSubmission, type BlockedUser } from '../services/productApi';
+import { fetchServices, fetchServiceReviews, fetchMyServiceListings, fetchMyServiceInquiries, fetchCommunities, fetchMyMemberships, fetchMyCommunityOccupationAccess, type CommunityOccupationAccess, type CommunityMembership, fetchCommunityPosts, fetchNews, getNewsReporterState, applyNewsReporter, type NewsReporterState, fetchEarningCampaigns, fetchMyApplications, fetchMyRewards, fetchRewardBalance, fetchPayoutDestinations, type RewardBalance, type PayoutDestination, fetchMyPayoutRequests, fetchMyNewsSubmissions, fetchMyBlockedUsers, productAction, type HistoryCursor, type ServiceListing, type ServiceReview, type ServiceInquiry, type Community, type CommunityPost, type NewsArticle, type EarningCampaign, type CampaignApplication, type RewardEntry, type PayoutRequest, type NewsSubmission, type BlockedUser } from '../services/productApi';
 const communityVisuals: Record<string, { src: string; alt: string }> = {
   'signal-service-community': { src: 'https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1200&q=85', alt: 'Small business team planning work together' },
   'home-repairs-trades': { src: 'https://images.unsplash.com/photo-1503387762-592deb58ef4e?auto=format&fit=crop&w=1200&q=85', alt: 'Building plans and construction work' },
@@ -59,7 +60,7 @@ function CommunityCover({ visual, icon, className = '' }: { visual: { src: strin
   </span>;
 }
 
-export default function ProductAreaScreen({ area, user, onAccount, onArea }: { area: ProductArea; user: User | null; onAccount: () => void; onArea: (area: ProductArea) => void }) {
+export default function ProductAreaScreen({ area, user, onAccount, onArea, onNotifications }: { area: ProductArea; user: User | null; onAccount: () => void; onArea: (area: ProductArea) => void; onNotifications: () => void }) {
   const copy = productAreaCopy[area];
   const [helpOpen, setHelpOpen] = useState(false);
   const [sectionReady, setSectionReady] = useState(false);
@@ -97,7 +98,6 @@ export default function ProductAreaScreen({ area, user, onAccount, onArea }: { a
   const [balance, setBalance] = useState<RewardBalance | null>(null);
   const [destinations, setDestinations] = useState<PayoutDestination[]>([]);
   const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
-  const [cryptoCampaigns, setCryptoCampaigns] = useState<CryptoCampaign[]>([]);
   const [selectedCommunityId, setSelectedCommunityId] = useState('');
   const [selectedCampaignId, setSelectedCampaignId] = useState('');
   const [adultVerified, setAdultVerified] = useState(false);
@@ -114,7 +114,7 @@ export default function ProductAreaScreen({ area, user, onAccount, onArea }: { a
     const id = ++loadId.current;
     setLoading(true); setSectionReady(false); setErrorMessage(''); setAdultVerified(false); setHistoryBusy(false);
     setServices([]); setOwnedServices([]); setOlderServices(false); setOlderNews(false); setServiceReviews([]); setServiceInquiries([]); setCommunities([]); setMemberships([]); setOccupationAccess(null); setPosts([]);
-    setNews([]); setNewsSubmissions([]); setReporterState(null); setReporterMessage(''); setCampaigns([]); setApplications([]); setRewards([]); setPayouts([]); setBalance(null); setDestinations([]); setCryptoCampaigns([]); setBlockedUsers([]);
+    setNews([]); setNewsSubmissions([]); setReporterState(null); setReporterMessage(''); setCampaigns([]); setApplications([]); setRewards([]); setPayouts([]); setBalance(null); setDestinations([]); setBlockedUsers([]);
     const tasks: { name: string; primary: boolean; run: () => Promise<unknown>; apply: (value: any) => void }[] = [];
     const add = <T,>(name: string, run: () => Promise<T>, apply: (value: T) => void, primary = false) => tasks.push({ name, run, apply, primary });
     if (area === 'services') {
@@ -133,7 +133,6 @@ export default function ProductAreaScreen({ area, user, onAccount, onArea }: { a
       add('Rewards', fetchMyRewards, setRewards); add('Withdrawals', fetchMyPayoutRequests, setPayouts);
       add('Available balance', fetchRewardBalance, setBalance); add('Payment accounts', fetchPayoutDestinations, setDestinations);
     }
-    if (area === 'crypto') add('Campaign links', fetchCryptoCampaigns, setCryptoCampaigns, true);
     if (user) {
       add('Verification', () => productAction<{data:{adultVerified:boolean}}>({action:'get_my_age_status'}), result => setAdultVerified(result.data.adultVerified));
     }
@@ -147,7 +146,11 @@ export default function ProductAreaScreen({ area, user, onAccount, onArea }: { a
     });
     setErrorMessage(failures.join(' ')); setLoading(false);
   };
-  useEffect(() => { void load(); return () => { ++loadId.current; }; }, [area, user?.id]);
+  useEffect(() => {
+    if (area === 'crypto') { setLoading(false); setSectionReady(false); setErrorMessage(''); return; }
+    void load();
+    return () => { ++loadId.current; };
+  }, [area, user?.id]);
   const loadOlderHistory=async(kind:'services'|'news')=>{
     if(historyBusy)return;
     const rows=kind==='services'?ownedServices:newsSubmissions;
@@ -258,11 +261,14 @@ export default function ProductAreaScreen({ area, user, onAccount, onArea }: { a
   const openReport = (targetType: ReportTargetType, targetId: string, title: string) => { if (!user) { setErrorMessage('Sign in before reporting content.'); onAccount(); return; } setSelectedReport({ targetType, targetId, title }); setReportReason('other'); setReportDetails(''); setMessage(''); setErrorMessage(''); };
   const sendReport = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (!selectedReport) return; setReportBusy(true); setMessage(''); setErrorMessage(''); try { await submitReport({ targetType: selectedReport.targetType, targetId: selectedReport.targetId, reasonCode: reportReason, details: reportDetails.trim() }); setMessage('Thanks. Your report has been sent to the review team.'); setSelectedReport(null); setReportDetails(''); } catch (error) { setErrorMessage(error instanceof Error ? error.message : 'The report could not be sent.'); } finally { setReportBusy(false); } };
 
+  if (area === 'crypto') return <div className="product-area-layout">
+    <CryptoComingSoon onNotify={onNotifications} onBackToEarn={() => onArea('earn')} />
+  </div>;
+
   return <div className="product-area-layout">
     <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} topic={area}/>
     {area === 'services'
       ? <div className="product-area-compact-help"><button type="button" className="text-button" onClick={() => setHelpOpen(true)}><CircleHelp size={16}/> Help</button></div>
-      : area === 'crypto' ? null
       : <section className="product-section-heading"><div className="product-section-label"><span className="product-section-icon">{copy.icon}</span><p>{area === 'communities' ? 'Connect with people in your field' : area === 'news' ? 'Latest stories and updates' : 'Browse paid surveys and testing'}</p></div><button type="button" className="text-button" onClick={() => setHelpOpen(true)}><CircleHelp size={17}/> Help</button></section>}
     {message && <div className="product-status-message" role="status">{message}</div>}
     {errorMessage && <div className="product-status-message error" role="alert">{errorMessage}<button type="button" className="outline-button" disabled={loading} onClick={() => void load()}>Retry</button></div>}
@@ -491,23 +497,6 @@ export default function ProductAreaScreen({ area, user, onAccount, onArea }: { a
         <section className="panel product-workspace-panel earn-panel earn-rewards"><h3>Available rewards</h3><div className="product-ledger-total">{balance ? naira(balance.available_kobo) : 'Unavailable'}</div>{rewards.length > 0 ? <div className="product-list-stack">{rewards.slice(0,10).map(r => <article className="product-list-row" key={r.id}><div><h4>{formatStatus(r.entry_type)}</h4><p>{r.note || r.reference} · <time dateTime={r.created_at}>{new Date(r.created_at).toLocaleDateString()}</time></p></div><span className="product-data-pill">{naira(r.amount_kobo)}</span></article>)}</div> : <div className="product-empty">No approved reward entries yet. Rewards are added after completed work has been reviewed.</div>}<form className="product-workspace-form" onSubmit={e => void submitAction(e,'request_payout')}><label>Withdrawal amount in naira<input name="amountNaira" type="number" min="100" max={balance ? Math.floor(balance.available_kobo / 100) : undefined} step="1" required/></label><label>Payout destination<select aria-label="Payout destination" name="destinationRef" required defaultValue=""><option value="" disabled>Select a verified destination</option>{destinations.map(d => <option key={d.id} value={d.provider_ref}>{d.masked_label}</option>)}</select></label>{!destinations.length && <p>No verified payout destination is available. Finance must review and add your destination before you can withdraw.</p>}<div className="product-status-message">{adultVerified ? 'Adult eligibility is verified for this account.' : 'Payout requests remain locked until adult eligibility is independently verified.'}</div><button className="primary-button" disabled={busy || !adultVerified || !destinations.length || !balance || balance.available_kobo < 10000}>{busy ? 'Sending…' : 'Request withdrawal'} <ArrowRight size={15}/></button></form>{payouts.length > 0 ? <div className="product-list-stack">{payouts.map(p => <article className="product-list-row" key={p.id}><div><h4>{naira(p.amount_kobo)}</h4><p>{p.review_reason || 'Waiting for the finance team.'}</p></div><span className="product-data-pill">{formatStatus(p.status)}</span></article>)}</div> : <div className="product-empty">No payout requests yet. Any request you submit will appear here with its review status.</div>}</section>
       </>}
     </div>}
-    {!loading && sectionReady && area === 'crypto' && <section className="panel product-workspace-panel crypto-campaigns" aria-label="Official campaign links">
-      <div className="crypto-campaigns-head">
-        <h3>Official campaign links</h3>
-        <p className="crypto-safety-line">Never share your recovery phrase or pay a claim fee.</p>
-      </div>
-      {cryptoCampaigns.length ? <div className="product-list-stack crypto-campaign-list">{cryptoCampaigns.map(c => <article className="product-data-card crypto-campaign-card" key={c.id}>
-        <div className="product-data-meta"><span className="product-data-pill">Reviewed {new Date(c.reviewed_at).toLocaleDateString()}</span>{c.expires_at && <span>Expires {new Date(c.expires_at).toLocaleDateString()}</span>}</div>
-        <h4>{c.title}</h4>
-        <p>{c.summary}</p>
-        <p><b>Known risks:</b> {c.risk_notes}</p>
-        <p><b>Official domain:</b> {c.official_domain}</p>
-        <div className="crypto-campaign-actions">
-          <a href={c.official_url} target="_blank" rel="noopener noreferrer nofollow">Open official source <ArrowRight size={13}/></a>
-          {user && <button type="button" className="text-button" onClick={() => openReport('crypto_campaign',c.id,c.title)}><Flag size={13}/> Report link</button>}
-        </div>
-      </article>)}</div> : <div className="product-empty">No approved campaign links yet.</div>}
-    </section>}
     {selectedReport && <section className="panel product-workspace-panel" aria-label="Report content"><h3>Report: {selectedReport.title}</h3><form className="product-workspace-form" onSubmit={sendReport}><label>Reason<select value={reportReason} onChange={e => setReportReason(e.target.value as ReportReasonCode)}><option value="privacy">Privacy concern</option><option value="misleading_terms">Misleading information or terms</option><option value="harassment">Harassment</option><option value="safety">Safety concern</option><option value="spam">Spam</option><option value="other">Something else</option></select></label><label>Details (optional)<textarea value={reportDetails} onChange={e => setReportDetails(e.target.value)} maxLength={2000} placeholder="What should the review team know?"/></label><div className="product-data-meta"><button className="primary-button" disabled={reportBusy}>{reportBusy ? 'Sending…' : 'Send report'}</button><button type="button" className="text-button" onClick={() => setSelectedReport(null)}>Cancel</button></div></form></section>}
   </div>;
 }

@@ -1607,63 +1607,183 @@ summary:focus-visible,
   }
 }
 
-/* Official crypto campaigns: compact reviewed link list with one safety line. */
-.crypto-campaigns {
-  gap: calc(var(--radius) * 0.75);
+/* Crypto Earn coming-soon: static preview with bundled icons and one risk note. */
+.crypto-coming-soon {
+  gap: calc(var(--radius) * 0.875);
+  padding: calc(var(--radius) * 1.125);
 }
 
-.crypto-campaigns-head {
+.crypto-coming-header {
   display: grid;
-  gap: calc(var(--radius) * 0.25);
+  gap: calc(var(--radius) * 0.375);
 }
 
-.crypto-campaigns-head h3 {
+.crypto-coming-header .eyebrow {
   margin: 0;
+  color: var(--ux-brand-strong);
 }
 
-.crypto-safety-line {
+.crypto-coming-header h2 {
   margin: 0;
-  color: var(--muted);
-  font: 600 var(--ux-mobile-caption)/1.5 Manrope, sans-serif;
+  color: var(--ux-ink);
+  font: 800 var(--ux-mobile-hero-h2)/1.15 Manrope, sans-serif;
+  letter-spacing: -0.04em;
 }
 
-.crypto-campaign-list {
+.crypto-coming-header p {
+  margin: 0;
+  max-width: 58ch;
+  color: var(--ux-muted);
+  font-size: var(--ux-mobile-body);
+  line-height: 1.6;
+}
+
+.crypto-preview-assets {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: calc(var(--radius) * 0.5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crypto-preview-asset {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: calc(var(--radius) * 0.175);
+  padding: calc(var(--radius) * 0.625) calc(var(--radius) * 0.25);
+  border: 1px solid var(--ux-border);
+  border-radius: calc(var(--radius) * 0.75);
+  background: var(--bg);
+  text-align: center;
+}
+
+.crypto-preview-icon {
+  display: grid;
+  place-items: center;
+  width: calc(var(--radius) * 2.25);
+  height: calc(var(--radius) * 2.25);
+  border: 1px solid var(--ux-border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ux-ink);
+}
+
+.crypto-preview-icon svg {
+  width: calc(var(--radius) * 1.25);
+  height: calc(var(--radius) * 1.25);
+}
+
+.crypto-preview-icon-eth { color: var(--ux-brand-strong); }
+.crypto-preview-icon-bnb { color: var(--amber-ink); }
+.crypto-preview-icon-usdt { color: var(--ux-brand); }
+.crypto-preview-icon-sol { color: var(--ux-ink); }
+.crypto-preview-icon-base { color: var(--teal-dark); }
+
+.crypto-preview-asset strong {
+  color: var(--ux-ink);
+  font-size: var(--ux-mobile-caption);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.crypto-preview-asset small {
+  color: var(--ux-muted);
+  font-size: calc(var(--ux-mobile-caption) * 0.83);
+  line-height: 1.25;
+}
+
+.crypto-preview-asset > span:last-child {
+  padding: calc(var(--radius) * 0.125) calc(var(--radius) * 0.375);
+  border: 1px solid var(--ux-border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ux-muted);
+  font-size: calc(var(--ux-mobile-caption) * 0.83);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.crypto-coming-features {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: calc(var(--radius) * 0.5);
 }
 
-.crypto-campaign-card {
+.crypto-coming-feature {
   display: grid;
-  gap: calc(var(--radius) * 0.375);
+  align-content: start;
+  gap: calc(var(--radius) * 0.25);
   padding: calc(var(--radius) * 0.75);
+  border: 1px solid var(--ux-border);
+  border-radius: calc(var(--radius) * 0.75);
+  background: var(--surface);
 }
 
-.crypto-campaign-card h4 {
+.crypto-coming-feature-icon {
+  display: grid;
+  place-items: center;
+  width: calc(var(--radius) * 2);
+  height: calc(var(--radius) * 2);
+  border-radius: calc(var(--radius) * 0.625);
+  background: var(--teal-soft);
+  color: var(--ux-brand-strong);
+}
+
+.crypto-coming-feature h3 {
   margin: 0;
-  color: var(--ink);
-  font: 800 14px/1.4 Manrope, sans-serif;
-  overflow-wrap: anywhere;
+  color: var(--ux-ink);
+  font-size: calc(var(--ux-mobile-caption) + 1px);
+  line-height: 1.35;
 }
 
-.crypto-campaign-card p {
+.crypto-coming-feature p {
   margin: 0;
-  color: var(--muted);
-  font: 400 var(--ux-mobile-caption)/1.55 Manrope, sans-serif;
-  overflow-wrap: anywhere;
+  color: var(--ux-muted);
+  font-size: var(--ux-mobile-caption);
+  line-height: 1.55;
 }
 
-.crypto-campaign-actions {
+.crypto-coming-compliance {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--radius) * 0.375);
+  margin: 0;
+  padding: calc(var(--radius) * 0.625) calc(var(--radius) * 0.75);
+  border: 1px solid var(--ux-border);
+  border-radius: calc(var(--radius) * 0.75);
+  background: var(--bg);
+  color: var(--ux-ink);
+  font-size: var(--ux-mobile-caption);
+  font-weight: 650;
+  line-height: 1.55;
+}
+
+.crypto-coming-compliance svg {
+  flex: 0 0 auto;
+  color: var(--ux-brand-strong);
+}
+
+.crypto-coming-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: calc(var(--radius) * 0.5);
-  width: 100%;
-  min-width: 0;
 }
 
-.crypto-campaign-actions a,
-.crypto-campaign-actions button {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--radius) * 0.25);
+@media (max-width: 700px) {
+  .crypto-coming-features {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .crypto-preview-assets {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .crypto-coming-soon {
+    padding: calc(var(--radius) * 0.875);
+  }
 }

@@ -13,7 +13,7 @@ import DeleteAccountAction from './DeleteAccountAction';
 import ProfileEditor, { ProfileVisibilityEditor } from './ProfileEditor';
 import SettingsToggle from './SettingsToggle';
 
-type InitialTab = 'profile' | 'security' | 'verification';
+type InitialTab = 'profile' | 'security' | 'verification' | 'notifications';
 type View = 'home' | 'profile' | 'visibility' | 'password' | 'verification' | 'billing' | 'security' | 'notifications' | 'appearance' | 'privacy';
 
 type NativeNotificationStatus = {
@@ -247,7 +247,7 @@ export default function AccountSections({
   onOpenTrust: () => void;
 }) {
   const [view, setView] = useState<View>(() =>
-    initialTab === 'verification' || initialTab === 'security' ? initialTab : 'home');
+    initialTab === 'verification' || initialTab === 'security' || initialTab === 'notifications' ? initialTab : 'home');
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -274,7 +274,7 @@ export default function AccountSections({
   };
 
   useEffect(() => {
-    setView(initialTab === 'verification' || initialTab === 'security' ? initialTab : 'home');
+    setView(initialTab === 'verification' || initialTab === 'security' || initialTab === 'notifications' ? initialTab : 'home');
   }, [initialTab]);
 
   const detailOpen = view !== 'home';

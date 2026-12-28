@@ -88,7 +88,7 @@ const navGroups: { label: string; keys: Screen[]; help?: boolean }[] = [
 
 function App() {
   const [screen, setScreen] = useState<Screen>(readInitialScreen);
-  const [accountTab, setAccountTab] = useState<'profile' | 'security' | 'verification'>('profile');
+  const [accountTab, setAccountTab] = useState<'profile' | 'security' | 'verification' | 'notifications'>('profile');
   const [, setAccountDetail] = useState(false);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
   const [privacyRequestType, setPrivacyRequestType] = useState<PrivacyRequestType>('access');
@@ -303,7 +303,7 @@ function App() {
 
   const title = useMemo(() => ({
     home: 'Home', create: 'Describe a need',
-    explore: 'Explore needs', proposal: 'Proposal details', contact: 'Contact-sharing choice', provider: 'My services', trust: 'Trust & safety', privacy: 'Privacy & controls', account: 'Settings', services: 'Local services', communities: 'Communities', news: 'News and updates', earn: 'Paid surveys and testing', crypto: 'Official crypto campaigns', messages: 'Messages', notifications: 'Notifications', social: 'Social', sponsor: 'Sponsor Portal',
+    explore: 'Explore needs', proposal: 'Proposal details', contact: 'Contact-sharing choice', provider: 'My services', trust: 'Trust & safety', privacy: 'Privacy & controls', account: 'Settings', services: 'Local services', communities: 'Communities', news: 'News and updates', earn: 'Paid surveys and testing', crypto: 'Crypto Earn', messages: 'Messages', notifications: 'Notifications', social: 'Social', sponsor: 'Sponsor Portal',
   } satisfies Record<Screen, string>)[screen], [screen]);
 
   useLayoutEffect(() => {
@@ -442,7 +442,7 @@ function App() {
             {screen === 'trust' && <TrustScreen onShowTips={() => setShowTips((value) => !value)} showTips={showTips} />}
             {screen === 'privacy' && <PrivacyScreen key={`privacy-${privacyRequestType}`} initialRequestType={privacyRequestType} onBack={() => navTo('home')} backendConfigured={isSupabaseConfigured} hasAccount={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to submit or review your privacy requests.'), 0); }} />}
             {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<AccountSections email={currentUser.email ?? ''} userId={currentUser.id} fallbackName={String(currentUser.user_metadata?.display_name ?? '')} initialTab={accountTab} onSensitiveRoute={setProtectedForRoute} onSignOut={handleSignOut} onAccountDeleted={handleAccountDeleted} onDetailChange={setAccountDetail} onBackHome={()=>navTo('home')} onOpenTrust={()=>navTo('trust')} changePassword={<ChangePassword/>} security={<AccountSecurity/>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycEntryScreen/></>} screenshots={<ScreenshotSettings/>} contacts={<ContactSettings/>} interactions={<InteractionSettings/>} privacyRequests={<PrivacyRequestsPanel backendConfigured={isSupabaseConfigured} hasAccount={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to submit or review your privacy requests.'), 0); }}/>} />:<AuthAccess initialMode={authMode} onSensitiveRoute={setProtectedForRoute} onAuthenticated={()=>setRoute('home')} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
-            {(['services', 'communities', 'news', 'earn', 'crypto'] as const).includes(screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto') && <ProductAreaScreen key={`${screen}:${currentUser?.id ?? 'guest'}`} area={screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto'} user={currentUser} onAccount={() => navTo('account')} onArea={navTo} />}
+            {(['services', 'communities', 'news', 'earn', 'crypto'] as const).includes(screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto') && <ProductAreaScreen key={`${screen}:${currentUser?.id ?? 'guest'}`} area={screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto'} user={currentUser} onAccount={() => navTo('account')} onArea={navTo} onNotifications={() => { flushSync(() => setAccountTab('notifications')); navTo('account'); }} />}
 
 
           </main>

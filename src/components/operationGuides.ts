@@ -112,10 +112,11 @@ export const operationGuides: OperationGuide[] = [
   },
   {
     "key": "crypto-details",
-    "title": "Campaign links — detailed guide",
+    "title": "Crypto Earn — detailed guide",
     "paragraphs": [
-      "Project Signal does not provide a wallet, hold crypto, or ask for your recovery phrase. Never send funds to claim a listing, and verify the website independently before connecting a wallet.",
-      "Use the organisation's own website. A different moderator must approve the link before it appears publicly. Never ask users for recovery phrases or claim fees."
+      "Crypto Earn is coming soon. Planned Send, Receive and Swap features will be non-custodial so you control your keys. Project Signal will not hold your crypto, provide a wallet or ask for your recovery phrase.",
+      "Sponsored Learn-to-Earn lessons will explain how crypto works and how to spot scams. Any Earn yield will be variable and provided by third-party protocols, with no guaranteed APY and no custody of your assets.",
+      "Crypto value can go down. Yield is variable and provided by third-party protocols. You control your keys."
     ]
   },
   {
