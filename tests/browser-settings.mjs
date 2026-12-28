@@ -48,12 +48,34 @@ assert.deepEqual(await page.locator('.settings-group-heading h2').allTextContent
 await page.locator('.profile-button > span').waitFor();assert.equal(await page.locator('.profile-button img').count(),0,'The top bar shows initials while no profile photo exists');
 assert.equal(await page.getByText('Unavailable',{exact:true}).count(),0,'Settings rows must not show raw unavailable values');assert.equal(await page.getByText('Not linked yet',{exact:true}).count(),2,'Unconfigured legal links are honestly labelled');
 assert.equal(await page.locator('.settings-plan-badge').count(),0,'A free plan must never show a Premium badge');
-assert.equal(await page.locator('.settings-row-icon').count(),10,'Every grouped settings row has an outline icon');
+assert.equal(await page.locator('.settings-row-icon').count(),13,'Every grouped settings row and legal info row has a left outline icon');
+const settingsAlignment=await page.evaluate(()=>{
+ const rows=[...document.querySelectorAll('.settings-row, .settings-readonly-row')];
+ const icons=rows.map(row=>row.querySelector('.settings-row-icon'));
+ const copies=rows.map(row=>row.querySelector('.settings-row-copy'));
+ const iconXs=icons.map(icon=>icon?Math.round(icon.getBoundingClientRect().left):-1);
+ const copyXs=copies.map(copy=>copy?Math.round(copy.getBoundingClientRect().left):-1);
+ return {
+  count:rows.length,
+  allHaveIcons:icons.every(Boolean),
+  allHaveCopy:copies.every(Boolean),
+  uniformIcons:iconXs.length>0&&iconXs.every(x=>Math.abs(x-iconXs[0])<=1),
+  uniformCopy:copyXs.length>0&&copyXs.every(x=>Math.abs(x-copyXs[0])<=1),
+  minHeight:Math.min(...rows.map(row=>row.getBoundingClientRect().height)),
+ };
+});
+assert.ok(settingsAlignment.count===13&&settingsAlignment.allHaveIcons&&settingsAlignment.allHaveCopy&&settingsAlignment.uniformIcons&&settingsAlignment.uniformCopy&&settingsAlignment.minHeight>=48,`Every settings row must align its icon column and copy stack on the same left edge: ${JSON.stringify(settingsAlignment)}`);
 assert.equal(await page.locator('.settings-row').filter({hasText:'Privacy'}).count(),1,'Settings shows one merged privacy control row');
 assert.equal(await page.getByText('Privacy & account controls',{exact:false}).count(),0,'The duplicate privacy row label is gone');
 assert.equal(await page.locator('.settings-row').filter({hasText:'Contact & account data'}).count(),0,'Contact settings are merged into Privacy & controls');
 assert.ok(!/visibility/i.test(await page.locator('.settings-row').filter({hasText:'Edit profile'}).innerText()),'Edit profile no longer advertises visibility controls');
 await page.getByRole('button',{name:'Search settings',exact:true}).click();await page.getByLabel('Search settings',{exact:true}).fill('zzz-no-match');await page.getByText('No matching settings.',{exact:true}).waitFor();await page.getByLabel('Search settings',{exact:true}).fill('billing');assert.equal(await page.locator('.settings-row').filter({hasText:'Plan & Billing'}).count(),1,'Search keeps the matching row');assert.equal(await page.locator('.settings-row').filter({hasText:'Edit profile'}).count(),0,'Search hides non-matching rows');await page.getByRole('button',{name:'Close settings search',exact:true}).click();
+await page.locator('.settings-row').filter({hasText:'Community standards'}).click();await page.getByRole('heading',{name:'Trust & safety',exact:true}).waitFor();
+assert.equal(await page.locator('.settings-detail-heading').count(),1,'Trust & safety opens with the standard compact sub-page header');assert.equal(await page.getByRole('button',{name:'Back to Settings',exact:true}).count(),1);
+assert.equal(await page.locator('.trust-banner,.privacy-hero,.settings-promo-card').count(),0,'Trust & safety no longer shows a giant promo card');
+assert.equal(await page.locator('.settings-detail-card').count(),1,'Trust & safety content is grouped in one compact card');
+assert.deepEqual(await page.locator('.settings-detail-card h3').allTextContents(),['Community standards','Report concerns','Safety guidance','Reviews and appeals'],'Trust & safety keeps the compact guidance sections');
+await page.getByRole('button',{name:'Back to Settings',exact:true}).click();await page.getByRole('heading',{name:'Settings & privacy',exact:true}).waitFor();
 await page.locator('.settings-row').filter({hasText:'Notifications'}).click();await page.getByRole('heading',{name:'Notifications',exact:true}).waitFor();await page.locator('.page-heading').waitFor({state:'detached'});assert.equal(await page.locator('.settings-detail-heading').count(),1);assert.equal(await page.getByRole('button',{name:'Back to Settings',exact:true}).count(),1);
 assert.equal(await page.locator('.settings-notification-controls button[role="switch"]').count(),4);assert.equal(await page.locator('.settings-notification-controls button[role="switch"]:disabled').count(),4);
 await page.evaluate(()=>document.documentElement.style.setProperty('--safe-area-inset-top','28px'));
@@ -64,7 +86,7 @@ const safeLayout=await page.evaluate(()=>{
  const topbarStyle=getComputedStyle(topbar),headingStyle=getComputedStyle(heading);
  return {topbarPaddingTop:parseFloat(topbarStyle.paddingTop),topbarHeight:topbarBox.height,headingPosition:headingStyle.position,headingTop:parseFloat(headingStyle.top),headingInset:headingBox.top-topbarBox.bottom};
 });
-assert.ok(safeLayout&&safeLayout.topbarPaddingTop>=27.5&&safeLayout.topbarHeight>=54+27.5&&safeLayout.headingPosition==='sticky'&&Math.abs(safeLayout.headingTop-safeLayout.topbarHeight)<=1&&safeLayout.headingInset>=-1,`Settings sub-page must respect injected Android safe-area insets: ${JSON.stringify(safeLayout)}`);
+assert.ok(safeLayout&&Math.abs(safeLayout.topbarPaddingTop-28)<=1&&Math.abs(safeLayout.topbarHeight-(54+28))<=1&&safeLayout.headingPosition==='sticky'&&Math.abs(safeLayout.headingTop-safeLayout.topbarHeight)<=1&&safeLayout.headingInset>=-1,`Settings sub-page must apply the top safe-area inset exactly once: ${JSON.stringify(safeLayout)}`);
 await page.evaluate(()=>document.documentElement.style.removeProperty('--safe-area-inset-top'));
 await page.evaluate(()=>document.documentElement.style.setProperty('--safe-area-inset-bottom','20px'));
 const navPad=await page.evaluate(()=>{const nav=document.querySelector('.mobile-nav');return nav?parseFloat(getComputedStyle(nav).paddingBottom):0;});

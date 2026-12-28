@@ -3,7 +3,8 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import {
   ArrowLeft, BadgeCheck, Bell, ChevronRight, CreditCard, ExternalLink, Eye,
-  HeartHandshake, KeyRound, LockKeyhole, Search, ShieldCheck, Sparkles, UserRound, X,
+  FileText, HeartHandshake, Info, KeyRound, LockKeyhole, ScrollText, Search,
+  ShieldCheck, Sparkles, UserRound, X,
 } from 'lucide-react';
 import packageMetadata from '../../package.json';
 import { enableDeviceNotifications } from '../lib/deviceNotifications';
@@ -14,7 +15,7 @@ import ProfileEditor, { ProfileVisibilityEditor } from './ProfileEditor';
 import SettingsToggle from './SettingsToggle';
 
 type InitialTab = 'profile' | 'security' | 'verification' | 'notifications';
-type View = 'home' | 'profile' | 'visibility' | 'password' | 'verification' | 'billing' | 'security' | 'notifications' | 'appearance' | 'privacy';
+type View = 'home' | 'profile' | 'visibility' | 'password' | 'verification' | 'billing' | 'security' | 'notifications' | 'appearance' | 'privacy' | 'trust';
 
 type NativeNotificationStatus = {
   appEnabled: boolean;
@@ -47,6 +48,7 @@ const viewTitles: Record<Exclude<View, 'home'>, string> = {
   notifications: 'Notifications',
   appearance: 'Appearance & interaction',
   privacy: 'Privacy & controls',
+  trust: 'Trust & safety',
 };
 
 function externalLink(value: unknown) {
@@ -75,6 +77,32 @@ function SettingsRow({ icon, title, detail, badge, onClick }: { icon: ReactNode;
       </span>
       <ChevronRight size={17} aria-hidden="true" />
     </button>
+  );
+}
+
+// Read-only Settings rows share the interactive row's icon column and copy
+// stack so every row in a group starts its text at the same x position.
+function SettingsInfoRow({ icon, title, detail, value, href }: { icon: ReactNode; title: string; detail: string; value: ReactNode; href?: string }) {
+  const copy = <>
+    <span className="settings-row-icon" aria-hidden="true">{icon}</span>
+    <span className="settings-row-copy">
+      <strong>{title}</strong>
+      <small>{detail}</small>
+    </span>
+  </>;
+  if (href) {
+    return (
+      <a className="settings-readonly-row settings-link-row" href={href} target="_blank" rel="noopener noreferrer">
+        {copy}
+        <span className="settings-value">Open <ExternalLink size={13} aria-hidden="true" /></span>
+      </a>
+    );
+  }
+  return (
+    <div className="settings-readonly-row">
+      {copy}
+      <span className="settings-value">{value}</span>
+    </div>
   );
 }
 
@@ -225,7 +253,6 @@ export default function AccountSections({
   onAccountDeleted,
   onDetailChange,
   onBackHome,
-  onOpenTrust,
 }: {
   email: string;
   userId: string;
@@ -244,7 +271,6 @@ export default function AccountSections({
   onAccountDeleted: () => void;
   onDetailChange?: (detail: boolean) => void;
   onBackHome: () => void;
-  onOpenTrust: () => void;
 }) {
   const [view, setView] = useState<View>(() =>
     initialTab === 'verification' || initialTab === 'security' || initialTab === 'notifications' ? initialTab : 'home');
@@ -319,32 +345,21 @@ export default function AccountSections({
   };
 
   const legalRows = <>
-    <div className="settings-readonly-row">
-      <span><strong>Version</strong><small>App version</small></span>
-      <span className="settings-value">v{packageMetadata.version}</span>
-    </div>
-    {privacyPolicyUrl ? (
-      <a className="settings-readonly-row settings-link-row" href={privacyPolicyUrl} target="_blank" rel="noopener noreferrer">
-        <span><strong>Privacy policy</strong><small>Read how your information is handled.</small></span>
-        <span className="settings-value">Open <ExternalLink size={13} aria-hidden="true" /></span>
-      </a>
-    ) : (
-      <div className="settings-readonly-row">
-        <span><strong>Privacy policy</strong><small>Not available yet.</small></span>
-        <span className="settings-value">Not linked yet</span>
-      </div>
-    )}
-    {termsUrl ? (
-      <a className="settings-readonly-row settings-link-row" href={termsUrl} target="_blank" rel="noopener noreferrer">
-        <span><strong>Terms</strong><small>Read the rules for using Project Signal.</small></span>
-        <span className="settings-value">Open <ExternalLink size={13} aria-hidden="true" /></span>
-      </a>
-    ) : (
-      <div className="settings-readonly-row">
-        <span><strong>Terms</strong><small>Not available yet.</small></span>
-        <span className="settings-value">Not linked yet</span>
-      </div>
-    )}
+    <SettingsInfoRow icon={<Info size={17} strokeWidth={1.9} />} title="Version" detail="App version" value={'v' + packageMetadata.version} />
+    <SettingsInfoRow
+      icon={<FileText size={17} strokeWidth={1.9} />}
+      title="Privacy policy"
+      detail={privacyPolicyUrl ? 'Read how your information is handled.' : 'Not available yet.'}
+      value="Not linked yet"
+      href={privacyPolicyUrl || undefined}
+    />
+    <SettingsInfoRow
+      icon={<ScrollText size={17} strokeWidth={1.9} />}
+      title="Terms"
+      detail={termsUrl ? 'Read the rules for using Project Signal.' : 'Not available yet.'}
+      value="Not linked yet"
+      href={termsUrl || undefined}
+    />
   </>;
 
   if (view !== 'home') {
@@ -365,12 +380,29 @@ export default function AccountSections({
         {view === 'notifications' && <NotificationCategorySettings />}
         {view === 'appearance' && (
           <>
-            <div className="settings-readonly-row">
-              <span><strong>Theme</strong><small>Follows your device appearance.</small></span>
-              <span className="settings-value">System default</span>
-            </div>
+            <SettingsInfoRow icon={<Sparkles size={17} strokeWidth={1.9} />} title="Theme" detail="Follows your device appearance." value="System default" />
             {interactions}
           </>
+        )}
+        {view === 'trust' && (
+          <div className="settings-detail-card">
+            <section>
+              <h3>Community standards</h3>
+              <p>No harassment, impersonation, misleading offers, or requests for passwords or payment codes.</p>
+            </section>
+            <section>
+              <h3>Report concerns</h3>
+              <p>Use Report on a listing, group, post, story or campaign so reviewers can identify the original content.</p>
+            </section>
+            <section>
+              <h3>Safety guidance</h3>
+              <p>Check service terms and provider details before making arrangements. Keep initial communication in the app, block members who send unwanted messages, and never share passwords, recovery phrases or one-time payment codes.</p>
+            </section>
+            <section>
+              <h3>Reviews and appeals</h3>
+              <p>Moderation decisions are recorded with reasons. Eligible campaign decisions can be appealed from your application history.</p>
+            </section>
+          </div>
         )}
         {view === 'privacy' && <>
           <div className="settings-embedded-control">{screenshots}</div>
@@ -483,7 +515,7 @@ export default function AccountSections({
         <header className="settings-group-heading"><h2 id="settings-legal-title">Community standards & legal</h2></header>
         {matchesSearch('Community standards', 'Rules for safe, respectful use.') && (
           <div className="settings-row-list">
-            <SettingsRow icon={<HeartHandshake size={17} strokeWidth={1.9} />} title="Community standards" detail="Rules for safe, respectful use." onClick={onOpenTrust} />
+            <SettingsRow icon={<HeartHandshake size={17} strokeWidth={1.9} />} title="Community standards" detail="Rules for safe, respectful use." onClick={() => navigate('trust')} />
           </div>
         )}
         {legalRows}
