@@ -645,6 +645,37 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   if(!officialWelcomeState||!officialWelcomeObjects.every(key=>officialWelcomeState[key]===true))throw new Error('Official welcome post checks failed. Stop and review deployment before continuing.');
   log('Official welcome post, public-safe feed view and service-only grants verified.');
  }
+ const cryptoInterestStateSql = `select
+  to_regclass('public.crypto_interest_requests') is not null as interest_table,
+  to_regprocedure('public.register_crypto_interest(uuid)') is not null as register_action,
+  to_regprocedure('public.get_crypto_interest_status(uuid)') is not null as status_action,
+  exists(select 1 from pg_policies where schemaname='public' and tablename='crypto_interest_requests' and policyname='verified_device_required' and permissive='RESTRICTIVE') as device_gate;`;
+ let cryptoInterestState=(await query(cryptoInterestStateSql))[0];
+ const cryptoInterestRecorded=history.some(m=>m.name==='crypto_interest_requests');
+ const cryptoInterestObjects=['interest_table','register_action','status_action','device_gate'];
+ if(cryptoInterestRecorded){
+  if(!cryptoInterestState||!cryptoInterestObjects.every(key=>cryptoInterestState[key]===true))throw new Error('Crypto interest migration history exists but its schema or access controls are incomplete. Stop and review.');
+  log('Crypto interest migration is already installed; skipping schema changes.');
+ }else{
+  if(cryptoInterestState&&cryptoInterestObjects.some(key=>cryptoInterestState[key]===true))throw new Error('Crypto interest objects exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('Crypto interest migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261228010000_crypto_interest_requests.sql');
+  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
+  if(schema===sql)throw new Error('Crypto interest migration format changed; review it before deploying.');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261228010000','crypto_interest_requests',array[${quote(sql)}]);\ncommit;`);
+  cryptoInterestState=(await query(cryptoInterestStateSql))[0];
+  if(!cryptoInterestState||!cryptoInterestObjects.every(key=>cryptoInterestState[key]===true))throw new Error('Crypto interest schema checks failed. Stop and review deployment before continuing.');
+  log('Crypto interest requests table, RPCs and restrictive device policy verified.');
+ }
+ const cryptoInterestGrants=(await query(`select
+  has_table_privilege('authenticated','public.crypto_interest_requests','SELECT') as crypto_browser_table,
+  has_function_privilege('authenticated','public.register_crypto_interest(uuid)','EXECUTE') as crypto_browser_register,
+  has_function_privilege('authenticated','public.get_crypto_interest_status(uuid)','EXECUTE') as crypto_browser_status,
+  has_function_privilege('anon','public.register_crypto_interest(uuid)','EXECUTE') as crypto_anon_register,
+  has_function_privilege('service_role','public.register_crypto_interest(uuid)','EXECUTE') as crypto_service_register;`))[0];
+ if(!cryptoInterestGrants||cryptoInterestGrants.crypto_browser_table!==false||cryptoInterestGrants.crypto_browser_register!==false||cryptoInterestGrants.crypto_browser_status!==false||cryptoInterestGrants.crypto_anon_register!==false||cryptoInterestGrants.crypto_service_register!==true)throw new Error('Unexpected browser access to crypto interest requests. Stop and review.');
+ log('Crypto interest requests stay service-role only; browser roles have no table or RPC access.');
  const sponsorGrants=(await query(`select
   has_table_privilege('authenticated','public.sponsor_profiles','SELECT') as browser_profiles,
   has_table_privilege('authenticated','public.sponsor_requests','SELECT') as browser_requests,

@@ -96,6 +96,21 @@ export async function fetchBillingStatus(): Promise<BillingStatus> {
   const result = await productAction<{data?:unknown}>({action:'get_billing_status'});
   return normalizeBillingStatus(result?.data);
 }
+export type CryptoInterestState = { registered: boolean; status: 'registered' | 'notified' | null; created_at: string | null };
+export function normalizeCryptoInterestState(raw: unknown): CryptoInterestState {
+  const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+  const status = source.status === 'registered' || source.status === 'notified' ? source.status : null;
+  const registered = source.registered === true || status !== null;
+  return { registered, status: registered ? status ?? 'registered' : null, created_at: registered ? isoDateOrNull(source.created_at) : null };
+}
+export async function fetchCryptoInterestStatus(): Promise<CryptoInterestState> {
+  const result = await productAction<{data?:unknown}>({action:'get_crypto_interest_status'});
+  return normalizeCryptoInterestState(result?.data);
+}
+export async function registerCryptoInterest(): Promise<CryptoInterestState> {
+  const result = await productAction<{data?:unknown}>({action:'register_crypto_interest'});
+  return normalizeCryptoInterestState(result?.data);
+}
 
 export type ProductArea = 'services' | 'communities' | 'news' | 'earn' | 'crypto';
 export type ServiceListing = { id: string; business_name: string; category_key: string; description: string; broad_area: string; price_note: string | null; status: string; review_reason: string | null; created_at: string; updated_at?: string };

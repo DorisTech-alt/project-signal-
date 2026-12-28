@@ -661,5 +661,30 @@ try {
   await equal(`select status from public.early_access_grants where id='${autoGrant.id}'`,'redeemed','auto-applied grant is marked redeemed');
   await equal(`select count(*)::int from public.audit_events where action='early_access_redeemed' and target_id='${combinedGrant.id}'`,1,'invite redemption is audited');
   await equal(`select count(*)::int from public.audit_events where action='early_access_auto_applied' and target_id='${autoGrant.id}'`,1,'email auto-apply is audited');
+  // Crypto Earn interest requests: one row per account, idempotent RPC and service-only access.
+  await equal(`select public.get_crypto_interest_status('${member}')->>'registered'`,'false','crypto interest starts unregistered');
+  const cryptoRegistered=await scalar(`select public.register_crypto_interest('${member}')`);
+  assert.equal(cryptoRegistered.registered,true,'registering returns the registered state');checks++;
+  assert.equal(cryptoRegistered.status,'registered','registering stores the registered status');checks++;
+  assert.ok(cryptoRegistered.created_at,'registration returns created_at');checks++;
+  await equal(`select count(*)::int from public.crypto_interest_requests where user_id='${member}'`,1,'first crypto interest request creates one row');
+  await equal(`select public.register_crypto_interest('${member}')->>'registered'`,'true','duplicate crypto interest registration stays idempotent');
+  await equal(`select count(*)::int from public.crypto_interest_requests where user_id='${member}'`,1,'duplicate crypto interest registration does not create a second row');
+  await equal(`select count(*)::int from public.audit_events where action='crypto_interest_registered' and target_type='crypto_interest_request' and target_id='${member}'`,1,'duplicate crypto interest registration is audited once');
+  await equal(`select public.get_crypto_interest_status('${member}')->>'status'`,'registered','registered member can read their crypto interest status');
+  await equal(`select public.get_crypto_interest_status('${author}')->>'registered'`,'false','another account has no crypto interest row');
+  await rejects(`select public.register_crypto_interest(gen_random_uuid())`,'P0002','unknown accounts cannot register crypto interest');
+  await db.exec(`set role anon;`);
+  await rejects(`select public.register_crypto_interest('${member}')`,'42501','anonymous browser cannot register crypto interest');
+  await db.exec(`set role authenticated;`);
+  await rejects(`select * from public.crypto_interest_requests`,'42501','browser cannot read crypto interest requests directly');
+  await rejects(`select public.register_crypto_interest('${member}')`,'42501','browser cannot call the crypto interest registration RPC');
+  await rejects(`select public.get_crypto_interest_status('${member}')`,'42501','browser cannot call the crypto interest status RPC');
+  await rejects(`insert into public.crypto_interest_requests(user_id) values('${author}')`,'42501','browser cannot insert crypto interest requests directly');
+  await db.exec('reset role;');
+  await equal(`select count(*)::int from pg_policies where schemaname='public' and tablename='crypto_interest_requests' and policyname='verified_device_required' and permissive='RESTRICTIVE'`,1,'crypto interest requests retain the restrictive device-session policy');
+  await equal(`select has_table_privilege('service_role','public.crypto_interest_requests','SELECT')::text`,'true','service role can read crypto interest requests');
+  await equal(`select has_function_privilege('service_role','public.register_crypto_interest(uuid)','EXECUTE')::text`,'true','service role can register crypto interest');
+  await equal(`select has_function_privilege('service_role','public.get_crypto_interest_status(uuid)','EXECUTE')::text`,'true','service role can read crypto interest status');
   console.log(`Database regression checks passed: ${checks}. Embedded PostgreSQL; Supabase Auth contract stubbed. Hosted integration and concurrent sessions require staging.`);
 } finally { await db.close(); }
