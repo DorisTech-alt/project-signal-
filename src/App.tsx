@@ -421,9 +421,9 @@ function App() {
           {mobileMenuOpen && <button type="button" className="mobile-menu-backdrop" aria-label="Close navigation" onClick={closeMobileMenu} />}
 
           <main className="main-content" key={`${screen}:${currentUser?.id ?? 'guest'}`} aria-labelledby="page-title">
-            {!(screen === 'account' && currentUser) && <div className="page-heading">
+            {!((screen === 'account' && currentUser) || screen === 'home') && <div className="page-heading">
               <div>
-                <div className="breadcrumb">{screen!=='home'&&<><span>Home</span><span className="crumb-slash">/</span></>}<b>{screen === 'create' ? 'Describe a need' : title}</b></div>
+                <div className="breadcrumb"><span>Home</span><span className="crumb-slash">/</span><b>{screen === 'create' ? 'Describe a need' : title}</b></div>
                 <h1 id="page-title" tabIndex={-1}>{title}</h1>
               </div>
               {['explore','provider'].includes(screen)&&<button type="button" className="outline-button heading-action" onClick={() => navTo('create')}><Plus size={16} /> Describe a need</button>}
@@ -498,17 +498,17 @@ function HomeScreen({ onCreate, onExplore, onProvider, onTrust, onHelp, onArea, 
     { area: 'earn', label: 'Earn', text: 'Surveys and testing', icon: HandCoins },
   ] as const;
   return <div className="product-area-layout home-dashboard">
-    <section className="home-summary" aria-label="Home summary">
-      <div>
+    <header className="home-header">
+      <div className="home-header-copy">
         <span className="eyebrow">LOCAL SERVICES · COMMUNITIES · OPPORTUNITIES</span>
-        <h2>Find the help and opportunities you need.</h2>
-        <p>Local services, communities and opportunities in one place.</p>
+        <h1 id="page-title" tabIndex={-1}>Home</h1>
+        <p>Find local services, communities and opportunities.</p>
       </div>
-      <div className="home-summary-actions">
-        <button type="button" className="primary-button" onClick={onExplore}>Explore opportunities <ArrowRight size={16}/></button>
+      <div className="home-header-actions">
+        <button type="button" className="primary-button" onClick={onExplore}>Explore <ArrowRight size={16}/></button>
         <button type="button" className="outline-button" onClick={onCreate}><Plus size={16}/> Describe a need</button>
       </div>
-    </section>
+    </header>
     {welcomeState === 'loading' ? <div className="official-welcome-skeleton" role="status" aria-label="Loading the official welcome post"><span /><span /><span /></div>
       : welcomeState === 'error' ? <div className="product-status-message error" role="alert">Welcome post could not be loaded.<button type="button" className="outline-button" onClick={() => void loadWelcome()}>Retry</button></div>
       : welcome ? <section className="official-welcome-card home-welcome-card" aria-label="Official welcome">

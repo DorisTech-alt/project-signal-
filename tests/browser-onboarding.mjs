@@ -26,7 +26,33 @@ try {
  await button('Need help?').click();await button('Watch the introduction').click();await page.getByRole('heading',{name:'Find help, close to home.'}).waitFor();await button('Close introduction').click();await page.getByRole('heading',{name:'Welcome back',exact:true}).waitFor();
  await page.evaluate(()=>localStorage.removeItem('signal:introduction:v1'));await page.reload();await page.locator('#boot-splash').waitFor({state:'detached'});await button('Skip intro').click();await page.getByRole('heading',{name:'Welcome back',exact:true}).waitFor();
  await page.evaluate(()=>localStorage.removeItem('signal:introduction:v1'));await page.reload();await page.locator('#boot-splash').waitFor({state:'detached'});await button('Step 3: Your next step').click();await button('Already have an account? Log in').click();await page.getByRole('heading',{name:'Welcome back',exact:true}).waitFor();
- await page.evaluate(()=>localStorage.removeItem('signal:introduction:v1'));await page.reload();await page.locator('#boot-splash').waitFor({state:'detached'});await button('Step 3: Your next step').click();await button('Browse first').click();await page.getByRole('heading',{name:'Find the help and opportunities you need.',exact:true}).waitFor();assert.equal(await page.evaluate(()=>localStorage.getItem('signal:introduction:v1')),'done');
+ await page.evaluate(()=>localStorage.removeItem('signal:introduction:v1'));await page.reload();await page.locator('#boot-splash').waitFor({state:'detached'});await button('Step 3: Your next step').click();await button('Browse first').click();await page.getByRole('heading',{name:'Home',exact:true}).waitFor();await page.getByText('Find local services, communities and opportunities.',{exact:true}).waitFor();assert.equal(await page.locator('.home-header').count(),1);assert.equal(await page.locator('.page-heading').count(),0,'Home uses one compact header without the generic breadcrumb block');assert.equal(await page.locator('#page-title').count(),1,'Home keeps a single page title');assert.equal(await page.getByRole('heading',{name:'Find the help and opportunities you need.'}).count(),0);assert.equal(await page.locator('.home-summary').count(),0);
+ for(const width of [320,390,1440]){
+  await page.setViewportSize({width,height:900});
+  const homeLayout=await page.evaluate(()=>{
+   const grid=document.querySelector('.home-shortcuts');
+   const cards=[...document.querySelectorAll('.home-shortcut')];
+   if(!grid||cards.length===0)return null;
+   const gridStyle=getComputedStyle(grid);
+   return {
+    count:cards.length,
+    columns:gridStyle.gridTemplateColumns.split(' ').filter(Boolean).length,
+    fits:cards.every(card=>{
+     const cardBox=card.getBoundingClientRect();
+     const copy=card.querySelector('.home-shortcut-copy');
+     const subtitle=copy?.querySelector('span');
+     const arrow=card.querySelector('.home-shortcut-arrow');
+     if(!copy||!subtitle||!arrow)return false;
+     const copyBox=copy.getBoundingClientRect(),subtitleBox=subtitle.getBoundingClientRect(),arrowBox=arrow.getBoundingClientRect();
+     const subtitleStyle=getComputedStyle(subtitle);
+     return cardBox.left>=-1&&cardBox.right<=innerWidth+1&&copyBox.left>=cardBox.left-1&&copyBox.right<=arrowBox.left+1&&arrowBox.right<=cardBox.right+1&&subtitleBox.bottom<=cardBox.bottom+1&&subtitleBox.right<=cardBox.right+1&&subtitleStyle.whiteSpace!=='nowrap'&&subtitleStyle.overflow!=='hidden'&&subtitle.scrollWidth<=subtitle.clientWidth+1&&card.scrollHeight<=card.clientHeight+1;
+    }),
+   };
+  });
+  assert.ok(homeLayout&&homeLayout.count===4&&homeLayout.columns===2&&homeLayout.fits,`Home quick cards must keep two columns, wrap subtitles without clipping and keep arrows clear at ${width}px: ${JSON.stringify(homeLayout)}`);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`Home overflow at ${width}px`);
+ }
+ await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>localStorage.getItem('signal:introduction:v1')),'done');
  // Storage failures must not prevent the introduction or account form from rendering.
  const restricted=await browser.newContext({viewport:{width:320,height:720},ignoreHTTPSErrors:true});
  await restricted.addInitScript(()=>{Object.defineProperty(Storage.prototype,'getItem',{value(){throw new DOMException('Disabled','SecurityError');}});Object.defineProperty(Storage.prototype,'setItem',{value(){throw new DOMException('Disabled','SecurityError');}});});
