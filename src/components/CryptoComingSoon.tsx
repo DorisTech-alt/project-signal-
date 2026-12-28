@@ -64,6 +64,7 @@ export default function CryptoComingSoon({ onNotify, onBackToEarn }: { onNotify:
         <span>Coming soon</span>
       </li>)}
     </ul>
+    <p className="crypto-coming-tokens">Custom tokens are not supported yet. Support for adding custom tokens is coming in a later update.</p>
     <div className="crypto-coming-features">
       {features.map(feature => <article className="crypto-coming-feature" key={feature.title}>
         <span className="crypto-coming-feature-icon">{feature.icon}</span>
