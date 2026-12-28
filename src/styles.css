@@ -230,15 +230,15 @@ button:disabled { cursor: wait; opacity: .6; }
 .auth-mode .prototype-banner,.auth-mode .sidebar,.auth-mode .page-heading,.auth-mode .mobile-nav,.auth-mode .footer-note,.auth-mode .menu-button,.auth-mode .profile-button{display:none}
 .auth-mode .app-frame{min-height:100svh;background:radial-gradient(ellipse at 50% 25%,#eaf6ef 0%,#f8fbf9 65%)}
 .auth-mode .layout{display:block;min-height:0}
-.auth-mode .topbar{height:68px;background:#ffffffed;padding:0 clamp(18px,5vw,60px)}
-.auth-mode .main-content{display:flex;flex-direction:column;min-height:calc(100svh - 68px);max-width:none;padding:30px 16px max(24px,env(safe-area-inset-bottom))}
+.auth-mode .topbar{background:#ffffffed}
+.auth-mode .main-content{display:flex;flex-direction:column;max-width:none}
 .auth-card{position:relative;align-self:center;width:100%;max-width:440px;margin:auto;background:#fff;border:1px solid #dcebe2;border-radius:24px;padding:30px;box-shadow:0 18px 60px #174f3510}
 .auth-mark{display:grid;place-items:center;background:#e5f5ed;color:#087761;width:54px;height:54px;border-radius:17px;margin-bottom:24px}
 
 .auth-tabs{display:grid;grid-template-columns:1fr 1fr;padding:4px;background:#f0f5f2;border-radius:12px;margin-bottom:26px;gap:4px}
 .auth-tabs button{border:0;background:transparent;border-radius:9px;padding:11px;color:#60736a;font-size:13px;font-weight:700}
 .auth-tabs button[aria-pressed=true]{background:#fff;box-shadow:0 2px 7px #203b2910;color:#086a58}
-.auth-card h2{font-size:27px;letter-spacing:-.04em;line-height:1.2;margin:0 0 10px}
+.auth-card h2{letter-spacing:-.03em;line-height:1.25;margin:0 0 8px}
 .auth-caption{color:#64776f;font-size:13px;line-height:1.6;margin:0 0 25px;overflow-wrap:anywhere}
 .auth-caption b{font-weight:600;color:#284c3c}
 .auth-form{display:grid;gap:19px}
@@ -276,7 +276,7 @@ button:disabled { cursor: wait; opacity: .6; }
 .help-topics details{border:1px solid #e0ebe4;border-radius:11px;padding:13px 14px;background:#fafdfb}
 .help-topics summary{cursor:pointer;font-size:13px;font-weight:650;line-height:1.5}
 .help-topics p{font-size:13px;line-height:1.75;color:#607369;margin:13px 0 0}
-@media(max-width:480px){.auth-mode .main-content{padding:20px 14px}.auth-card{padding:24px 21px;border-radius:20px}.auth-card h2{font-size:25px}.auth-mode .help-button{display:flex}.auth-mode .topbar{height:63px}.auth-mode .main-content{min-height:calc(100svh - 63px)}}
+@media(max-width:480px){.auth-card{padding:24px 21px;border-radius:20px}.auth-mode .help-button{display:flex}}
 
 .product-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 8px}.product-section-label{display:flex;align-items:center;gap:10px;min-width:0}.product-section-label p{margin:0;color:var(--muted);font-size:14px}.product-section-icon{display:grid;place-items:center;color:var(--teal);flex-shrink:0}.product-section-heading .text-button{flex-shrink:0}.product-status-message.error .outline-button{margin:8px 0 0 12px}
 
