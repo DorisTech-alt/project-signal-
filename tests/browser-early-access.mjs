@@ -948,13 +948,22 @@ async function runSocialBadgeFlow() {
       await page.setViewportSize({ width, height: 900 });
       const layout = await page.evaluate(() => {
         const card = document.querySelector('.social-profile-card');
+        const heading = document.querySelector('.page-heading');
+        const back = card?.querySelector('button');
         const rect = card?.getBoundingClientRect();
+        const headingRect = heading?.getBoundingClientRect();
+        const backRect = back?.getBoundingClientRect();
         return {
           documentFits: document.documentElement.scrollWidth <= innerWidth,
           cardFits: Boolean(rect) && rect.left >= -1 && rect.right <= innerWidth + 1,
+          toolbarHidden: !document.querySelector('.social-shell > .social-toolbar'),
+          headingGap: headingRect && rect ? rect.top - headingRect.bottom : null,
+          backAtTop: Boolean(rect && backRect) && backRect.top - rect.top <= 18,
+          startsWithBack: card?.firstElementChild?.textContent?.trim() === 'Back to feed',
         };
       });
       assert.ok(layout.documentFits && layout.cardFits, `Social badge layout broke at ${width}px: ${JSON.stringify(layout)}`);
+      assert.ok(layout.toolbarHidden && layout.headingGap !== null && layout.headingGap <= 14 && layout.backAtTop && layout.startsWithBack, `Social profile card must start directly under the heading with Back to feed at its top: ${JSON.stringify(layout)}`);
     }
     assert.deepEqual(await localUnlockKeys(page), [], 'social badge flow writes no local unlock');
     assertNoPageErrors(errors);

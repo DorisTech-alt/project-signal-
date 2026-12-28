@@ -30,6 +30,19 @@ function relativeTime(value:string){
  return date.toLocaleDateString(undefined,date.getFullYear()===new Date().getFullYear()?{day:'numeric',month:'short'}:{day:'numeric',month:'short',year:'numeric'});
 }
 const reasonOptions=<><option value="privacy">Privacy concern</option><option value="misleading_terms">Misleading information</option><option value="harassment">Harassment</option><option value="safety">Safety concern</option><option value="spam">Spam</option><option value="other">Other</option></>;
+type PostReportChoice = 'spam' | 'harassment' | 'impersonation' | 'scam' | 'misleading' | 'inappropriate' | 'other';
+const postReportChoices: { value: PostReportChoice; label: string }[] = [
+ { value: 'spam', label: 'Spam' },
+ { value: 'harassment', label: 'Harassment' },
+ { value: 'impersonation', label: 'Impersonation' },
+ { value: 'scam', label: 'Scam/Fraud' },
+ { value: 'misleading', label: 'Misleading' },
+ { value: 'inappropriate', label: 'Inappropriate' },
+ { value: 'other', label: 'Other' },
+];
+const postReportCodes: Record<PostReportChoice, ReportReasonCode> = {
+ spam: 'spam', harassment: 'harassment', impersonation: 'privacy', scam: 'safety', misleading: 'misleading_terms', inappropriate: 'other', other: 'other',
+};
 type SocialFeedScreenProps = { user: User | null; noticeTarget?: { type: 'profile' | 'post'; id: string } | null; onAccount: () => void };
 export default function SocialFeedScreen({ user, noticeTarget = null, onAccount }: SocialFeedScreenProps) {
  const [posts,setPosts]=useState<SocialPost[]>([]);
@@ -59,8 +72,10 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
  const [menuOpen,setMenuOpen]=useState('');
  const [postError,setPostError]=useState<{postId:string;text:string}|null>(null);
  const [reportPostId,setReportPostId]=useState('');
- const [reportReason,setReportReason]=useState<ReportReasonCode>('other');
+ const [reportReason,setReportReason]=useState<PostReportChoice>('other');
  const [reportDetails,setReportDetails]=useState('');
+ const [reportBusy,setReportBusy]=useState(false);
+ const [reportError,setReportError]=useState('');
  const [editingPost,setEditingPost]=useState('');
  const [editDraft,setEditDraft]=useState('');
  const [deletingPost,setDeletingPost]=useState('');
@@ -112,9 +127,10 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
   element?.scrollIntoView({behavior:'smooth',block:'center'});
   element?.focus({preventScroll:true});
  },[loading,posts]);
- // Close the comment sheet if its post leaves the feed.
+ // Close the comment or report sheet if its post leaves the feed.
  useEffect(()=>{if(commentOpen&&!loading&&!posts.some(post=>post.id===commentOpen))setCommentOpen('');},[commentOpen,loading,posts]);
- // The sheet is keyboard dismissible, locks page scrolling and focuses its composer.
+ useEffect(()=>{if(reportPostId&&!loading&&!posts.some(post=>post.id===reportPostId)){setReportPostId('');setReportError('');}},[reportPostId,loading,posts]);
+ // The sheets are keyboard dismissible, lock page scrolling and focus their first field.
  useEffect(()=>{
   if(!commentOpen)return;
   const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape')setCommentOpen('');};
@@ -124,6 +140,15 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
   document.querySelector<HTMLInputElement>('.social-sheet-form input')?.focus({preventScroll:true});
   return()=>{window.removeEventListener('keydown',onKey);document.body.style.overflow=previousOverflow;};
  },[commentOpen]);
+ useEffect(()=>{
+  if(!reportPostId)return;
+  const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape'){setReportPostId('');setReportError('');}};
+  window.addEventListener('keydown',onKey);
+  const previousOverflow=document.body.style.overflow;
+  document.body.style.overflow='hidden';
+  document.querySelector<HTMLElement>('.social-report-sheet select')?.focus({preventScroll:true});
+  return()=>{window.removeEventListener('keydown',onKey);document.body.style.overflow=previousOverflow;};
+ },[reportPostId]);
  // The post overflow menu closes on an outside press or Escape.
  useEffect(()=>{
   if(!menuOpen)return;
@@ -243,7 +268,8 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
   }catch(err){setError(err instanceof Error?err.message:"Couldn't add your reply. Try again.");}
   finally{setBusy(false);}
  };
- const submitPostReport=async(e:FormEvent)=>{e.preventDefault();if(!reportPostId||busy)return;setBusy(true);setError('');try{await submitReport({targetType:'social_post',targetId:reportPostId,reasonCode:reportReason,details:reportDetails.trim()});setReportPostId('');setReportDetails('');setMessage('Thanks. Your report has been sent to the review team.');}catch(err){setError(err instanceof Error?err.message:"Couldn't send your report. Try again.");}finally{setBusy(false);}};
+ const closeReportSheet=()=>{if(reportBusy)return;setReportPostId('');setReportError('');};
+ const submitPostReport=async(e:FormEvent)=>{e.preventDefault();if(!reportPostId||reportBusy)return;setReportBusy(true);setReportError('');try{await submitReport({targetType:'social_post',targetId:reportPostId,reasonCode:postReportCodes[reportReason],details:reportDetails.trim()});setReportPostId('');setReportDetails('');setMessage('Thanks. Your report has been sent to the review team.');}catch(err){setReportError(err instanceof Error?err.message:"Couldn't send your report. Try again.");}finally{setReportBusy(false);}};
  const submitCommentReport=async(e:FormEvent)=>{e.preventDefault();if(!commentReport||busy)return;setBusy(true);setError('');try{await submitReport({targetType:'social_comment',targetId:commentReport.commentId,reasonCode:commentReportReason,details:commentReportDetails.trim()});setCommentReport(null);setCommentReportDetails('');setMessage('Thanks. Your report has been sent to the review team.');}catch(err){setError(err instanceof Error?err.message:"Couldn't send your report. Try again.");}finally{setBusy(false);}};
  const muteAuthor=async(post:SocialPost)=>{
   setMenuOpen('');if(busy)return;
@@ -307,7 +333,7 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
      <button type="button" className="icon-button social-post-menu-button" aria-label="Post options" aria-expanded={menuOpen===post.id} onClick={()=>setMenuOpen(menuOpen===post.id?'':post.id)}><MoreHorizontal size={18}/></button>
      {menuOpen===post.id&&<div className="social-post-menu">
       <button type="button" onClick={()=>void copyLink(post)}>Copy link</button>
-      {!isOwn&&<button type="button" onClick={()=>{setMenuOpen('');setReportPostId(post.id);setReportReason('other');setReportDetails('');}}>Report</button>}
+      {!isOwn&&<button type="button" onClick={()=>{setMenuOpen('');setReportPostId(post.id);setReportReason('other');setReportDetails('');setReportError('');}}>Report</button>}
       {!isOwn&&<button type="button" disabled={busy} onClick={()=>void muteAuthor(post)}>Mute author</button>}
       {!isOwn&&<button type="button" disabled={busy} onClick={()=>void hidePost(post)}>Hide post</button>}
       {isOwn&&<button type="button" onClick={()=>{setMenuOpen('');setEditingPost(post.id);setEditDraft(post.body);setDeletingPost('');}}>Edit</button>}
@@ -325,7 +351,6 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
     <button disabled={offline} onClick={()=>void sharePost(post)}><Share2 size={16}/> Share</button>
     <button disabled={!adultVerified||offline} aria-pressed={Boolean(post.saved_by_me)} className={post.saved_by_me?'saved':''} onClick={()=>void toggleSave(post)}><Bookmark size={16} fill={post.saved_by_me?'currentColor':'none'}/>{post.saved_by_me?'Saved':'Save'}</button>
    </div>
-   {reportPostId===post.id&&<form className="social-report-form" onSubmit={submitPostReport}><label>Why are you reporting this post?<select value={reportReason} onChange={e=>setReportReason(e.target.value as ReportReasonCode)}>{reasonOptions}</select></label><textarea value={reportDetails} onChange={e=>setReportDetails(e.target.value)} maxLength={2000} placeholder="Add details if helpful (optional)."/><div><button className="primary-button" disabled={busy}>Send report</button><button type="button" className="text-button" onClick={()=>setReportPostId('')}>Cancel</button></div></form>}
    {editingPost===post.id&&<form className="social-post-edit" onSubmit={e=>void submitEdit(e,post)}>
     <label>Edit your post<textarea value={editDraft} onChange={e=>setEditDraft(e.target.value)} maxLength={2400}/></label>
     <div><button className="primary-button" disabled={busy||!editDraft.trim()||editDraft.trim()===post.body}>Save changes</button><button type="button" className="text-button" onClick={()=>setEditingPost('')}>Cancel</button></div>
@@ -366,13 +391,13 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
  const sheetPost=commentOpen?posts.find(post=>post.id===commentOpen)??null:null;
  const sheetComments=sheetPost?comments[sheetPost.id]??[]:[];
  return <section className="social-shell">
-  <div className="social-toolbar">
-   {!selectedProfile&&<div className="social-feed-tabs"><button type="button" className={!followingFeed?'active':''} onClick={()=>setFollowingFeed(false)}>Discover</button><button type="button" className={followingFeed?'active':''} onClick={()=>setFollowingFeed(true)}>Following</button></div>}
+  {!selectedProfile&&<div className="social-toolbar">
+   <div className="social-feed-tabs"><button type="button" className={!followingFeed?'active':''} onClick={()=>setFollowingFeed(false)}>Discover</button><button type="button" className={followingFeed?'active':''} onClick={()=>setFollowingFeed(true)}>Following</button></div>
    <div className="social-toolbar-actions">
     <button type="button" className="icon-button" aria-label="Refresh social feed" title="Refresh social feed" disabled={loading||busy} onClick={()=>void load()}><RefreshCw size={17}/></button>
-    {!selectedProfile&&<button type="button" className="outline-button" onClick={()=>setSelectedProfile(user.id)}>My profile</button>}
+    <button type="button" className="outline-button" onClick={()=>setSelectedProfile(user.id)}>My profile</button>
    </div>
-  </div>
+  </div>}
   {offline&&<div className="product-status-message error social-feedback" role="status">You're offline. Check your connection.<button type="button" className="text-button" disabled={loading||busy} onClick={()=>void load()}>Retry</button></div>}
   {error&&<div className="product-status-message error social-feedback" role="alert">{error}{!loading&&<button type="button" className="text-button" onClick={()=>void load()}>Retry</button>}</div>}
   {message&&<div className="product-status-message" role="status">{message}</div>}
@@ -420,6 +445,20 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
     <form className="social-sheet-form" onSubmit={e=>void submitComment(e)}>
      <input aria-label="Write a reply" value={commentDrafts[sheetPost.id]??''} onChange={e=>setCommentDrafts(current=>({...current,[sheetPost.id]:e.target.value}))} maxLength={1000} placeholder="Write a respectful reply…" disabled={!adultVerified||busy||offline}/>
      <button className="primary-button" disabled={!adultVerified||busy||offline||!(commentDrafts[sheetPost.id]??'').trim()}>Reply</button>
+    </form>
+   </section>
+  </div>,document.body)}
+  {reportPostId&&createPortal(<div className="social-sheet-backdrop" onClick={closeReportSheet}>
+   <section className="social-sheet social-report-sheet" role="dialog" aria-modal="true" aria-label="Report post" onClick={event=>event.stopPropagation()}>
+    <header className="social-sheet-header">
+     <div className="social-sheet-post"><strong>Report post</strong><span>{posts.find(post=>post.id===reportPostId)?.author_name||'Project Signal member'}</span></div>
+     <button type="button" className="icon-button" aria-label="Close report" disabled={reportBusy} onClick={closeReportSheet}><X size={17}/></button>
+    </header>
+    <form className="social-report-form" onSubmit={submitPostReport}>
+     <label>Why are you reporting this post?<select value={reportReason} onChange={e=>setReportReason(e.target.value as PostReportChoice)} disabled={reportBusy}>{postReportChoices.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+     <textarea aria-label="Report details (optional)" value={reportDetails} onChange={e=>setReportDetails(e.target.value)} maxLength={2000} placeholder="Add details if helpful (optional)." disabled={reportBusy}/>
+     {reportError&&<p className="social-post-inline-error" role="alert">{reportError}</p>}
+     <div><button className="primary-button" type="submit" disabled={reportBusy}>{reportBusy?'Sending…':'Send report'}</button><button type="button" className="text-button" onClick={closeReportSheet} disabled={reportBusy}>Cancel</button></div>
     </form>
    </section>
   </div>,document.body)}

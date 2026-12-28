@@ -24,8 +24,8 @@ try{
  const news=[...Array(6)].map((_,index)=>({id:`72000000-0000-4000-8000-00000000000${index+1}`,title:`Fixture news story ${index+1} with a clear headline`,body:'This fixture story has enough context for the news list.',category_key:'Community',source_url:null,status:'published',published_at:date,updated_at:date,retraction_note:null,has_photo:false,audience:'regular'}));
  const campaigns=[...Array(6)].map((_,index)=>({id:`73000000-0000-4000-8000-00000000000${index+1}`,title:`Fixture campaign ${index+1}`,description:'A fixture campaign with enough description.',campaign_type:'survey',eligibility:'Adults only please',evidence_instructions:'Submit survey evidence',reward_kobo:10000,max_participants:10,ends_at:date}));
  const showcase=[...Array(6)].map((_,index)=>({id:`81000000-0000-4000-8000-00000000000${index+1}`,sponsor_name:`Fixture Sponsor ${index+1}`,benefactor_type:'Company',item_title:'Mathematics textbooks',quantity:'40 packs',institution_name:'Ikeja Senior Grammar School',state_name:'Lagos',category:'Books and supplies',support_type:'Textbooks',target_country:'Nigeria',currency:'NGN',estimated_value_kobo:15000000,status:'approved',published_at:date,fulfilled_at:null,has_photo:false}));
- let failLike=false,failFeed=false,emptyFeed=false,adultVerified=true;
- let comments=[],reports=[],likeCalls=0,saveCalls=0,commentCalls=[],editCalls=0,deleteCalls=0,muteCalls=0,hideCalls=0;
+ let failLike=false,failFeed=false,emptyFeed=false,adultVerified=true,failReport=false;
+ let comments=[],reports=[],reportAttempts=[],likeCalls=0,saveCalls=0,commentCalls=[],editCalls=0,deleteCalls=0,muteCalls=0,hideCalls=0;
  await context.route('https://localhost/**',route=>{const p=new URL(route.request().url()).pathname;return route.fulfill({path:path.resolve(root,'.'+(p==='/'?'/index.html':p))});});
  await context.route(`${backend}/**`,async route=>{
   const req=route.request(),url=new URL(req.url()),b=req.postData()&&req.headers()['content-type']?.includes('application/json')?JSON.parse(req.postData()):{};let data={data:[]},status=200;
@@ -49,7 +49,11 @@ try{
    else if(b.feed==='news_feed')data={data:news};
    else if(b.feed==='funded_campaign_feed')data={data:campaigns};
    else if(b.feed==='sponsor_showcase_feed')data={data:showcase};
-  }else if(url.pathname.endsWith('/submit-report')){reports.push(b);data={persisted:true,data:{report_id:'85000000-0000-4000-8000-000000000001',status:'open',case_id:'86000000-0000-4000-8000-000000000001'}};}
+  }else if(url.pathname.endsWith('/submit-report')){
+   reportAttempts.push(b);
+   if(failReport){await new Promise(resolve=>setTimeout(resolve,80));status=503;data={error:"Couldn't send your report. Try again."};}
+   else{reports.push(b);data={persisted:true,data:{report_id:'85000000-0000-4000-8000-000000000001',status:'open',case_id:'86000000-0000-4000-8000-000000000001'}};}
+  }
   else if(url.pathname.endsWith('/messaging-api')){if(b.action==='read_social_media')data={data:{url:png}};else data={data:{}};}
   else if(url.pathname.includes('/rest/v1/'))data=[];
   await route.fulfill({status,json:data});
@@ -59,6 +63,21 @@ try{
  await setupAuth(page,'user');
  await navigateTo(page,'social');
  await page.getByRole('button',{name:'Like',exact:true}).first().waitFor();
+
+ // Enabled post actions use readable ink contrast on the card surface.
+ const actionContrast=await page.evaluate(()=>{
+  const channels=value=>(value.match(/[\d.]+/g)||[]).slice(0,3).map(Number);
+  const luminance=rgb=>{const c=rgb.map(v=>{const n=v/255;return n<=0.03928?n/12.92:((n+0.055)/1.055)**2.4;});return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2];};
+  const ratio=(a,b)=>{const one=luminance(a),two=luminance(b);return (Math.max(one,two)+0.05)/(Math.min(one,two)+0.05);};
+  const card=document.querySelector('.social-post-card');
+  if(!card)return null;
+  const background=channels(getComputedStyle(card).backgroundColor);
+  return [...card.querySelectorAll('.social-post-actions button')].filter(button=>!button.disabled).map(button=>{
+   const style=getComputedStyle(button);
+   return {label:button.textContent.trim(),contrast:ratio(channels(style.color),background),weight:Number(style.fontWeight),opacity:Number(style.opacity)};
+  });
+ });
+ assert.ok(actionContrast&&actionContrast.length>=4&&actionContrast.every(item=>item.contrast>=4.5&&item.weight>=600&&item.opacity===1),`Enabled Like/Reply/Share/Save actions need readable contrast and weight: ${JSON.stringify(actionContrast)}`);
 
  // Compact Social header: tabs and actions share one row at every width, and the old footnote is gone.
  assert.equal(await page.locator('.social-footnote').count(),0,'Social drops the service-listing footnote');
@@ -84,6 +103,16 @@ try{
  const notice=page.locator('.social-notice');
  await notice.waitFor();
  assert.equal(await notice.textContent(),'Verify your account to post, like, reply or follow.');
+ const disabledActions=await page.evaluate(()=>{
+  const card=document.querySelector('.social-post-card');
+  if(!card)return null;
+  return Object.fromEntries([...card.querySelectorAll('.social-post-actions button')].map(button=>{
+   const label=button.textContent.trim().replace(/ · .*/,''),style=getComputedStyle(button);
+   return [label,{disabled:button.disabled,opacity:Number(style.opacity),background:style.backgroundColor}];
+  }));
+ });
+ assert.ok(disabledActions&&disabledActions.Like.disabled&&disabledActions.Reply.disabled&&disabledActions.Save.disabled&&!disabledActions.Share.disabled,'verification gating disables Like, Reply and Save but leaves Share available');
+ assert.ok(disabledActions.Like.opacity<=0.6&&disabledActions.Like.opacity<disabledActions.Share.opacity,'disabled post actions look clearly distinct from enabled ones');
  const noticeLayout=await notice.evaluate(element=>{
   const style=getComputedStyle(element),box=element.getBoundingClientRect(),shell=document.querySelector('.social-shell').getBoundingClientRect();
   return {display:style.display,radius:parseFloat(style.borderRadius),width:box.width,height:box.height,shellWidth:shell.width};
@@ -215,9 +244,53 @@ try{
  await sheet.waitFor({state:'detached'});
  await officialCard.getByRole('button',{name:'Post options'}).click();
  await page.getByRole('button',{name:'Report',exact:true}).click();
- await page.getByText('Why are you reporting this post?').waitFor();
- await page.getByRole('button',{name:'Send report',exact:true}).click();
+ const reportSheet=page.locator('.social-report-sheet');
+ await reportSheet.waitFor();
+ assert.equal(await reportSheet.getAttribute('role'),'dialog');
+ assert.equal(await reportSheet.getAttribute('aria-label'),'Report post');
+ assert.ok(await reportSheet.getByText('Report post',{exact:true}).isVisible(),'report sheet shows its title');
+ assert.equal(await officialCard.locator('.social-report-form').count(),0,'post reporting never renders inline inside the feed card');
+ assert.equal(await page.locator('.social-post-card .social-report-form').count(),0,'no feed card contains an inline report form');
+ assert.deepEqual(await reportSheet.locator('select option').allTextContents(),['Spam','Harassment','Impersonation','Scam/Fraud','Misleading','Inappropriate','Other']);
+ assert.equal(await reportSheet.getByText('Why are you reporting this post?').isVisible(),true);
+ await page.keyboard.press('Escape');
+ await reportSheet.waitFor({state:'detached'});
+ await officialCard.getByRole('button',{name:'Post options'}).click();
+ await page.getByRole('button',{name:'Report',exact:true}).click();
+ await reportSheet.waitFor();
+ await reportSheet.getByRole('button',{name:'Cancel',exact:true}).click();
+ await reportSheet.waitFor({state:'detached'});
+ await officialCard.getByRole('button',{name:'Post options'}).click();
+ await page.getByRole('button',{name:'Report',exact:true}).click();
+ await reportSheet.waitFor();
+ failReport=true;
+ for(const [choice,expectedCode] of [['spam','spam'],['harassment','harassment'],['impersonation','privacy'],['scam','safety'],['misleading','misleading_terms'],['inappropriate','other'],['other','other']]){
+  await reportSheet.locator('select').selectOption(choice);
+  const before=reportAttempts.length;
+  await reportSheet.getByRole('button',{name:'Send report',exact:true}).click();
+  await reportSheet.getByRole('button',{name:'Sending…',exact:true}).waitFor();
+  await reportSheet.getByRole('alert').filter({hasText:"Couldn't send your report. Try again."}).waitFor();
+  assert.equal(reportAttempts.length,before+1,`report reason ${choice} submits once`);
+  assert.equal(reportAttempts.at(-1).targetType,'social_post');
+  assert.equal(reportAttempts.at(-1).reasonCode,expectedCode,`${choice} maps to ${expectedCode}`);
+ }
+ assert.equal(await reportSheet.count(),1,'report sheet stays open after a failed submission');
+ failReport=false;
+ await reportSheet.locator('select').selectOption('scam');
+ await reportSheet.getByLabel('Report details (optional)').fill('This asks for an upfront fee.');
+ await reportSheet.getByRole('button',{name:'Send report',exact:true}).click();
  await page.getByText('Thanks. Your report has been sent to the review team.').waitFor();
+ await reportSheet.waitFor({state:'detached'});
+ assert.equal(reports.at(-1).targetType,'social_post');
+ assert.equal(reports.at(-1).targetId,'5f000000-0000-4000-8000-000000000002');
+ assert.equal(reports.at(-1).reasonCode,'safety');
+ assert.equal(reports.at(-1).details,'This asks for an upfront fee.');
+
+ // Verified members can share the official post; without a native share sheet it copies the deep link.
+ await page.evaluate(()=>{Object.defineProperty(navigator,'share',{value:undefined,configurable:true});return navigator.clipboard.writeText('');});
+ await officialCard.getByRole('button',{name:'Share',exact:true}).click();
+ await page.getByText('Link copied',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'https://localhost/?post=5f000000-0000-4000-8000-000000000002#social','Share copies the official post deep link');
 
  // Offline: cached posts stay visible and actions disable.
  await page.context().setOffline(true);
