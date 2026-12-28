@@ -67,7 +67,7 @@ await context.addInitScript(() => {
  window.androidBridge = {};
  window.__unlockMode = 'cancel';
  window.__screenshotRoutes = [];
- window.__screenshotsAllowed = false;
+ window.__screenshotsAllowed = true;
  const pluginHeaders = [
   {name:'SignalUnlock',methods:[{name:'authenticate',rtype:'promise'}]},
   {name:'SignalFeedback',methods:[{name:'pulse',rtype:'promise'}]},
@@ -87,7 +87,7 @@ await context.addInitScript(() => {
     if (method === 'setProtectedForRoute') {
      const routeName = options?.routeName ?? null;
      window.__screenshotRoutes.push(routeName);
-     return {protected:!window.__screenshotsAllowed || ['kyc','otp','password','payment','lock'].includes(routeName)};
+     return {protected:!window.__screenshotsAllowed || ['kyc','kyc-correction','otp','password','payment','seed-phrase','lock'].includes(routeName)};
     }
    }
    if (plugin !== 'SignalUnlock') return {};

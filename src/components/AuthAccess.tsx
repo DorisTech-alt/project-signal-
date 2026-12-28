@@ -70,6 +70,11 @@ export default function AuthAccess({
   const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   const [clock, setClock] = useState(Date.now());
   const [nextSend, setNextSend] = useState(readCooldown);
+  // Screenshots stay allowed on the ordinary login and sign-up forms. A password
+  // field only narrows that while it actually holds focus, and the key records
+  // which mode/step pair owns the focus so a field unmounting can never leave a
+  // stale protection behind on the next screen.
+  const [passwordFocusKey, setPasswordFocusKey] = useState<string | null>(null);
 
   const lock = useRef(false);
   const passwordClient = useRef<ReturnType<typeof createAuthFlowClient> | null>(null);
@@ -78,14 +83,16 @@ export default function AuthAccess({
   const device = useRef('');
   const remaining = Math.max(0, Math.ceil((nextSend - clock) / 1000));
 
+  const focusKey = mode + ':' + step;
+
   useLayoutEffect(() => {
     const routeName = step === 'code'
       ? 'otp'
-      : step === 'password' || (step === 'details' && mode !== 'recover')
+      : step === 'password' || passwordFocusKey === focusKey
         ? 'password'
         : null;
     onSensitiveRoute(routeName);
-  }, [mode, step, onSensitiveRoute]);
+  }, [focusKey, passwordFocusKey, onSensitiveRoute]);
 
   useEffect(() => () => onSensitiveRoute(null), [onSensitiveRoute]);
 
@@ -146,6 +153,7 @@ export default function AuthAccess({
     setPassword('');
     setConfirm('');
     setVisible(false);
+    setPasswordFocusKey(null);
     setError('');
     setVerificationErrorKind(null);
     setMessage('');
@@ -504,6 +512,8 @@ export default function AuthAccess({
         onEmailChange={setEmail}
         onPasswordChange={setPassword}
         onInviteCodeChange={setInviteCode}
+        onPasswordFocus={() => setPasswordFocusKey(focusKey)}
+        onPasswordBlur={() => setPasswordFocusKey(null)}
         onSubmit={() => void start()}
         onLogin={() => reset('login')}
         onHelp={onHelp}
@@ -688,6 +698,8 @@ export default function AuthAccess({
                     value={password}
                     disabled={busy}
                     onChange={(event) => setPassword(event.target.value)}
+                    onFocus={() => setPasswordFocusKey(focusKey)}
+                    onBlur={() => setPasswordFocusKey(null)}
                   />
                   <button
                     type="button"
@@ -713,6 +725,8 @@ export default function AuthAccess({
                     value={confirm}
                     disabled={busy}
                     onChange={(event) => setConfirm(event.target.value)}
+                    onFocus={() => setPasswordFocusKey(focusKey)}
+                    onBlur={() => setPasswordFocusKey(null)}
                   />
                 </label>
               )}

@@ -14,6 +14,8 @@ type SignUpScreenProps = {
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onInviteCodeChange?: (value: string) => void;
+  onPasswordFocus?: () => void;
+  onPasswordBlur?: () => void;
   onSubmit: () => void;
   onLogin: () => void;
   onHelp: () => void;
@@ -33,6 +35,8 @@ export default function SignUpScreen({
   onEmailChange,
   onPasswordChange,
   onInviteCodeChange,
+  onPasswordFocus,
+  onPasswordBlur,
   onSubmit,
   onLogin,
   onHelp,
@@ -122,6 +126,8 @@ export default function SignUpScreen({
               disabled={isSubmitting}
               aria-describedby="signup-password-help"
               onChange={(event) => onPasswordChange(event.currentTarget.value)}
+              onFocus={onPasswordFocus}
+              onBlur={onPasswordBlur}
             />
           </label>
           <small id="signup-password-help" className="auth-field-help">Use at least 8 characters.</small>

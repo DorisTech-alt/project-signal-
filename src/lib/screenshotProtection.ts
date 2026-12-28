@@ -17,10 +17,13 @@ export function screenshotSettingsAvailable(): boolean {
     && Capacitor.isPluginAvailable('Screenshot');
 }
 
+// Screenshots are allowed unless the user blocks them. Off Android there is no
+// native capture block to apply, so the honest answer is "allowed" rather than
+// pretending a protection that cannot exist on this platform.
 export async function getScreenshotsAllowed(): Promise<boolean> {
-  if (!screenshotSettingsAvailable()) return false;
+  if (!screenshotSettingsAvailable()) return true;
   const result = await NativeScreenshot.isAllowed();
-  return result.allowed === true;
+  return result.allowed !== false;
 }
 
 export async function setScreenshotsAllowed(allowed: boolean): Promise<boolean> {

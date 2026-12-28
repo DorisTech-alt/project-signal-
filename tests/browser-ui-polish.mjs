@@ -37,7 +37,7 @@ try {
           if (method === 'setProtectedForRoute') {
             const routeName = options?.routeName ?? null;
             window.__screenshotRoutes.push(routeName);
-            return { protected: !window.__screenshotsAllowed || ['kyc', 'kyc-correction', 'otp', 'password', 'payment', 'lock'].includes(routeName) };
+            return { protected: !window.__screenshotsAllowed || ['kyc', 'kyc-correction', 'otp', 'password', 'payment', 'seed-phrase', 'lock'].includes(routeName) };
           }
         }
         if (plugin === 'NotificationSettings') {
@@ -138,6 +138,15 @@ try {
   await button('Back to Settings').click();
   await page.getByRole('heading', { name: 'Settings & privacy', exact: true }).waitFor();
 
+  await page.locator('.settings-row').filter({ hasText: /^Privacy & controls/ }).click();
+  await page.getByRole('heading', { name: 'Privacy & controls', exact: true }).waitFor();
+  const allowScreenshots = page.getByRole('switch', { name: 'Allow screenshots', exact: true });
+  await allowScreenshots.waitFor();
+  assert.equal(await allowScreenshots.isChecked(), true, 'Screenshots default to allowed unless the user turns them off');
+  assert.equal(await page.getByText('Turn off to block screenshots. Verification, codes and payment screens stay protected either way.', { exact: true }).count(), 1, 'Screenshot settings explain the selective default protection');
+  await button('Back to Settings').click();
+  await page.getByRole('heading', { name: 'Settings & privacy', exact: true }).waitFor();
+
   await button('Open navigation').click();
   await page.locator('#primary-navigation').getByRole('button', { name: 'Help', exact: true }).click();
   await page.getByRole('button', { name: 'Watch the introduction', exact: true }).click();
@@ -154,6 +163,14 @@ try {
   await page.waitForFunction(() => window.__screenshotRoutes.includes('earn'));
   assert.equal(await page.evaluate(() => window.__screenshotRoutes.includes('payment')), false, 'Earn browsing must not force payment screenshot protection');
   assert.equal(await page.evaluate(() => window.__screenshotsAllowed), true, 'Earn respects the Allow screenshots setting');
+  const amountInput = page.locator('input[name="amountNaira"]');
+  await amountInput.waitFor();
+  await amountInput.focus();
+  await page.waitForFunction(() => window.__screenshotRoutes.at(-1) === 'payment');
+  assert.equal(await page.evaluate(() => window.__screenshotRoutes.includes('payment')), true, 'Payout entry protects the withdrawal form while it holds focus');
+  await amountInput.evaluate(element => element.blur());
+  await page.waitForFunction(() => window.__screenshotRoutes.at(-1) === null);
+  assert.equal(await amountInput.evaluate(element => element === document.activeElement), false, 'Payout protection releases when the withdrawal form loses focus');
 
   await nav('Communities');
   await page.getByText('Showing 3 of 3 groups', { exact: true }).waitFor();

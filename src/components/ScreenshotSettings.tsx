@@ -8,7 +8,7 @@ import {
 
 export default function ScreenshotSettings() {
   const available = screenshotSettingsAvailable();
-  const [allowed, setAllowed] = useState(false);
+  const [allowed, setAllowed] = useState(true);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -32,7 +32,7 @@ export default function ScreenshotSettings() {
 
   const update = async (nextAllowed: boolean) => {
     if (busy || loading) return;
-    if (!nextAllowed && !window.confirm("Block screenshots? You won't be able to capture this app.")) return;
+    if (!nextAllowed && !window.confirm("Block screenshots and screen previews? You won't be able to capture this app.")) return;
 
     setBusy(true);
     setError('');
@@ -62,7 +62,7 @@ export default function ScreenshotSettings() {
         <div className="preference-row">
           <span>
             <b>Allow screenshots</b>
-            <small>Block screenshots and screen previews when off.</small>
+            <small>Turn off to block screenshots. Verification, codes and payment screens stay protected either way.</small>
           </span>
           <SettingsToggle
             checked={allowed}

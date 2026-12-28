@@ -17,8 +17,12 @@ import java.util.Locale;
 public class MainActivity extends BridgeActivity {
     public static final String SCREENSHOT_PREFERENCES = "project_signal_privacy";
     public static final String SCREENSHOTS_ALLOWED_KEY = "signal:screenshots_allowed";
+    // Screenshots are allowed everywhere by default. Only the routes below hold
+    // secrets a capture would leak, so they force FLAG_SECURE regardless of the
+    // user preference. "seed-phrase" is reserved for a future recovery-phrase
+    // backup screen and is protected the moment that screen starts reporting it.
     public static final List<String> ALWAYS_PROTECTED_ROUTES = Collections.unmodifiableList(
-        Arrays.asList("kyc", "kyc-correction", "otp", "password", "payment", "lock")
+        Arrays.asList("kyc", "kyc-correction", "otp", "password", "payment", "seed-phrase", "lock")
     );
 
     private static volatile String activeRouteName;
@@ -96,9 +100,11 @@ public class MainActivity extends BridgeActivity {
         return ALWAYS_PROTECTED_ROUTES.contains(routeName.trim().toLowerCase(Locale.ROOT));
     }
 
+    // Screenshots start allowed. The preference only ever narrows that default,
+    // and ALWAYS_PROTECTED_ROUTES keeps secret-entry screens protected either way.
     public static boolean areScreenshotsAllowed(Context context) {
         return context.getSharedPreferences(SCREENSHOT_PREFERENCES, Context.MODE_PRIVATE)
-            .getBoolean(SCREENSHOTS_ALLOWED_KEY, false);
+            .getBoolean(SCREENSHOTS_ALLOWED_KEY, true);
     }
 
     public static void applyCurrentScreenshotProtection(Activity activity) {
