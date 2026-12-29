@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Capacitor } from '@capacitor/core';
 import SettingsToggle from './SettingsToggle';
 import EarlySupporterBadge from './EarlySupporterBadge';
+import ExpandableBio from './ExpandableBio';
 import {
   currentLocationPermission,
   onAppResume,
@@ -424,7 +425,7 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
       </div>}
       <div className="profile-editor-field"><label htmlFor="profile-display-name">Full name</label><input id="profile-display-name" type="text" autoComplete="name" maxLength={80} required value={displayName} disabled={busy} onChange={event => setDisplayName(event.target.value)}/></div>
       <div className="profile-editor-field"><label htmlFor="profile-username">Username or handle (optional)</label><input id="profile-username" type="text" autoComplete="username" minLength={3} maxLength={30} pattern="[a-zA-Z0-9_]{3,30}" value={username} disabled={busy} onChange={event => setUsername(event.target.value)} placeholder="letters, numbers or underscores"/></div>
-      <div className="profile-editor-field"><label htmlFor="profile-bio">Bio / About (optional)</label><textarea id="profile-bio" maxLength={300} rows={3} value={bio} disabled={busy} onChange={event => setBio(event.target.value)} placeholder="A short introduction"/></div>
+      <div className="profile-editor-field"><label htmlFor="profile-bio">Bio / About (optional)</label><textarea id="profile-bio" maxLength={300} rows={3} value={bio} disabled={busy} onChange={event => setBio(event.target.value)} placeholder="A short introduction"/>{bio.trim() && <div className="profile-editor-bio-preview"><span>Profile preview</span><ExpandableBio text={bio.trim()} moreLabel="Read more" /></div>}</div>
       <div className="profile-editor-field"><label htmlFor="profile-school">School attended (optional)</label><input id="profile-school" type="text" maxLength={160} value={schoolAttended} disabled={busy} onChange={event => setSchoolAttended(event.target.value)} placeholder="Secondary school, college or university"/></div>
       <div className="profile-editor-field"><label htmlFor="profile-relationship">Relationship status</label><select id="profile-relationship" value={relationshipStatus} disabled={busy} onChange={event => setRelationshipStatus(event.target.value)}><option value="">Choose an option</option>{relationshipOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
       <div className="profile-editor-field"><label htmlFor="profile-city">City / Area</label><input id="profile-city" type="text" maxLength={80} value={city} disabled={busy} onChange={event => setCity(event.target.value)} placeholder="e.g. Ikeja"/></div>

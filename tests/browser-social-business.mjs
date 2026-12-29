@@ -23,7 +23,7 @@ try{
    else if(b.action==='get_my_age_status')data={data:{adultVerified:true}};
    else if(b.action==='get_social_profile'){
     profileReads++;
-    data={data:{id:user.id,display_name:'Ayo Member',created_at:'2026-10-01T10:00:00Z',followers_count:12,following_count:4,posts_count:3,is_following:false,businesses:[
+    data={data:{id:user.id,display_name:'Ayo Member',created_at:'2026-10-01T10:00:00Z',bio:'I repair household appliances across Yaba and Surulere, and I also help small businesses set up reliable technology. I share practical maintenance tips, clear pricing and same-day availability for urgent jobs across Lagos.',followers_count:12,following_count:4,posts_count:3,is_following:false,businesses:[
      {id:'30000000-0000-4000-8000-000000000001',business_name:'Yaba Repairs',category_key:'Home repairs',description:'Household appliance repairs and maintenance with clear quotes.',broad_area:'Yaba, Lagos',price_note:'Request a quote'},
      {id:'30000000-0000-4000-8000-000000000002',business_name:'Ayo Tech Support',category_key:'Technology',description:'Practical setup and troubleshooting for small businesses.',broad_area:'Surulere, Lagos',price_note:null}
     ]}};
@@ -38,6 +38,22 @@ try{
  await page.locator('.side-nav').getByRole('button',{name:'Social',exact:true}).click();
  await page.getByRole('button',{name:'My profile',exact:true}).click();
  await page.getByRole('heading',{name:'Ayo Member',exact:true}).waitFor();
+ const about=page.locator('.social-profile-details .expandable-bio');
+ const aboutText=about.locator('.expandable-bio-text');
+ assert.equal((await aboutText.textContent()).includes('same-day availability for urgent jobs across Lagos.'),true,'Profile About shows the full bio text in the DOM');
+ const collapsed=await aboutText.evaluate(node=>({clamped:getComputedStyle(node).webkitLineClamp,overflow:node.scrollHeight>node.clientHeight+1,lines:Math.round(node.clientHeight/parseFloat(getComputedStyle(node).lineHeight))}));
+ assert.ok(collapsed.clamped==='3'&&collapsed.overflow&&collapsed.lines===3,`Long profile About clamps to three lines with an ellipsis: ${JSON.stringify(collapsed)}`);
+ const aboutMore=about.getByRole('button',{name:'See more',exact:true});
+ await aboutMore.waitFor();
+ assert.equal(await aboutMore.getAttribute('aria-expanded'),'false');
+ await aboutMore.click();
+ const aboutLess=about.getByRole('button',{name:'Show less',exact:true});
+ await aboutLess.waitFor();
+ assert.equal(await aboutLess.getAttribute('aria-expanded'),'true');
+ assert.equal(await aboutText.evaluate(node=>node.scrollHeight<=node.clientHeight+1),true,'Expanded profile About shows the full bio without clipping');
+ await aboutLess.click();
+ await about.getByRole('button',{name:'See more',exact:true}).waitFor();
+ assert.equal(await aboutText.evaluate(node=>node.scrollHeight>node.clientHeight+1),true,'Collapsing profile About clamps it again');
  const business=page.getByRole('region',{name:'Approved business listings',exact:true});
  await business.waitFor();
  await business.getByRole('heading',{name:'Business profile',exact:true}).waitFor();
@@ -47,5 +63,5 @@ try{
  await business.getByText('Pricing: Request a quote',{exact:true}).waitFor();
  assert.equal(profileReads,1);assert.ok(calls.includes('get_social_profile'));assert.deepEqual(errors,[]);
  for(const width of [320,390,1440]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`Overflow at ${width}px`);}
- console.log('Social business profile browser checks passed: profile loads approved service listings only, displays business names/categories/areas/descriptions/pricing and remains responsive. All backend responses are fixtures.');
+ console.log('Social business profile browser checks passed: profile About clamps to three lines with See more/Show less, loads approved service listings only, displays business names/categories/areas/descriptions/pricing and remains responsive. All backend responses are fixtures.');
 }finally{await browser.close();}

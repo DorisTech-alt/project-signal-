@@ -1531,6 +1531,53 @@ summary:focus-visible,
   resize: vertical;
 }
 
+.profile-editor-bio-preview {
+  display: grid;
+  gap: calc(var(--radius) * 0.25);
+  min-width: 0;
+  padding: calc(var(--radius) * 0.75);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 0.75);
+  background: var(--bg);
+}
+
+.profile-editor-bio-preview > span {
+  color: var(--muted);
+  font: 700 11px/1.4 Manrope, sans-serif;
+}
+
+.expandable-bio {
+  display: grid;
+  gap: calc(var(--radius) * 0.25);
+  min-width: 0;
+}
+
+.expandable-bio-text {
+  margin: 0;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.expandable-bio-text.is-expanded {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
+.expandable-bio-toggle {
+  justify-self: start;
+  min-height: calc(var(--radius) * 2);
+  padding: calc(var(--radius) * 0.125) 0;
+  font: 750 var(--ux-mobile-caption)/1.4 Manrope, sans-serif;
+}
+
 .profile-location-row {
   display: flex;
   align-items: center;

@@ -100,7 +100,25 @@ await page.locator('.profile-editor-file').getByText('Change photo',{exact:true}
 await page.locator('input[type="file"]').setInputFiles({name:'avatar.png',mimeType:'image/png',buffer:Buffer.from(photoUrl.split(',')[1],'base64')});
 await page.getByText('Profile photo saved.',{exact:true}).waitFor();await page.locator('.profile-editor-avatar img').waitFor();assert.equal(uploadedPhoto,true,'Profile photo uses the private signed upload flow');
 await page.locator('.profile-button img.profile-avatar-img').waitFor({timeout:8000});assert.equal(await page.locator('.profile-button > span').count(),0,'The top bar avatar prefers the uploaded profile photo over initials');
-assert.equal(await page.locator('#profile-username').inputValue(),'test_member');assert.equal(await page.locator('#profile-bio').inputValue(),'Original bio');assert.equal(await page.locator('#profile-school').inputValue(),'Original College');assert.equal(await page.locator('#profile-relationship').inputValue(),'single');assert.equal(await page.locator('#profile-city').inputValue(),'Ikeja');assert.equal(await page.locator('#profile-state').inputValue(),'Lagos');assert.equal(await page.locator('#profile-country').inputValue(),'Nigeria');
+assert.equal(await page.locator('#profile-username').inputValue(),'test_member');assert.equal(await page.locator('#profile-bio').inputValue(),'Original bio');
+assert.equal(await page.locator('.profile-editor-bio-preview .expandable-bio-text').textContent(),'Original bio','Edit profile previews the current bio');
+assert.equal(await page.locator('.profile-editor-bio-preview').getByRole('button',{name:'Read more',exact:true}).count(),0,'Short bios do not show a Read more toggle');
+const longBio='I build and repair computers for students and small businesses around Yaba and Surulere. I also share practical setup tips, honest pricing and same-day support for urgent work across Lagos.';
+await page.locator('#profile-bio').fill(longBio);
+const bioPreview=page.locator('.profile-editor-bio-preview');
+const previewMore=bioPreview.getByRole('button',{name:'Read more',exact:true});
+await previewMore.waitFor();
+const previewClamp=await bioPreview.locator('.expandable-bio-text').evaluate(node=>({text:node.textContent,clamped:getComputedStyle(node).webkitLineClamp,overflow:node.scrollHeight>node.clientHeight+1,lines:Math.round(node.clientHeight/parseFloat(getComputedStyle(node).lineHeight))}));
+assert.ok(previewClamp.text===longBio&&previewClamp.clamped==='3'&&previewClamp.overflow&&previewClamp.lines===3,`Edit profile preview clamps long bios to three lines: ${JSON.stringify(previewClamp)}`);
+await previewMore.click();
+await bioPreview.getByRole('button',{name:'Show less',exact:true}).waitFor();
+assert.equal(await bioPreview.locator('.expandable-bio-text').evaluate(node=>node.scrollHeight<=node.clientHeight+1),true,'Read more expands the bio preview');
+await bioPreview.getByRole('button',{name:'Show less',exact:true}).click();
+await bioPreview.getByRole('button',{name:'Read more',exact:true}).waitFor();
+await page.locator('#profile-bio').fill('Updated fixture bio');
+await page.waitForFunction(()=>document.querySelector('.profile-editor-bio-preview .expandable-bio-text')?.textContent==='Updated fixture bio');
+assert.equal(await bioPreview.getByRole('button',{name:'Read more',exact:true}).count(),0,'Shortening the bio removes the Read more toggle');
+assert.equal(await page.locator('#profile-school').inputValue(),'Original College');assert.equal(await page.locator('#profile-relationship').inputValue(),'single');assert.equal(await page.locator('#profile-city').inputValue(),'Ikeja');assert.equal(await page.locator('#profile-state').inputValue(),'Lagos');assert.equal(await page.locator('#profile-country').inputValue(),'Nigeria');
 assert.equal(await page.locator('.profile-visibility').count(),0,'Edit profile no longer contains visibility controls');
 assert.equal(await page.getByText('Who can see these details?',{exact:false}).count(),0,'Visibility choices live on their own sub-page');
 const visibilityLayout=()=>page.evaluate(()=>{
@@ -167,11 +185,11 @@ assert.equal(await page.locator('.profile-editor-feedback').count(),1);
 assert.equal(await page.locator('.profile-editor-feedback.error').count(),0);
 assert.equal(await page.locator('.profile-editor-feedback.success').count(),1);
 await page.getByText('Your exact location stays private. Your profile only shows your city or area.',{exact:true}).waitFor();
-await page.locator('#profile-display-name').fill('Updated Test Member');await page.locator('#profile-username').fill('updated_member');await page.locator('#profile-bio').fill('Updated fixture bio');await page.locator('#profile-school').fill('Updated College');await page.locator('#profile-relationship').selectOption('in_a_relationship');await page.locator('#profile-city').fill('Ikeja');await page.locator('#profile-state').fill('Lagos');await page.locator('#profile-country').fill('Nigeria');
+await page.locator('#profile-display-name').fill('Updated Test Member');await page.locator('#profile-username').fill('updated_member');await page.locator('#profile-school').fill('Updated College');await page.locator('#profile-relationship').selectOption('in_a_relationship');await page.locator('#profile-city').fill('Ikeja');await page.locator('#profile-state').fill('Lagos');await page.locator('#profile-country').fill('Nigeria');
 assert.equal(await locationSwitch.getAttribute('aria-checked'),'true');
 await page.getByText(locationEnabledCopy,{exact:true}).waitFor();
 await page.getByRole('button',{name:'Save changes',exact:true}).click();await page.getByText('Profile saved.',{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Retry',exact:true}).count(),0,'Edit Profile must not show a floating retry control');
-assert.equal(lastProfileSave.displayName,'Updated Test Member');assert.equal(lastProfileSave.username,'updated_member');assert.equal(lastProfileSave.relationshipStatus,'in_a_relationship');assert.equal(lastProfileSave.visibility.bio,'public','Saving Edit profile preserves the stored visibility choices');assert.equal(lastProfileSave.locationPermission,true);assert.equal(lastProfileSave.latitude,6.6018);assert.equal(lastProfileSave.longitude,3.3515);
+assert.equal(lastProfileSave.displayName,'Updated Test Member');assert.equal(lastProfileSave.username,'updated_member');assert.equal(lastProfileSave.bio,'Updated fixture bio');assert.equal(lastProfileSave.relationshipStatus,'in_a_relationship');assert.equal(lastProfileSave.visibility.bio,'public','Saving Edit profile preserves the stored visibility choices');assert.equal(lastProfileSave.locationPermission,true);assert.equal(lastProfileSave.latitude,6.6018);assert.equal(lastProfileSave.longitude,3.3515);
 for(const width of [320,360,390,412,1440]){
  await page.setViewportSize({width,height:900});
  const layout=await page.evaluate(()=>{
