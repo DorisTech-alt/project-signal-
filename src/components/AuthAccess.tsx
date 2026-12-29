@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, Eye, EyeOff, Mail } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { createAuthFlowClient, supabase } from '../lib/supabase';
 import { deviceAccess, installationSecret } from '../lib/deviceAccess';
@@ -787,7 +787,6 @@ export default function AuthAccess({
           <button type="button" className="text-button" disabled={busy} onClick={() => reset('login')}>Sign in</button>
         )}
       </div>
-      <div className="auth-footnote"><Mail size={13} /> Email verification</div>
     </section>
   );
 }

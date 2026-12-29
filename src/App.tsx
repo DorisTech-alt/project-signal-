@@ -438,8 +438,11 @@ function App() {
     }}/>;
   }
 
+  // Unauthenticated account screens keep a clean top bar: the notification,
+  // account and navigation controls belong to a signed-in session only.
+  const signedOutAccount = screen === 'account' && !currentUser;
   const content = (
-    <div className={`site-shell ${screen==='account'&&!currentUser?'auth-mode':''}`}>
+    <div className={`site-shell ${signedOutAccount?'auth-mode':''}`}>
       <HelpDialog topic={helpTopic ?? (['create','explore','proposal'].includes(screen)?'requests':screen==='contact'?'privacy':screen)} open={helpOpen} onClose={()=>setHelpOpen(false)} onIntroduction={openIntroduction}/>
       {replayingIntroduction && <div className="intro-overlay" role="dialog" aria-modal="true" aria-label="Introduction"><Onboarding replay onClose={() => setReplayingIntroduction(false)} onComplete={() => setReplayingIntroduction(false)}/></div>}
       {!isSupabaseConfigured && <div className="prototype-banner" role="status"><span className="banner-dot"/><strong>SERVICE UNAVAILABLE</strong><span>Online services are unavailable. Please try again later.</span></div>}
@@ -449,11 +452,13 @@ function App() {
             <span className="brandmark"><img src="/signal.svg" alt="" /></span>
             <span className="brandtext">Project <b>Signal</b></span>
           </button>
-          <div className="topbar-actions">
-            <button type="button" className="icon-button" onClick={()=>navTo('notifications')} aria-label="Open notifications"><Bell size={18}/></button>
-            <button type="button" className="profile-button" onClick={() => navTo('account')} aria-label="Open account and sign-in">{profilePhotoUrl ? <img className="profile-avatar-img" src={profilePhotoUrl} alt="" onError={() => setProfilePhotoUrl('')} /> : currentUser?.email ? <span>{currentUser.email.slice(0, 2).toUpperCase()}</span> : <UserRound size={18} aria-hidden="true" />}<ChevronDown className="profile-chevron" size={13} aria-hidden="true" /></button>
-            <button ref={menuButtonRef} type="button" className="icon-button menu-button" onClick={toggleMobileMenu} aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileMenuOpen} aria-controls="primary-navigation">{mobileMenuOpen ? <X size={19} /> : <Menu size={19} />}</button>
-          </div>
+          {!signedOutAccount && (
+            <div className="topbar-actions">
+              <button type="button" className="icon-button" onClick={()=>navTo('notifications')} aria-label="Open notifications"><Bell size={18}/></button>
+              <button type="button" className="profile-button" onClick={() => navTo('account')} aria-label="Open account and sign-in">{profilePhotoUrl ? <img className="profile-avatar-img" src={profilePhotoUrl} alt="" onError={() => setProfilePhotoUrl('')} /> : currentUser?.email ? <span>{currentUser.email.slice(0, 2).toUpperCase()}</span> : <UserRound size={18} aria-hidden="true" />}<ChevronDown className="profile-chevron" size={13} aria-hidden="true" /></button>
+              <button ref={menuButtonRef} type="button" className="icon-button menu-button" onClick={toggleMobileMenu} aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileMenuOpen} aria-controls="primary-navigation">{mobileMenuOpen ? <X size={19} /> : <Menu size={19} />}</button>
+            </div>
+          )}
         </header>
 
         <div className="layout">

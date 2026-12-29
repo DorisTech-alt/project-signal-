@@ -11,6 +11,9 @@ let splashFallback: number | undefined;
 
 function removeSplash() {
   document.getElementById('boot-splash')?.remove();
+  // The boot lock class mirrors the #boot-splash :has() selectors above so the
+  // viewport stays frozen even on WebViews without :has() support.
+  document.documentElement.classList.remove('signal-boot');
 }
 
 function dismissSplash() {
@@ -19,11 +22,14 @@ function dismissSplash() {
   window.clearTimeout(splashFallback);
   document.getElementById('root')?.removeAttribute('inert');
   const splash = document.getElementById('boot-splash');
-  if (!splash) return;
+  if (!splash) {
+    removeSplash();
+    return;
+  }
   const reducedMotion = typeof window.matchMedia === 'function'
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reducedMotion) {
-    splash.remove();
+    removeSplash();
     return;
   }
   splash.classList.add('is-dismissing');

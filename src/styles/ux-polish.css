@@ -127,8 +127,20 @@ select {
   max-width: none;
   padding:
     24px max(16px, var(--ux-mobile-safe-right))
-    max(24px, var(--ux-mobile-safe-bottom))
+    max(24px, calc(var(--ux-mobile-safe-bottom) + 16px))
     max(16px, var(--ux-mobile-safe-left));
+}
+
+/* The full-screen introduction is its own viewport surface: the Android
+   WebView reports window insets through the injected --safe-area-inset-*
+   variables while raw env() insets stay zero there, so the brand/skip header
+   and the account footer pad from the same tokens as the app chrome instead
+   of sliding under the status bar or the navigation bar. */
+.intro {
+  padding-top: max(20px, var(--ux-mobile-safe-top));
+  padding-right: max(22px, var(--ux-mobile-safe-right));
+  padding-bottom: max(20px, var(--ux-mobile-safe-bottom));
+  padding-left: max(22px, var(--ux-mobile-safe-left));
 }
 
 .mobile-menu-backdrop {
@@ -447,7 +459,7 @@ summary:focus-visible,
     min-height: calc(100svh - var(--ux-mobile-topbar-offset));
     padding:
       18px max(14px, var(--ux-mobile-safe-right))
-      calc(20px + var(--ux-mobile-safe-bottom))
+      calc(24px + var(--ux-mobile-safe-bottom))
       max(14px, var(--ux-mobile-safe-left));
   }
 
