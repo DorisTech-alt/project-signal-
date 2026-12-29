@@ -14,7 +14,7 @@
     "test:early-access": "deno run -A scripts/test-early-access.mjs",
     "test:http": "deno run -A scripts/test-http.mjs",
     "test:database": "deno run -A scripts/test-database.mjs",
-    "test": "deno task test:static && deno task test:website && deno task test:landing && deno task test:early-access && deno task test:http && deno task test:auth && deno task test:client && deno task test:database && deno task test:student && deno task check:edge && deno task test:kyc && deno task test:push && deno task test:deployment && deno task test:deploy-pglite && deno task test:device && deno task test:notification && deno task test:sponsor",
+    "test": "deno task test:static && deno task test:website && deno task test:landing && deno task test:early-access && deno task test:http && deno task test:auth && deno task test:client && deno task test:database && deno task test:student && deno task check:edge && deno task test:kyc && deno task test:push && deno task test:deployment && deno task test:deploy-pglite && deno task test:device && deno task test:notification && deno task test:sponsor && deno task test:qa-seed",
     "android:sync": "deno task build && deno run --allow-read=android/app/src/main/assets/public --allow-write=android/app/src/main/assets/public scripts/clean-android-assets.mjs && deno run -A node_modules/@capacitor/cli/bin/capacitor sync android",
     "android:open": "deno run -A node_modules/@capacitor/cli/bin/capacitor open android",
     "preview": "deno run -A node_modules/vite/bin/vite.js preview --port 4173",
@@ -33,5 +33,6 @@
     "test:notification": "deno run -A scripts/test-social-notification-routing.mjs",
     "test:sponsor": "deno run -A scripts/test-sponsor-portal.mjs"
     ,"test:student": "deno run -A scripts/test-student-verification.mjs"
+    ,"test:qa-seed": "deno run -A scripts/test-qa-seed.mjs"
   }
 }
