@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { User } from '@supabase/supabase-js';
 import { Share } from '@capacitor/share';
-import { ArrowLeft, BadgeCheck, Bookmark, Heart, MessageCircle, MoreHorizontal, RefreshCw, Send, Share2, Store, UserCheck, UserPlus, Users, X } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Ban, Bookmark, Flag, Heart, MessageCircle, MoreHorizontal, RefreshCw, Send, Share2, Store, UserCheck, UserPlus, Users, X } from 'lucide-react';
 import '../styles/social.css';
 import ExpandableBio from './ExpandableBio';
 import { submitReport, type ReportReasonCode } from '../services/reportApi';
@@ -13,6 +13,7 @@ import SponsoredFeedCard from './SponsoredFeedCard';
 import EarlySupporterBadge from './EarlySupporterBadge';
 import OfficialWelcomeArt from './OfficialWelcomeArt';
 import { isOfficialWelcomePost } from '../lib/officialWelcome';
+import { memberSince } from '../lib/relativeTime';
 import { placeFeedAds, useFeedAds } from '../lib/feedAds';
 import { createSocialComment, deleteSocialPost, fetchOfficialWelcomePosts, fetchSocialComments, fetchSocialConnections, fetchSocialPosts, fetchSocialProfile, productAction, setSocialAuthorMute, setSocialPostHide, setSocialPostSave, updateSocialPost, type SocialComment, type SocialPost, type SocialProfile } from '../services/productApi';
 
@@ -80,6 +81,11 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
  const [editingPost,setEditingPost]=useState('');
  const [editDraft,setEditDraft]=useState('');
  const [deletingPost,setDeletingPost]=useState('');
+ const [profileReportOpen,setProfileReportOpen]=useState(false);
+ const [profileReportReason,setProfileReportReason]=useState<PostReportChoice>('other');
+ const [profileReportDetails,setProfileReportDetails]=useState('');
+ const [profileReportBusy,setProfileReportBusy]=useState(false);
+ const [profileReportError,setProfileReportError]=useState('');
  // Guests see a read-only preview of the seeded official welcome post. It is
  // fetched through the public feed and never triggers authenticated RPCs.
  const [officialPreview,setOfficialPreview]=useState<SocialPost|null>(null);
@@ -153,14 +159,15 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
  // The post overflow menu closes on an outside press or Escape.
  useEffect(()=>{
   if(!menuOpen)return;
-  const onPointerDown=(event:MouseEvent)=>{if(!(event.target instanceof Element)||!event.target.closest('.social-post-menu-wrap'))setMenuOpen('');};
+  const onPointerDown=(event:MouseEvent)=>{if(!(event.target instanceof Element)||!event.target.closest('.social-post-menu-wrap,.social-profile-menu-wrap'))setMenuOpen('');};
   const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape')setMenuOpen('');};
   document.addEventListener('mousedown',onPointerDown);
   window.addEventListener('keydown',onKey);
   return()=>{document.removeEventListener('mousedown',onPointerDown);window.removeEventListener('keydown',onKey);};
  },[menuOpen]);
  useEffect(()=>{
-  if(!selectedProfile){setProfile(null);return;}
+  if(!selectedProfile){setProfile(null);setProfileReportOpen(false);setProfileReportError('');return;}
+  setProfileReportOpen(false);setProfileReportError('');
   let active=true;
   fetchSocialProfile(selectedProfile).then(value=>{if(active)setProfile(value);}).catch(e=>{if(active)setError(e instanceof Error?e.message:"Couldn't load the profile. Try again.");});
   return()=>{active=false;};
@@ -272,6 +279,15 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
  const closeReportSheet=()=>{if(reportBusy)return;setReportPostId('');setReportError('');};
  const submitPostReport=async(e:FormEvent)=>{e.preventDefault();if(!reportPostId||reportBusy)return;setReportBusy(true);setReportError('');try{await submitReport({targetType:'social_post',targetId:reportPostId,reasonCode:postReportCodes[reportReason],details:reportDetails.trim()});setReportPostId('');setReportDetails('');setMessage('Thanks. Your report has been sent to the review team.');}catch(err){setReportError(err instanceof Error?err.message:"Couldn't send your report. Try again.");}finally{setReportBusy(false);}};
  const submitCommentReport=async(e:FormEvent)=>{e.preventDefault();if(!commentReport||busy)return;setBusy(true);setError('');try{await submitReport({targetType:'social_comment',targetId:commentReport.commentId,reasonCode:commentReportReason,details:commentReportDetails.trim()});setCommentReport(null);setCommentReportDetails('');setMessage('Thanks. Your report has been sent to the review team.');}catch(err){setError(err instanceof Error?err.message:"Couldn't send your report. Try again.");}finally{setBusy(false);}};
+ const submitProfileReport=async(e:FormEvent)=>{
+  e.preventDefault();if(!profile||profileReportBusy)return;
+  setProfileReportBusy(true);setProfileReportError('');
+  try{
+   await productAction({action:'report_profile',userId:profile.id,reasonCode:postReportCodes[profileReportReason],details:profileReportDetails.trim()});
+   setProfileReportOpen(false);setProfileReportDetails('');setMessage('Thanks. Your report has been sent to the review team.');
+  }catch(err){setProfileReportError(err instanceof Error?err.message:"Couldn't send your report. Try again.");}
+  finally{setProfileReportBusy(false);}
+ };
  const muteAuthor=async(post:SocialPost)=>{
   setMenuOpen('');if(busy)return;
   setBusy(true);setError('');
@@ -405,7 +421,32 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
   {!adultVerified&&<div className="social-notice">Verify your account to post, like, reply or follow.</div>}
   {selectedProfile&&profile&&<section className="social-profile-card">
    <button className="text-button" onClick={()=>{setSelectedProfile('');setConnectionKind('');}}><ArrowLeft size={16}/> Back to feed</button>
-   <div className="social-profile-main"><div className="social-avatar">{profile.photo_url?<img src={profile.photo_url} alt=""/>:(profile.display_name||'P').slice(0,1).toUpperCase()}</div><div><div className="social-profile-name-row"><h3>{profile.display_name||'Project Signal member'}</h3>{profile.early_supporter===true&&<EarlySupporterBadge compact/>}</div>{profile.username&&<p className="social-profile-username">@{profile.username}</p>}<p>Member since {new Date(profile.created_at).toLocaleDateString()}</p>{profile.location_label&&<p className="social-profile-location">{profile.location_label}</p>}</div>{selectedProfile!==user.id&&<><button className="primary-button" disabled={busy||!adultVerified} onClick={()=>void toggleFollow()}>{profile.is_following?<><UserCheck size={16}/> Following</>:<><UserPlus size={16}/> Follow</>}</button><button className="outline-button" disabled={busy} onClick={()=>void blockProfile()}>Block</button></>}</div>
+   <div className="social-profile-main">
+    <div className="social-avatar">{profile.photo_url?<img src={profile.photo_url} alt=""/>:(profile.display_name||'P').slice(0,1).toUpperCase()}</div>
+    <div className="social-profile-copy">
+     <div className="social-profile-name-row"><h3>{profile.display_name||'Project Signal member'}</h3>{profile.early_supporter===true&&<EarlySupporterBadge compact/>}</div>
+     {profile.username&&<p className="social-profile-username">@{profile.username}</p>}
+     <p className="social-profile-member-since">{memberSince(profile.created_at)}</p>
+     {profile.location_label&&<p className="social-profile-location">{profile.location_label}</p>}
+    </div>
+    {selectedProfile!==user.id&&<div className="social-profile-actions">
+     <button className="primary-button" disabled={busy||!adultVerified} onClick={()=>void toggleFollow()}>{profile.is_following?<><UserCheck size={16}/> Following</>:<><UserPlus size={16}/> Follow</>}</button>
+     <div className="social-profile-menu-wrap">
+      <button type="button" className="icon-button social-profile-menu-button" aria-label="Profile options" aria-expanded={menuOpen==='profile'} onClick={()=>setMenuOpen(menuOpen==='profile'?'':'profile')}><MoreHorizontal size={18}/></button>
+      {menuOpen==='profile'&&<div className="social-profile-menu" role="menu" aria-label="Profile options">
+       <button type="button" role="menuitem" disabled={busy} onClick={()=>{setMenuOpen('');void blockProfile();}}><Ban size={16}/> Block</button>
+       <button type="button" role="menuitem" onClick={()=>{setMenuOpen('');setProfileReportOpen(true);setProfileReportReason('other');setProfileReportDetails('');setProfileReportError('');}}><Flag size={16}/> Report</button>
+      </div>}
+     </div>
+    </div>}
+   </div>
+   {selectedProfile!==user.id&&profileReportOpen&&<form className="social-profile-report" onSubmit={e=>void submitProfileReport(e)}>
+    <h4>Report profile</h4>
+    <label>Why are you reporting this profile?<select value={profileReportReason} onChange={e=>setProfileReportReason(e.target.value as PostReportChoice)} disabled={profileReportBusy}>{postReportChoices.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+    <textarea aria-label="Report details (optional)" value={profileReportDetails} onChange={e=>setProfileReportDetails(e.target.value)} maxLength={2000} placeholder="Add details if helpful (optional)." disabled={profileReportBusy}/>
+    {profileReportError&&<p className="social-post-inline-error" role="alert">{profileReportError}</p>}
+    <div><button className="primary-button" type="submit" disabled={profileReportBusy}>{profileReportBusy?'Sending…':'Send report'}</button><button type="button" className="text-button" onClick={()=>setProfileReportOpen(false)} disabled={profileReportBusy}>Cancel</button></div>
+   </form>}
    {(profile.bio||profile.school_attended||profile.relationship_status)&&<dl className="social-profile-details">{profile.bio&&<div><dt>About</dt><dd><ExpandableBio text={profile.bio} moreLabel="See more" /></dd></div>}{profile.school_attended&&<div><dt>School attended</dt><dd>{profile.school_attended}</dd></div>}{profile.relationship_status&&<div><dt>Relationship status</dt><dd>{relationshipLabel(profile.relationship_status)}</dd></div>}</dl>}
    {profile.businesses?.length>0&&<section className="social-business-profile" aria-label="Approved business listings"><div className="social-business-heading"><Store size={17}/><div><h4>Business profile</h4><p>Approved services offered by this member</p></div></div><div className="social-business-listings">{profile.businesses.map(listing=><article className="social-business-listing" key={listing.id}><div className="social-business-listing-top"><h5>{listing.business_name}</h5><span>{listing.category_key}</span></div><p className="social-business-area">{listing.broad_area}</p><p>{listing.description}</p>{listing.price_note&&<small>Pricing: {listing.price_note}</small>}</article>)}</div></section>}
    <div className="social-profile-stats"><button onClick={()=>setConnectionKind('followers')}><strong>{profile.followers_count}</strong><span>Followers</span></button><button onClick={()=>setConnectionKind('following')}><strong>{profile.following_count}</strong><span>Following</span></button><div><strong>{profile.posts_count}</strong><span>Posts</span></div></div>

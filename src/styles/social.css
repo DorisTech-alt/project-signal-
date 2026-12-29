@@ -151,3 +151,38 @@
 @keyframes social-sheet-rise{from{transform:translateY(24px);opacity:.6}to{transform:translateY(0);opacity:1}}
 @media(max-width:600px){.social-post-actions button{min-height:calc(var(--radius) * 2.75)}.social-post-menu{min-width:calc(var(--radius) * 10)}}
 @media(prefers-reduced-motion:reduce){.social-sheet-backdrop,.social-sheet{animation:none!important}.social-skeleton-avatar,.social-skeleton-lines span,.social-sheet-skeleton span{animation:none!important}}
+
+/* Profile header, compact profile menu and readable post actions. Token-driven only. */
+.social-profile-card .social-profile-main{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:calc(var(--radius) * 0.625);flex-wrap:nowrap}
+.social-profile-card .social-profile-copy{display:grid;gap:calc(var(--radius) * 0.125);min-width:0}
+.social-profile-card .social-profile-name-row{display:flex;align-items:center;gap:calc(var(--radius) * 0.375);flex-wrap:wrap;min-width:0}
+.social-profile-card .social-profile-name-row h3{margin:0;min-width:0;color:var(--ink);font-size:calc(var(--radius) * 1.0625);line-height:1.3;font-weight:800;letter-spacing:-0.02em;overflow-wrap:anywhere}
+.social-profile-card .social-profile-username,.social-profile-card .social-profile-member-since,.social-profile-card .social-profile-location{margin:0;color:var(--muted);font-size:calc(var(--radius) * 0.75);line-height:1.45;overflow-wrap:anywhere}
+.social-profile-card .social-profile-actions{display:flex;align-items:center;gap:calc(var(--radius) * 0.375);flex:0 0 auto}
+.social-profile-card .social-profile-actions .primary-button{min-height:calc(var(--radius) * 2.5);padding:calc(var(--radius) * 0.4375) calc(var(--radius) * 0.75);font-size:calc(var(--radius) * 0.75);white-space:nowrap}
+.social-profile-menu-wrap{position:relative;flex:0 0 auto}
+.social-profile-menu-button{width:calc(var(--radius) * 2.5);height:calc(var(--radius) * 2.5);min-width:calc(var(--radius) * 2.5);min-height:calc(var(--radius) * 2.5);border-radius:calc(var(--radius) * 0.75)}
+.social-profile-menu{position:absolute;top:calc(100% + calc(var(--radius) * 0.375));right:0;z-index:30;display:grid;gap:calc(var(--radius) * 0.125);min-width:calc(var(--radius) * 9.375);padding:calc(var(--radius) * 0.375);border:1px solid var(--border);border-radius:calc(var(--radius) * 0.875);background:var(--surface);box-shadow:var(--shadow)}
+.social-profile-menu button{display:flex;align-items:center;gap:calc(var(--radius) * 0.625);width:100%;min-height:calc(var(--radius) * 2.5);padding:calc(var(--radius) * 0.5) calc(var(--radius) * 0.625);border:0;border-radius:calc(var(--radius) * 0.5);background:transparent;color:var(--ink);font-size:calc(var(--radius) * 0.8125);font-weight:650;text-align:left;cursor:pointer}
+.social-profile-menu button:hover:not(:disabled){background:var(--bg);color:var(--teal-dark)}
+.social-profile-menu button:disabled{opacity:.5;cursor:not-allowed}
+.social-profile-menu button svg{flex:0 0 auto;color:var(--muted)}
+.social-profile-menu button:focus-visible{outline:2px solid var(--ux-focus);outline-offset:2px}
+.social-profile-report{display:grid;gap:calc(var(--radius) * 0.625);margin-top:calc(var(--radius) * 0.75);padding:calc(var(--radius) * 0.75);border:1px solid var(--border);border-radius:calc(var(--radius) * 0.875);background:var(--bg)}
+.social-profile-report h4{margin:0;color:var(--ink);font-size:calc(var(--radius) * 0.875);line-height:1.35;font-weight:800}
+.social-profile-report label{display:grid;gap:calc(var(--radius) * 0.3125);color:var(--ink);font-size:calc(var(--radius) * 0.75);font-weight:700}
+.social-profile-report select,.social-profile-report textarea{width:100%;border:1px solid var(--border);border-radius:calc(var(--radius) * 0.625);padding:calc(var(--radius) * 0.5) calc(var(--radius) * 0.625);background:var(--surface);color:var(--ink);font:inherit;font-size:calc(var(--radius) * 0.8125);line-height:1.45}
+.social-profile-report textarea{min-height:calc(var(--radius) * 4.375);resize:vertical}
+.social-profile-report select:focus-visible,.social-profile-report textarea:focus-visible{outline:2px solid var(--ux-focus);outline-offset:2px}
+.social-profile-report>div{display:flex;align-items:center;gap:calc(var(--radius) * 0.5);flex-wrap:wrap}
+.social-profile-report .primary-button,.social-profile-report .text-button{min-height:calc(var(--radius) * 2.5);font-size:calc(var(--radius) * 0.75)}
+.social-post-actions button{color:var(--ink);font-weight:750;opacity:1}
+.social-post-actions button.liked,.social-post-actions button.saved{color:var(--teal-dark);font-weight:800;background:color-mix(in srgb,var(--teal) 12%,var(--surface))}
+.social-post-actions button:disabled{color:var(--muted);opacity:.55;background:var(--bg);cursor:not-allowed}
+@media(max-width:600px){
+ .social-profile-card .social-profile-main{gap:calc(var(--radius) * 0.5)}
+ .social-profile-card .social-avatar{width:calc(var(--radius) * 3);height:calc(var(--radius) * 3)}
+ .social-profile-card .social-profile-name-row h3{font-size:calc(var(--radius) * 1)}
+ .social-profile-card .social-profile-actions .primary-button{min-height:calc(var(--radius) * 2.375);padding:calc(var(--radius) * 0.375) calc(var(--radius) * 0.5625)}
+}
+@media(prefers-reduced-motion:reduce){.social-profile-menu,.social-profile-report{transition:none!important}}

@@ -56,6 +56,8 @@ try {
   await db.exec(`select set_config('request.jwt.claim.sub','${aisha}',false);`);
   await equal(`select count(*)::int from public.news_feed where id::text like '7a000000%'`, 2, 'student article becomes readable for a student account');
   await equal(`select audience from public.news_articles where id='7a000000-0000-4000-8000-000000000201'`, 'student', 'first sample article is student-relevant');
+  await equal(`select count(*)::int from public.news_articles where id::text like '7a000000%' and body like 'QA sample story.%'`, 0, 'published articles never expose QA sample copy');
+  await equal(`select count(*)::int from public.news_submissions where id::text like '7a000000%' and body like 'QA sample story.%'`, 0, 'submitted articles never expose QA sample copy');
   await db.exec(`select set_config('request.jwt.claim.sub','',false);`);
 
   // ---- Services -----------------------------------------------------------
@@ -73,6 +75,8 @@ try {
   await equal(`select count(*)::int from public.community_memberships where user_id='${qa}' and status='active'`, 3, 'QA account joins three sample groups');
   await equal(`select count(*)::int from public.community_directory where slug in ('news-reporters','food-sellers','electricians','student-groups','wig-sellers','developers')`, 6, 'requested groups are all published and directory-readable');
   await equal(`select count(*)::int from public.community_posts where id::text like '7a000000%'`, 4, 'sample group posts exist');
+  await equal(`select count(*)::int from public.community_posts where id::text like '7a000000%' and body like 'QA sample discussion:%'`, 0, 'group posts never expose QA sample copy');
+  await equal(`select count(*)::int from public.profiles where display_name ~ '^Member [0-9a-f]'`, 0, 'sample profiles use real names instead of raw member IDs');
 
   // ---- Needs and proposals ---------------------------------------------------
   await equal(`select count(*)::int from public.need_summary_feed where id::text like '7a000000%'`, 2, 'two privacy-gated need summaries are published');

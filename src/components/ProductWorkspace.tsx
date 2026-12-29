@@ -595,7 +595,7 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
           <article className="news-detail-shell">
             <header className="news-detail-header">
               <div className="news-detail-kicker"><span><Newspaper size={14}/></span> PROJECT SIGNAL NEWS</div>
-              <div className="news-detail-meta"><span className="product-data-pill">{selectedNews.category_key}</span><time dateTime={selectedNews.published_at}>{new Date(selectedNews.published_at).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'})}</time><span className={`news-status-tag status-${selectedNews.status}`}>{selectedNews.status === 'retracted' ? 'Retracted' : selectedNews.status === 'corrected' ? 'Corrected' : 'Published'}</span></div>
+              <div className="news-detail-meta"><span className="product-data-pill">{selectedNews.category_key}</span><time dateTime={selectedNews.published_at}>{relativeTime(selectedNews.published_at)}</time><span className={`news-status-tag status-${selectedNews.status}`}>{selectedNews.status === 'retracted' ? 'Retracted' : selectedNews.status === 'corrected' ? 'Corrected' : 'Published'}</span></div>
               <h2 id="news-detail-title" tabIndex={-1}>{selectedNews.title}</h2>
               <div className="news-detail-rule"><span/></div>
             </header>
@@ -613,7 +613,7 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
         </> : <>
           <div className="compact-section-head"><div className="compact-section-head-copy"><span className="eyebrow">NEWS</span><h2>Reviewed news</h2><p>Stories checked by editors.</p></div><span className="compact-section-head-icon"><Newspaper size={20}/></span></div>
           {audienceNews.length ? <div className="news-story-grid">{placeFeedAds(audienceNews, newsAds).map(entry => entry.type === 'item' ? <article className="news-story-card" key={entry.item.id}>
-            <div className="news-story-card-top"><span className="product-data-pill">{entry.item.category_key}</span><span className="product-data-pill">{entry.item.audience === 'student' ? 'Student news' : 'Regular news'}</span><time dateTime={entry.item.published_at}>{new Date(entry.item.published_at).toLocaleDateString()}</time></div>
+            <div className="news-story-card-top"><span className="product-data-pill">{entry.item.category_key}</span><span className="product-data-pill">{entry.item.audience === 'student' ? 'Student news' : 'Regular news'}</span><time dateTime={entry.item.published_at}>{relativeTime(entry.item.published_at)}</time></div>
             <h3>{entry.item.title}</h3>
             <p>{entry.item.status === 'retracted' ? entry.item.retraction_note || 'This story has been withdrawn.' : entry.item.body.slice(0,210) + (entry.item.body.length>210?'…':'')}</p>
             <div className="news-story-card-footer"><span className={`news-status-tag status-${entry.item.status}`}>{entry.item.status === 'retracted' ? 'Retracted' : entry.item.status === 'corrected' ? 'Corrected' : 'Published'}</span><button type="button" className="primary-button" onClick={() => setSelectedNewsId(entry.item.id)}>Read story <ArrowRight size={15}/></button></div>

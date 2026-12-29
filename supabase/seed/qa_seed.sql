@@ -121,12 +121,12 @@ values
  ('7a000000-0000-4000-8000-000000000101',
   '7a000000-0000-4000-8000-000000000030',
   'LASU students receive 30 donated textbooks at Lagos campus',
-  'QA sample story. Volunteers with Goke Enterprises delivered thirty introductory engineering textbooks to Lagos State University students this week. The donation covers first-year core courses, and the department expects the books to support group study through the semester. Student representatives said the materials will be catalogued and shared through the faculty library.',
+  'Volunteers with Goke Enterprises delivered thirty introductory engineering textbooks to Lagos State University students this week. The donation covers first-year core courses, and the department expects the books to support group study through the semester. Student representatives said the materials will be catalogued and shared through the faculty library.',
   'https://signal.example.org/qa-sample/lasu-textbooks','Education','published','student',now()-interval '6 hours',now()-interval '4 hours'),
  ('7a000000-0000-4000-8000-000000000102',
   '7a000000-0000-4000-8000-000000000030',
   'Phone repair apprenticeship expands across Ikeja tech hubs',
-  'QA sample story. A new apprenticeship cohort is training twenty young technicians in phone repair and software diagnostics at Ikeja workshops. Trainers say demand for affordable device repair continues to grow across Lagos, and graduates will be linked to local repair directories on completion of the program.',
+  'A new apprenticeship cohort is training twenty young technicians in phone repair and software diagnostics at Ikeja workshops. Trainers say demand for affordable device repair continues to grow across Lagos, and graduates will be linked to local repair directories on completion of the program.',
   'https://signal.example.org/qa-sample/ikeja-repair-apprenticeship','Technology','published','regular',now()-interval '3 days',now()-interval '2 days')
 on conflict (id) do update set body=excluded.body,status=excluded.status,audience=excluded.audience,created_at=excluded.created_at,updated_at=excluded.updated_at;
 
@@ -135,12 +135,12 @@ values
  ('7a000000-0000-4000-8000-000000000201',
   '7a000000-0000-4000-8000-000000000101',
   'LASU students receive 30 donated textbooks at Lagos campus',
-  'QA sample story. Volunteers with Goke Enterprises delivered thirty introductory engineering textbooks to Lagos State University students this week. The donation covers first-year core courses, and the department expects the books to support group study through the semester. Student representatives said the materials will be catalogued and shared through the faculty library.',
+  'Volunteers with Goke Enterprises delivered thirty introductory engineering textbooks to Lagos State University students this week. The donation covers first-year core courses, and the department expects the books to support group study through the semester. Student representatives said the materials will be catalogued and shared through the faculty library.',
   'Education','https://signal.example.org/qa-sample/lasu-textbooks','published','7a000000-0000-4000-8000-000000000032',now()-interval '4 hours',now()-interval '4 hours','student'),
  ('7a000000-0000-4000-8000-000000000202',
   '7a000000-0000-4000-8000-000000000102',
   'Phone repair apprenticeship expands across Ikeja tech hubs',
-  'QA sample story. A new apprenticeship cohort is training twenty young technicians in phone repair and software diagnostics at Ikeja workshops. Trainers say demand for affordable device repair continues to grow across Lagos, and graduates will be linked to local repair directories on completion of the program.',
+  'A new apprenticeship cohort is training twenty young technicians in phone repair and software diagnostics at Ikeja workshops. Trainers say demand for affordable device repair continues to grow across Lagos, and graduates will be linked to local repair directories on completion of the program.',
   'Technology','https://signal.example.org/qa-sample/ikeja-repair-apprenticeship','published','7a000000-0000-4000-8000-000000000032',now()-interval '2 days',now()-interval '2 days','regular')
 on conflict (id) do update set body=excluded.body,status=excluded.status,audience=excluded.audience,published_at=excluded.published_at,updated_at=excluded.updated_at;
 
@@ -298,7 +298,7 @@ from public.communities c, (values
  ('7a000000-0000-4000-8000-000000000200','student-groups','7a000000-0000-4000-8000-000000000003','Mid-semester study group this Saturday at the library. Bring your past questions and lunch.',now()-interval '6 hours'),
  ('7a000000-0000-4000-8000-000000000201','student-groups','7a000000-0000-4000-8000-000000000005','Anyone selling a calculator for exams? Mine broke just before mock week.',now()-interval '1 day'),
  ('7a000000-0000-4000-8000-000000000202','food-sellers','7a000000-0000-4000-8000-000000000005','Jollof rice and small chops for weekend events. Pre-order by Friday for Saturday pickup.',now()-interval '2 days'),
- ('7a000000-0000-4000-8000-000000000203','developers','7a000000-0000-4000-8000-000000000002','QA sample discussion: CI pipelines for Capacitor Android builds this week. Share what works for you.',now()-interval '3 days')
+ ('7a000000-0000-4000-8000-000000000203','developers','7a000000-0000-4000-8000-000000000002','CI pipelines for Capacitor Android builds this week. Share what works for you.',now()-interval '3 days')
 ) as v(post_id,slug,author_id,body,created_at)
 where c.slug=v.slug
 on conflict (id) do update set body=excluded.body,created_at=excluded.created_at;
