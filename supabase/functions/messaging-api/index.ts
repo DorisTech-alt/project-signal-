@@ -9,18 +9,94 @@ export function validImage(bytes:Uint8Array,mime:string){
  if(mime==='image/webp')return bytes.length>12&&new TextDecoder().decode(bytes.slice(0,4))==='RIFF'&&new TextDecoder().decode(bytes.slice(8,12))==='WEBP';return false;
 }
 async function rpc(admin:any,user:string,action:string,data:Record<string,unknown>){const result=await admin.rpc('messaging_action',{p_user:user,p_action:action,p_data:data});if(result.error){const code=result.error.code;if(result.error.message?.includes('rate_limited'))throw new HttpError(429,'Your limit has been reached. Please try again later.',60);throw new HttpError(code==='42501'?403:code==='22023'||code==='23514'?400:409,'This action is unavailable. Check permissions, membership, attachment and conversation status.');}return result.data;}
+const memberFallback='Project Signal member';
+const reportReasons=['privacy','misleading_terms','harassment','safety','spam','other'];
+async function signedAvatar(admin:any,row:{avatar_url?:string|null;photo_object_path?:string|null}){
+ try{
+  if(row.avatar_url){const signed=await admin.storage.from('profile-photos').createSignedUrl(row.avatar_url,120);if(!signed.error&&signed.data?.signedUrl)return signed.data.signedUrl;}
+  if(row.photo_object_path){const signed=await admin.storage.from(bucket).createSignedUrl(row.photo_object_path,120);if(!signed.error&&signed.data?.signedUrl)return signed.data.signedUrl;}
+ }catch{/* Avatars are optional enrichment. */}
+ return null;
+}
+async function profileDirectory(admin:any,ids:string[]){
+ const directory=new Map<string,{display_name:string;avatar_url:string|null}>();
+ const unique=Array.from(new Set(ids.filter(id=>typeof id==='string'&&id.length>0)));
+ if(!unique.length)return directory;
+ try{
+  const result=await admin.from('profiles').select('id,display_name,avatar_url,photo_object_path').in('id',unique);
+  const rows=Array.isArray(result?.data)?result.data:[];
+  await Promise.all(rows.map(async(row:any)=>{
+   const name=typeof row.display_name==='string'?row.display_name.trim():'';
+   directory.set(row.id,{display_name:name||memberFallback,avatar_url:await signedAvatar(admin,row)});
+  }));
+ }catch{/* Fall back to neutral names when profiles cannot be read. */}
+ return directory;
+}
+async function enrichInbox(admin:any,userId:string,threads:any[]){
+ const peers=threads.map((t:any)=>t.requester_id===userId?t.recipient_id:t.requester_id);
+ const directory=await profileDirectory(admin,peers);
+ return Promise.all(threads.map(async(t:any)=>{
+  const peerId=t.requester_id===userId?t.recipient_id:t.requester_id;
+  const profile=directory.get(peerId);
+  let lastMessage='';let lastMessageAt=t.updated_at??null;let lastMessageSenderId:string|null=null;let unreadCount=0;
+  try{
+   const result=await admin.from('chat_messages').select('sender_id,body,media_id,created_at').eq('thread_id',t.id).is('hidden_at',null).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100);
+   const rows=Array.isArray(result?.data)?result.data:[];
+   if(rows.length){
+    const latest=rows[0];
+    lastMessageAt=latest.created_at??t.updated_at??null;
+    lastMessageSenderId=latest.sender_id??null;
+    lastMessage=typeof latest.body==='string'?latest.body.trim():'';
+    if(!lastMessage&&latest.media_id)lastMessage='Photo';
+    if(lastMessage.length>160)lastMessage=lastMessage.slice(0,160);
+    for(const row of rows){if(row.sender_id===userId)break;unreadCount++;}
+   }
+  }catch{/* A preview failure must not hide the conversation list. */}
+  return {...t,peer_id:peerId,display_name:profile?.display_name??memberFallback,avatar_url:profile?.avatar_url??null,last_message:lastMessage,last_message_at:lastMessageAt,last_message_sender_id:lastMessageSenderId,unread_count:unreadCount};
+ }));
+}
+async function enrichMessages(admin:any,userId:string,items:any[]){
+ if(!Array.isArray(items))return items;
+ const directory=await profileDirectory(admin,items.map((m:any)=>m?.sender_id));
+ return items.map((m:any)=>{
+  const profile=typeof m?.sender_id==='string'?directory.get(m.sender_id):undefined;
+  if(m?.sender_id===userId)return {...m,author_name:'You',author_avatar_url:profile?.avatar_url??null};
+  const rawName=typeof m?.author_name==='string'?m.author_name.trim():'';
+  const looksLikeId=/^[0-9a-f]{8}-[0-9a-f]{4}/i.test(rawName)||/^member\s+[0-9a-f]/i.test(rawName);
+  const authorName=profile?.display_name??(rawName&&rawName!=='Member'&&!looksLikeId?rawName:memberFallback);
+  return {...m,author_name:authorName,author_avatar_url:profile?.avatar_url??null};
+ });
+}
+function boundedReportDetails(details:string){let value=details;while(value&&new TextEncoder().encode(JSON.stringify({details:value})).length>3400)value=value.slice(0,Math.max(0,Math.floor(value.length*0.8)));return value;}
 Deno.serve(async req=>{
  if(isOptions(req))return jsonResponse({ok:true},200,req);
  try{
   const maintenance=req.headers.get('x-messaging-maintenance-token');
   if(maintenance){if(req.method!=='POST'||maintenance.length!==64)throw new HttpError(401,'Invalid worker request.');const {admin}=getSupabaseClients('');const check=await admin.rpc('authorize_messaging_maintenance',{p_token:maintenance});if(check.error||check.data!==true)throw new HttpError(401,'Invalid worker request.');return jsonResponse({data:await runMaintenance(admin)},200,req);}
   requirePost(req);const {user,admin,roles,aal}=await authenticateRequest(req);const body=await parseJsonObject(req);const action=text(body.action,2,35);
-  if(!['inbox','request_chat','respond_chat','messages','send','reserve_media','complete_media','read_media','notifications','read_notice','admin_notice','hide_message','register_device','disable_device','push_status','news_photo','read_social_media','read_sponsor_media'].includes(action))throw new HttpError(400,'Unknown action.');
+  if(!['inbox','request_chat','respond_chat','messages','send','reserve_media','complete_media','read_media','notifications','read_notice','admin_notice','hide_message','report_chat','register_device','disable_device','push_status','news_photo','read_social_media','read_sponsor_media'].includes(action))throw new HttpError(400,'Unknown action.');
   if(action==='admin_notice'||action==='hide_message'&&body.moderate===true){requireStaffSession(roles,aal);if(action==='admin_notice'&&!roles.includes('admin'))throw new HttpError(403,'Administrator access is required.');}
   for(const key of ['threadId','communityId','id','userId','mediaId','clientId','beforeId'])if(body[key]!=null&&body[key]!=='')body[key]=uuid(body[key]);
   if(body.before!=null){if(typeof body.before!=='string'||!Number.isFinite(Date.parse(body.before)))throw new HttpError(400,'Invalid page cursor.');body.before=new Date(body.before).toISOString();}
   if(action==='send'){text(body.body??'',0,2000);uuid(body.clientId);await consumeLimit(admin,`user:${user.id}`,'chat:send');await consumeLimit(admin,`user:${user.id}`,'chat:hour');}
   if(action==='request_chat'){uuid(body.userId);await consumeLimit(admin,`user:${user.id}`,'chat:request');}
+  if(action==='report_chat'){
+   await consumeLimit(admin,`user:${user.id}`,'chat:report');
+   const threadId=uuid(body.threadId);
+   const reason=text(body.reason,2,30);
+   if(!reportReasons.includes(reason))throw new HttpError(400,'Choose a reason for the report.');
+   const details=text(body.details??'',0,2000);
+   const thread=await admin.from('chat_threads').select('id,requester_id,recipient_id').eq('id',threadId).maybeSingle();
+   if(thread.error||!thread.data)throw new HttpError(404,'Conversation unavailable.');
+   if(thread.data.requester_id!==user.id&&thread.data.recipient_id!==user.id)throw new HttpError(403,'Conversation unavailable.');
+   const reportedUserId=thread.data.requester_id===user.id?thread.data.recipient_id:thread.data.requester_id;
+   const metadata:Record<string,string>={reason,reported_user_id:reportedUserId};
+   const kept=boundedReportDetails(details);
+   if(kept)metadata.details=kept;
+   const saved=await admin.from('audit_events').insert({actor_user_id:user.id,action:'chat_report_submitted',target_type:'chat_thread',target_id:threadId,metadata});
+   if(saved.error)throw new HttpError(503,'Your report could not be sent. Please try again.');
+   return jsonResponse({data:{saved:true}},200,req);
+  }
   if(action==='notifications')await consumeLimit(admin,`user:${user.id}`,'notice:read');
   if(action==='notifications'){
    const query=admin.from('app_notifications').select('id,title,body,kind,read_at,created_at,target_type,target_id').eq('user_id',user.id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(30);
@@ -99,6 +175,15 @@ Deno.serve(async req=>{
    const result=await admin.rpc('register_push_device',{p_user:user.id,p_id:id,p_session:session,p_token:token});if(result.error)throw new HttpError(409,'Device registration could not be saved.');return jsonResponse({data:{saved:true}},200,req);
   }
   if(action==='disable_device'){const result=await admin.from('push_devices').update({enabled:false}).eq('id',uuid(body.id)).eq('user_id',user.id);if(result.error)throw new HttpError(503,'Device setting could not be saved.');return jsonResponse({data:{saved:true}},200,req);}
+  if(action==='inbox'){
+   const result=await rpc(admin,user.id,'inbox',body);
+   const threads=Array.isArray(result?.threads)?result.threads:[];
+   return jsonResponse({data:{threads:await enrichInbox(admin,user.id,threads)}},200,req);
+  }
+  if(action==='messages'){
+   const result=await rpc(admin,user.id,'messages',body);
+   return jsonResponse({data:await enrichMessages(admin,user.id,result)},200,req);
+  }
   return jsonResponse({data:await rpc(admin,user.id,action,body)},200,req);
  }catch(error){return handleError(error,req);}
 });

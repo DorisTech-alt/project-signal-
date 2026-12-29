@@ -409,7 +409,7 @@ function App() {
   };
 
 
-  const navTo = (next: Screen, options?: { postId?: string }) => {
+  const navTo = (next: Screen, options?: { postId?: string; communityFocusId?: string | null }) => {
     if (next === 'privacy') setPrivacyRequestType('access');
     setRoute(next, options);
   };
@@ -490,7 +490,7 @@ function App() {
               {['explore','provider'].includes(screen)&&<button type="button" className="outline-button heading-action" onClick={() => navTo('create')}><Plus size={16} /> Describe a need</button>}
             </div>}
 
-            {screen === 'messages' && <MessagingPanel key={currentUser?.id ?? 'guest'} user={currentUser} onAccount={()=>navTo('account')}/>}
+            {screen === 'messages' && <MessagingPanel key={currentUser?.id ?? 'guest'} user={currentUser} onAccount={()=>navTo('account')} onOpenProfile={userId => { setSocialTarget({ type: 'profile', id: userId }); navTo('social'); }} onOpenCommunity={communityId => navTo('communities', { communityFocusId: communityId })}/>}
             {screen === 'notifications' && <NotificationInbox key={currentUser?.id ?? 'guest'} user={currentUser} onAccount={()=>navTo('account')} onOpenNotice={openNotificationDestination}/>}
             {screen === 'social' && <SocialFeedScreen key={currentUser?.id ?? 'guest'} user={currentUser} noticeTarget={socialTarget} onAccount={()=>navTo('account')}/>}
             {screen === 'sponsor' && <SponsorPortalScreen/>}
