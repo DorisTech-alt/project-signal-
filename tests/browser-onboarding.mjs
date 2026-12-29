@@ -34,9 +34,17 @@ try {
    const cards=[...document.querySelectorAll('.home-shortcut')];
    if(!grid||cards.length===0)return null;
    const gridStyle=getComputedStyle(grid);
+   const header=document.querySelector('.home-header'),copy=document.querySelector('.home-header-copy'),actions=document.querySelector('.home-header-actions');
+   const headerBox=header?.getBoundingClientRect(),copyBox=copy?.getBoundingClientRect(),actionsBox=actions?.getBoundingClientRect();
    return {
     count:cards.length,
     columns:gridStyle.gridTemplateColumns.split(' ').filter(Boolean).length,
+    header:headerBox&&copyBox&&actionsBox?{
+     verticalGap:actionsBox.top-copyBox.bottom,
+     copyHeight:copyBox.height,
+     horizontalGap:actionsBox.left-copyBox.right,
+     actionsInside:actionsBox.bottom<=headerBox.bottom+1&&actionsBox.right<=headerBox.right+1,
+    }:null,
     fits:cards.every(card=>{
      const cardBox=card.getBoundingClientRect();
      const copy=card.querySelector('.home-shortcut-copy');
@@ -50,6 +58,9 @@ try {
    };
   });
   assert.ok(homeLayout&&homeLayout.count===4&&homeLayout.columns===2&&homeLayout.fits,`Home quick cards must keep two columns, wrap subtitles without clipping and keep arrows clear at ${width}px: ${JSON.stringify(homeLayout)}`);
+  assert.ok(homeLayout.header&&homeLayout.header.actionsInside,`Home header actions must stay inside the header at ${width}px: ${JSON.stringify(homeLayout)}`);
+  if(width<=600)assert.ok(homeLayout.header.verticalGap>=0&&homeLayout.header.verticalGap<=14&&homeLayout.header.copyHeight<=130,`Home actions must sit directly below the intro copy without a flex-basis gap at ${width}px: ${JSON.stringify(homeLayout)}`);
+  else assert.ok(homeLayout.header.horizontalGap>=-1&&homeLayout.header.copyHeight<=130,`Home desktop header must keep copy and actions on one row at ${width}px: ${JSON.stringify(homeLayout)}`);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`Home overflow at ${width}px`);
  }
  await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>localStorage.getItem('signal:introduction:v1')),'done');
