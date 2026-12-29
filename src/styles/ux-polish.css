@@ -31,7 +31,7 @@ body,
 #root {
   min-width: 0;
   max-width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 :where(#root *) {
@@ -69,7 +69,7 @@ body,
 
 body {
   min-height: 100svh;
-  overflow-x: hidden;
+  overflow-x: clip;
   color: var(--ux-ink);
   font-family: inherit;
 }
@@ -109,6 +109,7 @@ select {
   padding-top: var(--ux-mobile-safe-top);
   padding-right: max(36px, var(--ux-mobile-safe-right));
   padding-left: max(36px, var(--ux-mobile-safe-left));
+  background: var(--surface);
 }
 
 .auth-mode .topbar {
@@ -116,6 +117,7 @@ select {
   padding-top: var(--ux-mobile-safe-top);
   padding-right: max(36px, var(--ux-mobile-safe-right));
   padding-left: max(36px, var(--ux-mobile-safe-left));
+  background: var(--surface);
 }
 
 .auth-mode .main-content {

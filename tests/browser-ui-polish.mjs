@@ -81,6 +81,7 @@ try {
       else if (body.action === 'get_operations_queue') data = { data: { reports: [], privacyRequests: [], audit: [] } };
       else if (body.action === 'get_product_review_queue') data = { data: { roles: ['admin'] } };
       else if (body.action === 'get_my_community_occupation_access') data = { data: { eligible: false, occupation: null, category: null, requests: [] } };
+      else if (body.action === 'get_crypto_interest_status') data = { data: { registered: false, status: null, created_at: null } };
       else if (body.action === 'get_sponsor_review_queue') data = { data: { requests: [] } };
       else data = { data: {} };
     } else if (url.pathname.endsWith('/messaging-api')) data = { data: [] };
@@ -211,11 +212,112 @@ try {
   await page.waitForFunction(() => window.__screenshotRoutes.includes('kyc'));
   assert.equal(await page.evaluate(() => window.__screenshotsAllowed), true);
   await page.getByRole('button', { name: 'Back to Settings', exact: true }).click();
+  await page.getByRole('heading', { name: 'Settings & privacy', exact: true }).waitFor();
+
+  // Scrolled Crypto and Settings sub-pages must stay under an opaque,
+  // safe-area-aware top bar and sticky sub-page header instead of the status bar.
+  const isOpaque = value => {
+    const match = String(value).match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+    return Boolean(match) && (match[4] === undefined || Number(match[4]) === 1);
+  };
+  await page.evaluate(() => document.documentElement.style.setProperty('--safe-area-inset-top', '28px'));
+  await page.setViewportSize({ width: 390, height: 480 });
+  await nav('Crypto Earn');
+  await page.getByRole('heading', { name: 'Crypto Earn — Coming soon', exact: true }).waitFor();
+  const cryptoChrome = await page.evaluate(() => {
+    const topbar = document.querySelector('.topbar');
+    const topbarBox = topbar.getBoundingClientRect();
+    const topbarStyle = getComputedStyle(topbar);
+    const controls = [...topbar.querySelectorAll('.topbar-actions button, .brand')].map(element => {
+      const box = element.getBoundingClientRect();
+      return { label: element.getAttribute('aria-label') || element.textContent.trim(), top: box.top, bottom: box.bottom };
+    });
+    const points = [];
+    for (const y of [8, 20, 27, 40, 70]) {
+      for (const x of [20, innerWidth / 2, innerWidth - 20]) {
+        const element = document.elementFromPoint(x, y);
+        points.push({ x, y, topbar: Boolean(element && element.closest('.topbar')) });
+      }
+    }
+    return {
+      topbarTop: topbarBox.top,
+      topbarHeight: topbarBox.height,
+      topbarPaddingTop: parseFloat(topbarStyle.paddingTop),
+      topbarBackground: topbarStyle.backgroundColor,
+      topbarPosition: topbarStyle.position,
+      topbarZ: parseInt(topbarStyle.zIndex, 10),
+      htmlOverflow: getComputedStyle(document.documentElement).overflowX,
+      bodyOverflow: getComputedStyle(document.body).overflowX,
+      rootOverflow: getComputedStyle(document.getElementById('root')).overflowX,
+      controls,
+      points,
+      scrollHeight: document.documentElement.scrollHeight,
+      innerHeight,
+    };
+  });
+  assert.ok(cryptoChrome.topbarPosition === 'sticky' && Math.abs(cryptoChrome.topbarTop) <= 1, `Crypto top bar must stick to the top viewport edge: ${JSON.stringify(cryptoChrome)}`);
+  assert.ok(Math.abs(cryptoChrome.topbarHeight - 82) <= 1 && Math.abs(cryptoChrome.topbarPaddingTop - 28) <= 1, `Crypto top bar must include the 28px status-bar inset exactly once: ${JSON.stringify(cryptoChrome)}`);
+  assert.ok(isOpaque(cryptoChrome.topbarBackground), `Crypto top bar must use an opaque background: ${cryptoChrome.topbarBackground}`);
+  assert.ok(cryptoChrome.topbarZ >= 100, `Crypto top bar must paint above scrolled content: ${cryptoChrome.topbarZ}`);
+  assert.ok(cryptoChrome.htmlOverflow === 'clip' && cryptoChrome.bodyOverflow === 'clip' && cryptoChrome.rootOverflow === 'clip', `Root scroll containers must not break sticky chrome: ${JSON.stringify(cryptoChrome)}`);
+  assert.ok(cryptoChrome.controls.length > 0 && cryptoChrome.controls.every(control => control.top >= 28 - 0.5), `Crypto top-bar controls must stay below the status-bar inset: ${JSON.stringify(cryptoChrome.controls)}`);
+  assert.ok(cryptoChrome.points.every(point => point.topbar), `Status-bar and top-bar hit points must resolve to the top bar: ${JSON.stringify(cryptoChrome.points)}`);
+  assert.ok(cryptoChrome.scrollHeight > cryptoChrome.innerHeight, 'Crypto page must be scrollable at the short viewport');
+  await page.evaluate(() => window.scrollTo({ top: 320, behavior: 'instant' }));
+  await page.waitForFunction(() => window.scrollY > 0);
+  const cryptoScrolled = await page.evaluate(() => {
+    const topbar = document.querySelector('.topbar');
+    const topbarBox = topbar.getBoundingClientRect();
+    const samples = [];
+    for (const y of [6, 18, 27]) {
+      for (const x of [24, innerWidth - 24]) {
+        const element = document.elementFromPoint(x, y);
+        samples.push(Boolean(element && element.closest('.topbar')));
+      }
+    }
+    const crypto = document.querySelector('.crypto-coming-soon')?.getBoundingClientRect();
+    return { topbarTop: topbarBox.top, topbarBottom: topbarBox.bottom, samples, cryptoTop: crypto?.top ?? null, scrollY: window.scrollY };
+  });
+  assert.ok(cryptoScrolled.scrollY > 0 && Math.abs(cryptoScrolled.topbarTop) <= 1 && cryptoScrolled.samples.every(Boolean), `Scrolled Crypto content must remain behind the opaque top bar: ${JSON.stringify(cryptoScrolled)}`);
+  assert.ok(cryptoScrolled.cryptoTop !== null && cryptoScrolled.cryptoTop < cryptoScrolled.topbarBottom, `Scrolled Crypto content must pass underneath the top bar instead of overlaying it: ${JSON.stringify(cryptoScrolled)}`);
+
+  await nav('Settings');
+  await page.getByRole('heading', { name: 'Settings & privacy', exact: true }).waitFor();
+  await page.locator('.settings-row').filter({ hasText: /^Privacy & controls/ }).click();
+  await page.getByRole('heading', { name: 'Privacy & controls', exact: true }).waitFor();
+  const privacyHeading = page.locator('.settings-detail-heading');
+  await privacyHeading.waitFor();
+  await page.evaluate(() => window.scrollTo({ top: 300, behavior: 'instant' }));
+  await page.waitForFunction(() => window.scrollY > 0);
+  const privacyChrome = await page.evaluate(() => {
+    const topbar = document.querySelector('.topbar');
+    const heading = document.querySelector('.settings-detail-heading');
+    const topbarBox = topbar.getBoundingClientRect();
+    const headingBox = heading.getBoundingClientRect();
+    const headingStyle = getComputedStyle(heading);
+    const headingPoint = document.elementFromPoint(innerWidth / 2, topbarBox.bottom + 6);
+    const topbarPoints = [6, 18, 27].map(y => Boolean(document.elementFromPoint(24, y)?.closest('.topbar')));
+    return {
+      scrollY: window.scrollY,
+      topbarBottom: topbarBox.bottom,
+      headingTop: headingBox.top,
+      headingBottom: headingBox.bottom,
+      headingPosition: headingStyle.position,
+      headingBackground: headingStyle.backgroundColor,
+      headingHit: Boolean(headingPoint && headingPoint.closest('.settings-detail-heading')),
+      topbarPoints,
+    };
+  });
+  assert.ok(privacyChrome.scrollY > 0 && privacyChrome.headingPosition === 'sticky' && Math.abs(privacyChrome.headingTop - privacyChrome.topbarBottom) <= 1, `Sticky Settings sub-page heading must sit directly below the top bar: ${JSON.stringify(privacyChrome)}`);
+  assert.ok(isOpaque(privacyChrome.headingBackground), `Settings sub-page heading must be opaque: ${privacyChrome.headingBackground}`);
+  assert.ok(privacyChrome.headingHit && privacyChrome.topbarPoints.every(Boolean), `Scrolled Settings content must stay behind the top bar and sticky heading: ${JSON.stringify(privacyChrome)}`);
+  await page.evaluate(() => document.documentElement.style.removeProperty('--safe-area-inset-top'));
+  await page.setViewportSize({ width: 390, height: 844 });
 
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `Overflow at ${width}px`);
   }
   assert.deepEqual(errors, []);
-  console.log('UI polish browser checks passed: mobile notification switches, APK staff-tool removal, authenticated dismissible introduction replay, Earn screenshot setting respected, light-theme community category chips and compact section headers. All backend responses are fixtures.');
+  console.log('UI polish browser checks passed: mobile notification switches, APK staff-tool removal, authenticated dismissible introduction replay, Earn screenshot setting respected, light-theme community category chips, compact section headers and opaque safe-area sticky chrome over scrolled Crypto and Settings content. All backend responses are fixtures.');
 } finally { await browser.close(); }
