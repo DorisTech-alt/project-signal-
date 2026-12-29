@@ -33,10 +33,12 @@ try {
     update public.profiles set account_setup_completed=true where id='${qa}';`);
 
   const template = await readFile(new URL('../supabase/seed/qa_seed.sql', import.meta.url), 'utf8');
+  assert.ok(!template.includes('__QA_MEDIA_SOCIAL__ /'), 'QA seed header must not repeat the media marker tokens');
   const seed = template
     .replaceAll('__QA_USER_ID__', qa)
-    .replaceAll('\n-- __QA_MEDIA_SOCIAL__\n', '\n-- (photo skipped in tests)\n')
-    .replaceAll('\n-- __QA_MEDIA_NEWS__\n', '\n-- (photo skipped in tests)\n');
+    .replaceAll('-- __QA_MEDIA_SOCIAL__', '-- (photo skipped in tests)')
+    .replaceAll('-- __QA_MEDIA_NEWS__', '-- (photo skipped in tests)');
+  assert.ok(!seed.includes('__QA_'), 'QA seed placeholders must be fully substituted before applying');
   await db.exec(seed);
   console.log('QA seed first pass applied.');
 
