@@ -4,6 +4,7 @@ import KycPanel from './KycPanel';
 import KycCorrectionScreen from './KycCorrectionScreen';
 import { kycAction, type KycApplication } from '../services/kycApi';
 import { setProtectedForRoute } from '../lib/screenshotProtection';
+import type { VerificationIntent } from '../lib/accountRouting';
 
 type EntryState = 'not_started' | 'in_review' | 'approved' | 'needs_correction' | 'rejected' | 'expired' | 'withdrawn';
 type StateContent = { label: string; title: string; instruction: string; action?: string };
@@ -39,7 +40,7 @@ function formatVerifiedDate(value?: string | null): string | null {
   return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
 }
 
-export default function KycEntryScreen() {
+export default function KycEntryScreen({ verificationIntent = null }: { verificationIntent?: VerificationIntent | null }) {
   const [applications, setApplications] = useState<KycApplication[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -47,6 +48,16 @@ export default function KycEntryScreen() {
   const [showWorkspace, setShowWorkspace] = useState(false);
   const [showCorrection, setShowCorrection] = useState(false);
   const mounted = useRef(false);
+  const autoOpenedIntent = useRef('');
+  const intentKey = verificationIntent
+    ? JSON.stringify([
+      verificationIntent.mode,
+      verificationIntent.category,
+      verificationIntent.occupation ?? '',
+      verificationIntent.communityId ?? '',
+      verificationIntent.communityName ?? '',
+    ])
+    : '';
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -91,6 +102,18 @@ export default function KycEntryScreen() {
     };
   }, [load]);
 
+  useEffect(() => {
+    if (!verificationIntent || !intentKey || loading || applications === null) return;
+    if (autoOpenedIntent.current === intentKey) return;
+    try {
+      if (getEntryState(applications[0] ?? null) !== 'not_started') return;
+    } catch {
+      return;
+    }
+    autoOpenedIntent.current = intentKey;
+    setShowWorkspace(true);
+  }, [verificationIntent, intentKey, loading, applications]);
+
   const current = applications?.[0] ?? null;
   let state: EntryState | null = applications === null ? null : 'not_started';
   let content: StateContent | null = applications === null ? null : stateContent.not_started;
@@ -132,7 +155,10 @@ export default function KycEntryScreen() {
         <button type="button" className="text-button kyc-entry-back" onClick={() => { setShowWorkspace(false); void load(); }}>
           <ArrowLeft size={15} /> Back to verification
         </button>
-        <KycPanel />
+        <KycPanel
+          initialCategory={verificationIntent?.category ?? (verificationIntent?.mode === 'work' ? 'artisan' : 'individual')}
+          initialOccupation={verificationIntent?.occupation ?? ''}
+        />
       </div>
     );
   }

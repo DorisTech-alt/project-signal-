@@ -26,7 +26,10 @@ import AccountSecurity from './components/AccountSecurity';
 import ProductAreaScreen from './components/ProductWorkspace';
 import SocialFeedScreen from './components/SocialFeedScreen';
 import SponsorPortalScreen from './components/SponsorPortalScreen';
-import { flushSync } from 'react-dom';
+import {
+  HOME_ACCOUNT_ROUTE, accountBackLabel, accountRouteFromState,
+  type AccountOrigin, type AccountRoute, type AccountView, type VerificationIntent,
+} from './lib/accountRouting';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase, supabaseProjectUrl } from './lib/supabase';
@@ -88,8 +91,8 @@ const navGroups: { label: string; keys: Screen[]; help?: boolean }[] = [
 
 function App() {
   const [screen, setScreen] = useState<Screen>(readInitialScreen);
-  const [accountTab, setAccountTab] = useState<'profile' | 'security' | 'verification' | 'notifications'>('profile');
-  const [, setAccountDetail] = useState(false);
+  const [accountRoute, setAccountRoute] = useState<AccountRoute>(HOME_ACCOUNT_ROUTE);
+  const [communityFocusId, setCommunityFocusId] = useState<string | null>(null);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
   const [privacyRequestType, setPrivacyRequestType] = useState<PrivacyRequestType>('access');
   const [introductionOpen, setIntroductionOpen] = useState(() => !hasSeenIntroduction());
@@ -136,7 +139,13 @@ function App() {
     if (mobileMenuOpenRef.current) return;
     // Keep the drawer on its own history entry so Android/system Back closes it.
     // The current query (for example a shared ?post= target) must survive.
-    window.history.pushState({ screen, mobileMenu: true }, '', `${window.location.search}#${screen}`);
+    const state = {
+      screen,
+      mobileMenu: true,
+      ...(screen === 'account' ? { accountRoute } : {}),
+      ...(screen === 'communities' && communityFocusId ? { communityFocusId } : {}),
+    };
+    window.history.pushState(state, '', `${window.location.search}#${screen}`);
     menuHistoryOpenRef.current = true;
     updateMobileMenu(true);
   };
@@ -233,7 +242,11 @@ function App() {
     window.history.scrollRestoration = 'manual';
     // Preserve a valid incoming deep link (for example /#account) and any shared
     // query parameters (for example ?post=…#social) on first load.
-    window.history.replaceState({ screen }, '', `${window.location.pathname}${window.location.search}#${screen}`);
+    window.history.replaceState(
+      { screen, ...(screen === 'account' ? { accountRoute } : {}), ...(screen === 'communities' && communityFocusId ? { communityFocusId } : {}) },
+      '',
+      `${window.location.pathname}${window.location.search}#${screen}`,
+    );
     const onBack = (event: PopStateEvent) => {
       // Back/close performed by our own drawer close helper: consume it.
       if (closingDrawerRef.current) {
@@ -250,6 +263,8 @@ function App() {
       const next = (event.state?.screen as Screen) ?? 'home';
       void setProtectedForRoute(next).catch(() => {});
       setScreen(next);
+      setAccountRoute(next === 'account' ? accountRouteFromState(event.state) : HOME_ACCOUNT_ROUTE);
+      setCommunityFocusId(next === 'communities' && typeof event.state?.communityFocusId === 'string' ? event.state.communityFocusId : null);
       // Returning to Social restores a shared ?post= target so the deep link
       // keeps pointing at the same post after a Back navigation.
       const sharedPost = new URLSearchParams(window.location.search).get('post');
@@ -263,19 +278,31 @@ function App() {
   // Route changes may carry a Social post target (?post=<id>#social) so shared
   // links and the Home welcome card survive navigation and Back.
   const routeUrl = (next: Screen, postId?: string) => `${window.location.pathname}${next === 'social' && postId ? `?post=${encodeURIComponent(postId)}` : ''}#${next}`;
-  const setRoute = (next: Screen, options?: { postId?: string }) => {
+  const historyStateFor = (next: Screen, nextAccountRoute: AccountRoute, nextCommunityFocusId: string | null) => ({
+    screen: next,
+    ...(next === 'account' ? { accountRoute: nextAccountRoute } : {}),
+    ...(next === 'communities' && nextCommunityFocusId ? { communityFocusId: nextCommunityFocusId } : {}),
+  });
+  const setRoute = (next: Screen, options?: { postId?: string; accountRoute?: AccountRoute; communityFocusId?: string | null }) => {
     const drawerOpen = mobileMenuOpenRef.current;
     const routeChanged = next !== screen;
+    const nextAccountRoute = next === 'account' ? (options?.accountRoute ?? HOME_ACCOUNT_ROUTE) : HOME_ACCOUNT_ROUTE;
+    const nextCommunityFocusId = next === 'communities' ? (options?.communityFocusId ?? null) : null;
+    const nextHistoryState = historyStateFor(next, nextAccountRoute, nextCommunityFocusId);
     void setProtectedForRoute(next).catch(() => {});
     if (routeChanged) {
       if (drawerOpen && menuHistoryOpenRef.current) {
         // Replace the drawer entry so Back from the new screen returns to the previous screen.
-        window.history.replaceState({ screen: next }, '', routeUrl(next, options?.postId));
+        window.history.replaceState(nextHistoryState, '', routeUrl(next, options?.postId));
         menuHistoryOpenRef.current = false;
       } else {
-        window.history.pushState({ screen: next }, '', routeUrl(next, options?.postId));
+        window.history.pushState(nextHistoryState, '', routeUrl(next, options?.postId));
       }
+    } else if (next === 'account' || next === 'communities') {
+      window.history.replaceState(nextHistoryState, '', routeUrl(next, options?.postId));
     }
+    setAccountRoute(nextAccountRoute);
+    setCommunityFocusId(nextCommunityFocusId);
     setScreen(next);
     setNotice('');
     if (drawerOpen) {
@@ -285,6 +312,35 @@ function App() {
     } else {
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
+  };
+  const openAccountView = (
+    view: AccountView,
+    options?: { origin?: AccountOrigin; intent?: VerificationIntent | null; communityFocusId?: string | null },
+  ) => {
+    const origin = options?.origin ?? 'settings';
+    const intent = options?.intent ?? null;
+    const nextRoute: AccountRoute = { view, origin, intent };
+    const focusId = options?.communityFocusId ?? intent?.communityId ?? null;
+    if (screen === 'communities') {
+      // Keep the originating Communities entry pointing at the card that opened
+      // verification so Back restores the same group in context.
+      window.history.replaceState(historyStateFor('communities', HOME_ACCOUNT_ROUTE, focusId), '', routeUrl('communities'));
+      setCommunityFocusId(focusId);
+    }
+    const nextHistoryState = historyStateFor('account', nextRoute, null);
+    const drawerOpen = mobileMenuOpenRef.current;
+    if (drawerOpen && menuHistoryOpenRef.current) {
+      window.history.replaceState(nextHistoryState, '', routeUrl('account'));
+      menuHistoryOpenRef.current = false;
+    } else {
+      window.history.pushState(nextHistoryState, '', routeUrl('account'));
+    }
+    void setProtectedForRoute('account').catch(() => {});
+    setAccountRoute(nextRoute);
+    setScreen('account');
+    setNotice('');
+    if (drawerOpen) updateMobileMenu(false);
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
   const toast = (message: string) => {
     setNotice(message);
@@ -312,7 +368,6 @@ function App() {
   }, [screen]);
 
   useEffect(() => { document.getElementById('page-title')?.focus({ preventScroll: true }); }, [screen]);
-  useEffect(() => { if (screen !== 'account') setAccountDetail(false); }, [screen]);
 
   const handleAccountDeleted = async () => {
     try { await disableDeviceNotifications(); } catch { /* Continue with local cleanup. */ }
@@ -331,7 +386,8 @@ function App() {
     setSelectedProposal(null);
     setInterest('');
     setSocialTarget(null);
-    setAccountTab('profile');
+    setAccountRoute(HOME_ACCOUNT_ROUTE);
+    setCommunityFocusId(null);
     setPrivacyRequestType('access');
     closeMobileMenu();
     setHelpOpen(false);
@@ -363,14 +419,14 @@ function App() {
     if (kind === 'chat' || content.includes('private message') || content.includes('conversation')) { navTo('messages'); return; }
     if (content.includes('sponsor portal') || content.includes('sponsored contribution')) { navTo('sponsor'); return; }
     if (content.includes('reporter application') || content.includes('news reporter status')) { navTo('news'); return; }
-    if (content.includes('verification') || content.includes('identity check')) { flushSync(() => setAccountTab('verification')); navTo('account'); return; }
+    if (content.includes('verification') || content.includes('identity check')) { openAccountView('verification', { origin: 'notifications' }); return; }
     if (content.includes('withdrawal') || content.includes('payout') || content.includes('reward')) { navTo('earn'); return; }
     if (content.includes('service listing') || content.includes('service approval')) { navTo('services'); return; }
     if (kind === 'social') { setSocialTarget(item.target_type && item.target_id ? {type:item.target_type,id:item.target_id} : null); navTo('social'); return; }
     if (['like', 'follow'].includes(kind) || /\b(liked|following|followed)\b/.test(content)) { setSocialTarget(item.target_type && item.target_id ? {type:item.target_type,id:item.target_id} : null); navTo('social'); return; }
     if (content.includes('news') || content.includes('story')) { navTo('news'); return; }
     if (content.includes('community') || content.includes('group access')) { navTo('communities'); return; }
-    setAccountTab('profile'); navTo('account');
+    navTo('account');
   };
 
   const openIntroduction = () => { setHelpOpen(false); setReplayingIntroduction(true); };
@@ -441,8 +497,8 @@ function App() {
             {screen === 'provider' && <ProviderScreen onViewRules={() => navTo('privacy')} backendConfigured={isSupabaseConfigured} signedIn={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to access an approved provider account.'), 0); }} />}
             {screen === 'trust' && <TrustScreen onShowTips={() => setShowTips((value) => !value)} showTips={showTips} />}
             {screen === 'privacy' && <PrivacyScreen key={`privacy-${privacyRequestType}`} initialRequestType={privacyRequestType} onBack={() => navTo('home')} backendConfigured={isSupabaseConfigured} hasAccount={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to submit or review your privacy requests.'), 0); }} />}
-            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<AccountSections email={currentUser.email ?? ''} userId={currentUser.id} fallbackName={String(currentUser.user_metadata?.display_name ?? '')} initialTab={accountTab} onSensitiveRoute={setProtectedForRoute} onSignOut={handleSignOut} onAccountDeleted={handleAccountDeleted} onDetailChange={setAccountDetail} onBackHome={()=>navTo('home')} changePassword={<ChangePassword/>} security={<AccountSecurity/>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycEntryScreen/></>} screenshots={<ScreenshotSettings/>} contacts={<ContactSettings/>} interactions={<InteractionSettings/>} privacyRequests={<PrivacyRequestsPanel backendConfigured={isSupabaseConfigured} hasAccount={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to submit or review your privacy requests.'), 0); }}/>} />:<AuthAccess initialMode={authMode} onSensitiveRoute={setProtectedForRoute} onAuthenticated={()=>setRoute('home')} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
-            {(['services', 'communities', 'news', 'earn', 'crypto'] as const).includes(screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto') && <ProductAreaScreen key={`${screen}:${currentUser?.id ?? 'guest'}`} area={screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto'} user={currentUser} onAccount={() => navTo('account')} onArea={navTo} onSensitiveRoute={setProtectedForRoute} />}
+            {screen === 'account' && <>{authLoading?<div className="auth-loading" role="status">Opening your account…</div>:currentUser?<AccountSections email={currentUser.email ?? ''} userId={currentUser.id} fallbackName={String(currentUser.user_metadata?.display_name ?? '')} view={accountRoute.view} onOpenView={(view) => openAccountView(view, { origin: accountRoute.origin })} onDetailBack={() => window.history.back()} detailBackLabel={accountBackLabel(accountRoute)} onSensitiveRoute={setProtectedForRoute} onSignOut={handleSignOut} onAccountDeleted={handleAccountDeleted} onBackHome={()=>navTo('home')} changePassword={<ChangePassword/>} security={<AccountSecurity/>} verification={<><VerificationOverview/><StudentVerificationPanel/><KycEntryScreen verificationIntent={accountRoute.intent}/></>} screenshots={<ScreenshotSettings/>} contacts={<ContactSettings/>} interactions={<InteractionSettings/>} privacyRequests={<PrivacyRequestsPanel backendConfigured={isSupabaseConfigured} hasAccount={Boolean(currentUser)} onRequireSignIn={() => { navTo('account'); window.setTimeout(() => toast('Sign in to submit or review your privacy requests.'), 0); }}/>} />:<AuthAccess initialMode={authMode} onSensitiveRoute={setProtectedForRoute} onAuthenticated={()=>setRoute('home')} onHelp={()=>setHelpOpen(true)} onBrowse={()=>navTo('home')}/>}</>}
+            {(['services', 'communities', 'news', 'earn', 'crypto'] as const).includes(screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto') && <ProductAreaScreen key={`${screen}:${currentUser?.id ?? 'guest'}`} area={screen as 'services' | 'communities' | 'news' | 'earn' | 'crypto'} user={currentUser} communityFocusId={communityFocusId} onVerification={(intent, options) => openAccountView('verification', { origin: options?.origin ?? 'communities', intent, communityFocusId: options?.communityFocusId ?? intent.communityId ?? null })} onAccount={() => navTo('account')} onArea={navTo} onSensitiveRoute={setProtectedForRoute} />}
 
 
           </main>

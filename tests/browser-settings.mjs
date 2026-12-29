@@ -20,6 +20,7 @@ await context.route(`${backendUrl}/**`,async route=>{
  if(url.pathname.endsWith('/device-access'))data={verified:true};
  else if(url.pathname.endsWith('/token')){passwordChecks++;if(body.password==='wrong-current'){status=400;data={msg:'Invalid credentials',error_code:'invalid_credentials'};}else data=session;}
  else if(url.pathname.endsWith('/user')){if(req.method()==='PUT'){passwordUpdates++;assert.equal(body.current_password,'correct-password');assert.equal(body.password,'replacement-password');if(!body.nonce){status=400;data={msg:'Reauthentication needed',error_code:'reauthentication_needed'};}else{assert.equal(body.nonce,'654321');data=user;}}else data=user;}
+ else if(url.pathname.endsWith('/factors'))data=[];
  else if(url.pathname.endsWith('/reauthenticate')){securityCodes++;data={};}
  else if(url.pathname.endsWith('/otp')){otpRequests++;data={};}
  else if(url.pathname.endsWith('/rest/v1/profiles')&&req.method()==='PATCH'){data={id:user.id};}
@@ -28,7 +29,7 @@ await context.route(`${backendUrl}/**`,async route=>{
  else if(url.pathname.endsWith('/payout_destinations'))data=[{id:'70000000-0000-4000-8000-000000000001',provider_ref:'fixture-destination',masked_label:'Test bank ••1234'}];
  else if(url.pathname.endsWith('/messaging-api')){if(body.action==='reserve_media'){assert.equal(body.purpose,'profile');data={data:{id:photoId,path:`${user.id}/${photoId}`,token:'signed-upload-fixture'}};}else if(body.action==='complete_media'){assert.equal(body.id,photoId);data={data:{saved:true}};}else data={data:{}};}
  else if(url.pathname.includes('/storage/v1/')){uploadedPhoto=true;data={Key:`app-photos/${user.id}/${photoId}`,Id:photoId};}
- else if(url.pathname.endsWith('/product-api')){switch(body.action){case 'get_account_access':data={data:{roles:['requester'],aal:'aal1'}};break;case 'get_my_age_status':data={data:{adultVerified:true,accountType:'individual',ageStatus:'adult',studentVerified:false,sellingAllowed:true}};break;case 'get_student_verification':data={data:null};break;case 'get_profile_details':data={data:savedProfile};break;case 'get_profile_photo':data={data:{url:uploadedPhoto?(brokenPhoto?'data:image/png;base64,AAAA':photoUrl):null}};break;case 'save_profile_details':if(failProfileSave){status=400;data={error:'This action is unavailable. Check permissions, membership, attachment and conversation status.'};break;}lastProfileSave=body;savedProfile={...savedProfile,username:body.username,bio:body.bio,schoolAttended:body.schoolAttended,relationshipStatus:body.relationshipStatus,city:body.city,stateName:body.stateName,country:body.country,visibility:body.visibility,locationPermission:body.locationPermission};data={data:savedProfile};break;case 'save_profile_photo':data={data:{saved:true,hasPhoto:true}};break;case 'get_reward_balance':data={data:{ledger_kobo:20000,reserved_kobo:20000-payoutBalance,available_kobo:payoutBalance}};break;case 'get_product_review_queue':status=403;data={error:'Staff role required'};break;case 'request_payout':assert.equal(body.amountNaira,'100');assert.equal(body.destinationRef,'fixture-destination');payoutRequests++;payoutBalance-=10000;data={data:{id:'payout-fixture',status:'requested'}};break;default:data={data:[]};}}
+ else if(url.pathname.endsWith('/product-api')){switch(body.action){case 'get_account_access':data={data:{roles:['requester'],aal:'aal1'}};break;case 'get_my_age_status':data={data:{adultVerified:true,accountType:'individual',ageStatus:'adult',studentVerified:false,sellingAllowed:true}};break;case 'get_student_verification':data={data:null};break;case 'get_profile_details':data={data:savedProfile};break;case 'get_profile_photo':data={data:{url:uploadedPhoto?(brokenPhoto?'data:image/png;base64,AAAA':photoUrl):null}};break;case 'save_profile_details':if(failProfileSave){status=400;data={error:'This action is unavailable. Check permissions, membership, attachment and conversation status.'};break;}lastProfileSave=body;savedProfile={...savedProfile,username:body.username,bio:body.bio,schoolAttended:body.schoolAttended,relationshipStatus:body.relationshipStatus,city:body.city,stateName:body.stateName,country:body.country,visibility:body.visibility,locationPermission:body.locationPermission};data={data:savedProfile};break;case 'save_profile_photo':data={data:{saved:true,hasPhoto:true}};break;case 'get_reward_balance':data={data:{ledger_kobo:20000,reserved_kobo:20000-payoutBalance,available_kobo:payoutBalance}};break;case 'get_billing_status':data={data:{tier:'free',status:'none',starts_at:null,ends_at:null}};break;case 'get_product_review_queue':status=403;data={error:'Staff role required'};break;case 'request_payout':assert.equal(body.amountNaira,'100');assert.equal(body.destinationRef,'fixture-destination');payoutRequests++;payoutBalance-=10000;data={data:{id:'payout-fixture',status:'requested'}};break;default:data={data:[]};}}
  else if(url.pathname.endsWith('/kyc-api'))data={data:[]};
  else if(url.pathname.endsWith('/public-feed'))data={data:[]};
  else if(url.pathname.endsWith('/rest/v1/profiles')&&url.searchParams.get('select')==='account_setup_completed')data={account_setup_completed:true};
@@ -70,6 +71,65 @@ assert.equal(await page.getByText('Privacy & account controls',{exact:false}).co
 assert.equal(await page.locator('.settings-row').filter({hasText:'Contact & account data'}).count(),0,'Contact settings are merged into Privacy & controls');
 assert.ok(!/visibility/i.test(await page.locator('.settings-row').filter({hasText:'Edit profile'}).innerText()),'Edit profile no longer advertises visibility controls');
 await page.getByRole('button',{name:'Search settings',exact:true}).click();await page.getByLabel('Search settings',{exact:true}).fill('zzz-no-match');await page.getByText('No matching settings.',{exact:true}).waitFor();await page.getByLabel('Search settings',{exact:true}).fill('billing');assert.equal(await page.locator('.settings-row').filter({hasText:'Plan & Billing'}).count(),1,'Search keeps the matching row');assert.equal(await page.locator('.settings-row').filter({hasText:'Edit profile'}).count(),0,'Search hides non-matching rows');await page.getByRole('button',{name:'Close settings search',exact:true}).click();
+// Audit every interactive Settings row: exact destination, contextual back,
+// on-screen Back and system Back must all return to the Settings home.
+const rowByTitle=title=>page.locator('.settings-row').filter({has:page.locator('.settings-row-title strong').filter({hasText:new RegExp('^'+title.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'$')})});
+const settingsHome=()=>page.getByRole('heading',{name:'Settings & privacy',exact:true}).waitFor();
+const detailHeading=page.locator('.settings-detail-heading h2');
+const settingsAudit=[
+ ['Edit profile','Edit profile'],
+ ['Change password','Change password'],
+ ['Verification','Verification'],
+ ['Security','Security'],
+ ['Notifications','Notifications'],
+ ['Appearance & interaction','Appearance & interaction'],
+ ['Profile visibility','Profile visibility'],
+ ['Plan & Billing','Plan & Billing'],
+ ['Privacy & controls','Privacy & controls'],
+ ['Community standards','Trust & safety'],
+];
+assert.equal(await page.locator('.settings-row').count(),10,'Settings exposes exactly ten interactive rows for the routing audit');
+for(const [rowTitle,expectedHeading] of settingsAudit){
+ const row=rowByTitle(rowTitle);
+ assert.equal(await row.count(),1,`Settings row must exist for ${rowTitle}`);
+ await row.click();
+ await detailHeading.waitFor({state:'visible'});
+ assert.equal(await detailHeading.textContent(),expectedHeading,`${rowTitle} opens ${expectedHeading}`);
+ assert.equal(await page.getByRole('heading',{name:'Settings & privacy',exact:true}).count(),0,`${rowTitle} leaves the Settings home`);
+ assert.equal(await page.locator('.settings-detail-heading').count(),1,`${rowTitle} uses one compact detail header`);
+ const back=page.getByRole('button',{name:'Back to Settings',exact:true});
+ assert.equal(await back.count(),1,`${rowTitle} shows the Settings back control`);
+ assert.equal(await back.getAttribute('aria-label'),'Back to Settings');
+ await back.click();
+ await settingsHome();
+ assert.equal(await page.locator('.settings-detail-heading').count(),0,`On-screen Back from ${rowTitle} returns to Settings`);
+ await rowByTitle(rowTitle).click();
+ await detailHeading.waitFor({state:'visible'});
+ assert.equal(await detailHeading.textContent(),expectedHeading,`${rowTitle} reopens ${expectedHeading}`);
+ await page.goBack();
+ await settingsHome();
+ assert.equal(await page.locator('.settings-detail-heading').count(),0,`System Back from ${rowTitle} returns to Settings`);
+}
+// Leaving Settings while a detail is open must not resurrect that stale view.
+await rowByTitle('Security').click();
+await detailHeading.waitFor({state:'visible'});
+assert.equal(await detailHeading.textContent(),'Security');
+await page.getByRole('button',{name:'Project Signal home',exact:true}).click();
+await page.getByRole('heading',{name:'Home',exact:true}).waitFor();
+await page.locator('.profile-button').click();
+await settingsHome();
+assert.equal(await page.locator('.settings-detail-heading').count(),0,'Reopening Settings after leaving a detail resets to the Settings home');
+assert.equal(await rowByTitle('Security').count(),1,'Reopening Settings shows the row list again');
+// Malformed history state must fall back safely instead of rendering an unknown view.
+await page.evaluate(()=>{const state={screen:'account',accountRoute:{view:'not-a-settings-view',origin:'communities'}};history.replaceState(state,'','#account');dispatchEvent(new PopStateEvent('popstate',{state}));});
+await settingsHome();
+assert.equal(await page.locator('.settings-detail-heading').count(),0,'Unknown account views fall back to the Settings home');
+await page.evaluate(()=>{const state={screen:'account',accountRoute:{view:'security',origin:'unknown-origin'}};history.replaceState(state,'','#account');dispatchEvent(new PopStateEvent('popstate',{state}));});
+await detailHeading.waitFor({state:'visible'});
+assert.equal(await detailHeading.textContent(),'Security');
+assert.equal(await page.getByRole('button',{name:'Back to Settings',exact:true}).count(),1,'Unknown origins fall back to the Settings back label');
+await page.evaluate(()=>{const state={screen:'account',accountRoute:{view:'home',origin:'settings'}};history.replaceState(state,'','#account');dispatchEvent(new PopStateEvent('popstate',{state}));});
+await settingsHome();
 await page.locator('.settings-row').filter({hasText:'Community standards'}).click();await page.getByRole('heading',{name:'Trust & safety',exact:true}).waitFor();
 assert.equal(await page.locator('.settings-detail-heading').count(),1,'Trust & safety opens with the standard compact sub-page header');assert.equal(await page.getByRole('button',{name:'Back to Settings',exact:true}).count(),1);
 assert.equal(await page.locator('.trust-banner,.privacy-hero,.settings-promo-card').count(),0,'Trust & safety no longer shows a giant promo card');

@@ -8,6 +8,7 @@ import {uploadAppPhoto} from '../services/messagingApi';
 import { formatStatus } from '../lib/presentation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
+import type { AccountOrigin, VerificationIntent } from '../lib/accountRouting';
 import { ArrowLeft, ArrowRight, Flag, CircleHelp, Store, UsersRound, MessageCircle, Newspaper, Sparkles, Clock3, ClipboardCheck, WalletCards, ShieldCheck, Search, ChevronDown, Bike, Brush, ChefHat, Code2, Crown, Disc3, Droplets, Footprints, GraduationCap, Laptop, Scissors, Smartphone, Utensils, Zap } from 'lucide-react';
 import { submitReport, type ReportTargetType, type ReportReasonCode } from '../services/reportApi';
 import { fetchServices, fetchServiceReviews, fetchMyServiceListings, fetchMyServiceInquiries, fetchCommunities, fetchMyMemberships, fetchMyCommunityOccupationAccess, type CommunityOccupationAccess, type CommunityMembership, fetchCommunityPosts, fetchNews, getNewsReporterState, applyNewsReporter, type NewsReporterState, fetchEarningCampaigns, fetchMyApplications, fetchMyRewards, fetchRewardBalance, fetchPayoutDestinations, type RewardBalance, type PayoutDestination, fetchMyPayoutRequests, fetchMyNewsSubmissions, fetchMyBlockedUsers, productAction, type HistoryCursor, type ServiceListing, type ServiceReview, type ServiceInquiry, type Community, type CommunityPost, type NewsArticle, type EarningCampaign, type CampaignApplication, type RewardEntry, type PayoutRequest, type NewsSubmission, type BlockedUser } from '../services/productApi';
@@ -60,11 +61,20 @@ function CommunityCover({ visual, icon, className = '' }: { visual: { src: strin
   </span>;
 }
 
-export default function ProductAreaScreen({ area, user, onAccount, onArea, onSensitiveRoute }: { area: ProductArea; user: User | null; onAccount: () => void; onArea: (area: ProductArea) => void; onSensitiveRoute: (routeName: string | null) => void | Promise<void> }) {
+export default function ProductAreaScreen({ area, user, communityFocusId = null, onVerification, onAccount, onArea, onSensitiveRoute }: {
+  area: ProductArea;
+  user: User | null;
+  communityFocusId?: string | null;
+  onVerification: (intent: VerificationIntent, options?: { origin?: AccountOrigin; communityFocusId?: string | null }) => void;
+  onAccount: () => void;
+  onArea: (area: ProductArea) => void;
+  onSensitiveRoute: (routeName: string | null) => void | Promise<void>;
+}) {
   const copy = productAreaCopy[area];
   const [helpOpen, setHelpOpen] = useState(false);
   const [sectionReady, setSectionReady] = useState(false);
   const loadId = useRef(0);
+  const communityFocusHandled = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -279,6 +289,16 @@ export default function ProductAreaScreen({ area, user, onAccount, onArea, onSen
     }
   };
   useEffect(() => { if (selectedCommunityId) { window.scrollTo({top:0,behavior:'instant'}); document.getElementById('community-channel-title')?.focus({preventScroll:true}); } }, [selectedCommunityId]);
+  useEffect(() => {
+    if (area !== 'communities' || loading || !sectionReady || !communityFocusId) return;
+    if (communityFocusHandled.current === communityFocusId) return;
+    const card = Array.from(document.querySelectorAll<HTMLElement>('.community-directory-card'))
+      .find(element => element.dataset.communityId === communityFocusId);
+    if (!card) return;
+    communityFocusHandled.current = communityFocusId;
+    card.scrollIntoView({ block: 'center' });
+    card.focus({ preventScroll: true });
+  }, [area, loading, sectionReady, communityFocusId, communities]);
   const openReport = (targetType: ReportTargetType, targetId: string, title: string) => { if (!user) { setErrorMessage('Sign in before reporting content.'); onAccount(); return; } setSelectedReport({ targetType, targetId, title }); setReportReason('other'); setReportDetails(''); setMessage(''); setErrorMessage(''); };
   const sendReport = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (!selectedReport) return; setReportBusy(true); setMessage(''); setErrorMessage(''); try { await submitReport({ targetType: selectedReport.targetType, targetId: selectedReport.targetId, reasonCode: reportReason, details: reportDetails.trim() }); setMessage('Thanks. Your report has been sent to the review team.'); setSelectedReport(null); setReportDetails(''); } catch (error) { setErrorMessage(error instanceof Error ? error.message : 'The report could not be sent.'); } finally { setReportBusy(false); } };
 
@@ -307,7 +327,7 @@ export default function ProductAreaScreen({ area, user, onAccount, onArea, onSen
           <div className="service-detail-safety"><MessageCircle size={17}/><p>Keep your first conversation in Project Signal. Don't share passwords, one-time codes or payment details with a provider.</p></div>
           <div className="service-detail-actions">
             {user && adultVerified ? <button type="button" className="primary-button" onClick={() => document.getElementById('service-inquiry-message')?.focus()}>Ask this provider <ArrowRight size={15}/></button>
-            : user ? <button type="button" className="primary-button" onClick={onAccount}>Verify account to contact provider</button>
+            : user ? <button type="button" className="primary-button" onClick={() => onVerification({ mode: 'identity', category: 'individual' }, { origin: 'services' })}>Verify account to contact provider</button>
             : <button type="button" className="primary-button" onClick={onAccount}>Sign in to contact provider</button>}
             <button type="button" className="text-button" onClick={() => openReport('service_listing',selectedService.id,selectedService.business_name)}><Flag size={13}/> Report listing</button>
           </div>
@@ -378,7 +398,7 @@ export default function ProductAreaScreen({ area, user, onAccount, onArea, onSen
             const isProfessional = c.access_type === 'occupation_verified';
             const isReportersGroup = c.access_type === 'news_reporter_verified';
             const restrictedMembership = ['muted','removed','banned'].includes(membership?.status ?? '');
-            return <article className="product-data-card community-directory-card" key={c.id}>
+            return <article className="product-data-card community-directory-card" key={c.id} data-community-id={c.id} tabIndex={-1}>
               <div className="community-directory-top">
                 <CommunityCover className="community-directory-cover" visual={communityVisual(c.slug)} icon={communityCoverIcons[c.slug]}/>
                 <div className="community-directory-copy">
@@ -395,10 +415,10 @@ export default function ProductAreaScreen({ area, user, onAccount, onArea, onSen
                 : isReportersGroup ? reporterState?.status === 'approved'
                   ? <button type="button" className="primary-button" disabled={busy || !adultVerified} onClick={() => void joinCommunity(c)}>Join Reporters group</button>
                   : <span className="settings-help">For approved reporters</span>
-                : !isProfessional ? <button type="button" className="primary-button" disabled={busy} onClick={() => adultVerified ? void joinCommunity(c) : onAccount()}>{adultVerified ? 'Join community' : 'Verify account to join'}</button>
+                : !isProfessional ? <button type="button" className="primary-button" disabled={busy} onClick={() => adultVerified ? void joinCommunity(c) : onVerification({ mode: 'identity', category: 'individual', communityId: c.id, communityName: c.name })}>{adultVerified ? 'Join community' : 'Verify account to join'}</button>
                 : request?.status === 'approved' ? <button type="button" className="primary-button" disabled={busy || !adultVerified || !occupationAccess?.eligible} onClick={() => void joinCommunity(c)}>Join group</button>
                 : request?.status === 'pending' ? <span className="settings-help">Your request is waiting for a moderator.</span>
-                : !occupationAccess?.eligible ? <button type="button" className="primary-button" onClick={() => onAccount()}>Verify your work first</button>
+                : !occupationAccess?.eligible ? <button type="button" className="primary-button" onClick={() => onVerification({ mode: 'work', category: occupationAccess?.category ?? 'artisan', occupation: occupationAccess?.occupation ?? undefined, communityId: c.id, communityName: c.name })}>Verify your work first</button>
                 : <button type="button" className="primary-button" disabled={busy || !adultVerified} onClick={() => void runAction({ action: 'request_community_occupation_access', communityId: c.id }, `Your request to join ${c.name} has been sent.`)}>{request?.status === 'rejected' || request?.status === 'revoked' ? 'Request access again' : 'Request to join'}</button>}
               </div> : <button type="button" className="primary-button" onClick={onAccount}>Sign in to join</button>}
               {isProfessional && request?.status === 'rejected' && request.review_reason && <p className="settings-help">Reason: {request.review_reason}</p>}

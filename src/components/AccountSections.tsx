@@ -13,9 +13,9 @@ import BillingScreen from './BillingScreen';
 import DeleteAccountAction from './DeleteAccountAction';
 import ProfileEditor, { ProfileVisibilityEditor } from './ProfileEditor';
 import SettingsToggle from './SettingsToggle';
+import type { AccountView } from '../lib/accountRouting';
 
-type InitialTab = 'profile' | 'security' | 'verification' | 'notifications';
-type View = 'home' | 'profile' | 'visibility' | 'password' | 'verification' | 'billing' | 'security' | 'notifications' | 'appearance' | 'privacy' | 'trust';
+type View = AccountView;
 
 type NativeNotificationStatus = {
   appEnabled: boolean;
@@ -247,11 +247,13 @@ export default function AccountSections({
   contacts,
   interactions,
   privacyRequests,
-  initialTab = 'profile',
+  view,
+  onOpenView,
+  onDetailBack,
+  detailBackLabel,
   onSensitiveRoute,
   onSignOut,
   onAccountDeleted,
-  onDetailChange,
   onBackHome,
 }: {
   email: string;
@@ -265,15 +267,15 @@ export default function AccountSections({
   contacts: ReactNode;
   interactions: ReactNode;
   privacyRequests?: ReactNode;
-  initialTab?: InitialTab;
+  view: View;
+  onOpenView: (view: View) => void;
+  onDetailBack: () => void;
+  detailBackLabel: string;
   onSensitiveRoute: (routeName: string | null) => void | Promise<void>;
   onSignOut: () => Promise<boolean>;
   onAccountDeleted: () => void;
-  onDetailChange?: (detail: boolean) => void;
   onBackHome: () => void;
 }) {
-  const [view, setView] = useState<View>(() =>
-    initialTab === 'verification' || initialTab === 'security' || initialTab === 'notifications' ? initialTab : 'home');
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -299,17 +301,6 @@ export default function AccountSections({
     return `${title} ${detail}`.toLocaleLowerCase().includes(query);
   };
 
-  useEffect(() => {
-    setView(initialTab === 'verification' || initialTab === 'security' || initialTab === 'notifications' ? initialTab : 'home');
-  }, [initialTab]);
-
-  const detailOpen = view !== 'home';
-
-  useEffect(() => {
-    onDetailChange?.(detailOpen);
-    return () => { if (detailOpen) onDetailChange?.(false); };
-  }, [detailOpen, onDetailChange]);
-
   useLayoutEffect(() => {
     onSensitiveRoute(view === 'verification' ? 'kyc'
       : view === 'security' || view === 'password' ? 'password' : null);
@@ -326,7 +317,7 @@ export default function AccountSections({
 
   const navigate = (next: View) => {
     setMessage('');
-    setView(next);
+    onOpenView(next);
   };
 
   const confirmSignOut = async () => {
@@ -366,7 +357,7 @@ export default function AccountSections({
     return (
       <section className="settings-page settings-detail-page">
         <header className="settings-detail-heading">
-          <button type="button" className="settings-back" onClick={() => navigate('home')} aria-label="Back to Settings">
+          <button type="button" className="settings-back" onClick={onDetailBack} aria-label={detailBackLabel}>
             <ArrowLeft size={18} aria-hidden="true" />
           </button>
           <h2 id="page-title" tabIndex={-1}>{viewTitles[view]}</h2>
