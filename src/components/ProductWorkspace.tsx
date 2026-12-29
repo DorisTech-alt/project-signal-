@@ -60,7 +60,7 @@ function CommunityCover({ visual, icon, className = '' }: { visual: { src: strin
   </span>;
 }
 
-export default function ProductAreaScreen({ area, user, onAccount, onArea, onNotifications, onSensitiveRoute }: { area: ProductArea; user: User | null; onAccount: () => void; onArea: (area: ProductArea) => void; onNotifications: () => void; onSensitiveRoute: (routeName: string | null) => void | Promise<void> }) {
+export default function ProductAreaScreen({ area, user, onAccount, onArea, onSensitiveRoute }: { area: ProductArea; user: User | null; onAccount: () => void; onArea: (area: ProductArea) => void; onSensitiveRoute: (routeName: string | null) => void | Promise<void> }) {
   const copy = productAreaCopy[area];
   const [helpOpen, setHelpOpen] = useState(false);
   const [sectionReady, setSectionReady] = useState(false);
@@ -283,7 +283,7 @@ export default function ProductAreaScreen({ area, user, onAccount, onArea, onNot
   const sendReport = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (!selectedReport) return; setReportBusy(true); setMessage(''); setErrorMessage(''); try { await submitReport({ targetType: selectedReport.targetType, targetId: selectedReport.targetId, reasonCode: reportReason, details: reportDetails.trim() }); setMessage('Thanks. Your report has been sent to the review team.'); setSelectedReport(null); setReportDetails(''); } catch (error) { setErrorMessage(error instanceof Error ? error.message : 'The report could not be sent.'); } finally { setReportBusy(false); } };
 
   if (area === 'crypto') return <div className="product-area-layout">
-    <CryptoComingSoon onNotify={onNotifications} onBackToEarn={() => onArea('earn')} />
+    <CryptoComingSoon user={user} onBackToEarn={() => onArea('earn')} onAccount={onAccount} />
   </div>;
 
   return <div className="product-area-layout">

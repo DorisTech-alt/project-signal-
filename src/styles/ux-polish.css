@@ -1904,6 +1904,38 @@ summary:focus-visible,
   gap: calc(var(--radius) * 0.5);
 }
 
+.crypto-coming-confirmed {
+  margin: 0;
+  padding: calc(var(--radius) * 0.625) calc(var(--radius) * 0.75);
+  border: 1px solid var(--ux-border);
+  border-radius: calc(var(--radius) * 0.75);
+  background: var(--bg);
+  color: var(--ux-ink);
+  font-size: var(--ux-mobile-caption);
+  font-weight: 650;
+  line-height: 1.55;
+}
+
+.crypto-coming-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--radius) * 0.5);
+  margin: 0;
+  padding: calc(var(--radius) * 0.625) calc(var(--radius) * 0.75);
+  border: 1px solid var(--ux-border);
+  border-radius: calc(var(--radius) * 0.75);
+  background: var(--bg);
+  color: var(--ux-ink);
+  font-size: var(--ux-mobile-caption);
+  line-height: 1.55;
+}
+
+.crypto-coming-error p {
+  margin: 0;
+}
+
 @media (max-width: 700px) {
   .crypto-coming-features {
     grid-template-columns: 1fr;

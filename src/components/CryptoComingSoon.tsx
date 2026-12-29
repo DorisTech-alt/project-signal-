@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
-import { Bell, GraduationCap, Repeat2, ShieldCheck, TrendingUp } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { User } from '@supabase/supabase-js';
+import { Bell, Check, GraduationCap, Repeat2, ShieldCheck, TrendingUp } from 'lucide-react';
+import { fetchCryptoInterestStatus, registerCryptoInterest } from '../services/productApi';
 
 type PreviewAsset = { symbol: string; name: string; icon: ReactNode };
 
@@ -49,7 +51,49 @@ const features = [
   },
 ];
 
-export default function CryptoComingSoon({ onNotify, onBackToEarn }: { onNotify: () => void; onBackToEarn: () => void }) {
+type InterestStatus = 'loading' | 'ready' | 'registered' | 'error';
+
+const OFFLINE_MESSAGE = "You're offline. Check your connection and try again.";
+const SAVE_ERROR_MESSAGE = "We couldn't save your request. Check your connection and try again.";
+const STATUS_ERROR_MESSAGE = "We couldn't check your request status. Check your connection and try again.";
+
+export default function CryptoComingSoon({ user, onBackToEarn, onAccount }: { user: User | null; onBackToEarn: () => void; onAccount: () => void }) {
+  const [status, setStatus] = useState<InterestStatus>(user ? 'loading' : 'ready');
+  const [confirmed, setConfirmed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const requestId = useRef(0);
+
+  const checkStatus = async () => {
+    if (!user) return;
+    const id = ++requestId.current;
+    setStatus('loading'); setError('');
+    try {
+      const state = await fetchCryptoInterestStatus();
+      if (id !== requestId.current) return;
+      setStatus(state.registered ? 'registered' : 'ready');
+      if (state.registered) setConfirmed(true);
+    } catch {
+      if (id !== requestId.current) return;
+      setStatus('error');
+      setError(typeof navigator !== 'undefined' && navigator.onLine === false ? OFFLINE_MESSAGE : STATUS_ERROR_MESSAGE);
+    }
+  };
+  useEffect(() => { void checkStatus(); return () => { ++requestId.current; }; }, [user?.id]);
+
+  const request = async () => {
+    if (!user || saving || status === 'registered') return;
+    setSaving(true); setError('');
+    try {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('offline');
+      const state = await registerCryptoInterest();
+      if (state.registered) { setStatus('registered'); setConfirmed(true); }
+      else { setStatus('ready'); setError(SAVE_ERROR_MESSAGE); }
+    } catch {
+      setError(typeof navigator !== 'undefined' && navigator.onLine === false ? OFFLINE_MESSAGE : SAVE_ERROR_MESSAGE);
+    } finally { setSaving(false); }
+  };
+
   return <section className="panel product-workspace-panel crypto-coming-soon" aria-labelledby="crypto-coming-title">
     <header className="crypto-coming-header">
       <span className="eyebrow">COMING SOON</span>
@@ -73,8 +117,13 @@ export default function CryptoComingSoon({ onNotify, onBackToEarn }: { onNotify:
       </article>)}
     </div>
     <p className="crypto-coming-compliance"><ShieldCheck size={16}/> Crypto value can go down. Yield is variable and provided by third-party protocols. You control your keys.</p>
+    {confirmed && status === 'registered' && <p className="crypto-coming-confirmed" role="status">You're on the list. We'll notify you when Crypto Earn is ready.</p>}
+    {error && <div className="crypto-coming-error" role="alert"><p>{error}</p><button type="button" className="text-button" disabled={saving} onClick={() => status === 'error' ? void checkStatus() : void request()}>Try again</button></div>}
     <div className="crypto-coming-actions">
-      <button type="button" className="primary-button" onClick={onNotify}><Bell size={16}/> Notify me</button>
+      {!user ? <button type="button" className="primary-button" onClick={onAccount}><Bell size={16}/> Sign in to get notified</button>
+        : status === 'registered' ? <button type="button" className="primary-button" disabled><Check size={16}/> Request received</button>
+        : status === 'loading' ? <button type="button" className="primary-button" disabled aria-busy="true">Checking…</button>
+        : <button type="button" className="primary-button" disabled={saving} onClick={() => void request()}><Bell size={16}/> {saving ? 'Saving…' : 'Notify me'}</button>}
       <button type="button" className="outline-button" onClick={onBackToEarn}>Back to Earn</button>
     </div>
   </section>;
