@@ -24,7 +24,7 @@
 --   __QA_USER_ID__            the QA account the user-scoped sample content
 --                             (chats, notifications, follows, payout destination,
 --                             community memberships) is attached to.
---   -- __QA_MEDIA_SOCIAL__ / -- __QA_MEDIA_NEWS__
+--   The two standalone photo-media marker lines at the end of this file are
 --                             replaced with app_media inserts + bindings only
 --                             when the seed script successfully uploaded the
 --                             generated placeholder images to app-photos.

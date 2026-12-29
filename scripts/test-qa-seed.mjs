@@ -35,8 +35,8 @@ try {
   const template = await readFile(new URL('../supabase/seed/qa_seed.sql', import.meta.url), 'utf8');
   const seed = template
     .replaceAll('__QA_USER_ID__', qa)
-    .replaceAll('-- __QA_MEDIA_SOCIAL__', '-- (photo skipped in tests)')
-    .replaceAll('-- __QA_MEDIA_NEWS__', '-- (photo skipped in tests)');
+    .replaceAll('\n-- __QA_MEDIA_SOCIAL__\n', '\n-- (photo skipped in tests)\n')
+    .replaceAll('\n-- __QA_MEDIA_NEWS__\n', '\n-- (photo skipped in tests)\n');
   await db.exec(seed);
   console.log('QA seed first pass applied.');
 

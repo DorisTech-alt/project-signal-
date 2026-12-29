@@ -205,10 +205,12 @@ update public.news_submissions set photo_id='7a000000-0000-4000-8000-00000000032
 // ---------------------------------------------------------------------------
 const template = await Deno.readTextFile(new URL('../supabase/seed/qa_seed.sql', import.meta.url));
 if (!template.includes('__QA_USER_ID__')) throw new Error('QA seed template is missing the __QA_USER_ID__ placeholder.');
+// The media markers are replaced as standalone lines so comment text elsewhere
+// in the template can never absorb generated SQL.
 const sql = template
   .replaceAll('__QA_USER_ID__', qaUserId)
-  .replaceAll('-- __QA_MEDIA_SOCIAL__', socialMediaSql || '-- (social photo skipped)')
-  .replaceAll('-- __QA_MEDIA_NEWS__', newsMediaSql || '-- (news photo skipped)');
+  .replaceAll('\n-- __QA_MEDIA_SOCIAL__\n', `\n${socialMediaSql || '-- (social photo skipped)'}\n`)
+  .replaceAll('\n-- __QA_MEDIA_NEWS__\n', `\n${newsMediaSql || '-- (news photo skipped)'}\n`);
 
 await query(`begin;\n${sql}\ncommit;`);
 console.log('QA seed applied in one transaction. Sample content is clearly labelled and uses reserved .invalid addresses.');
