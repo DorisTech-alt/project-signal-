@@ -6,10 +6,13 @@ import SponsoredFeedCard from './SponsoredFeedCard';
 import { placeFeedAds, useFeedAds } from '../lib/feedAds';
 import {uploadAppPhoto} from '../services/messagingApi';
 import { formatStatus } from '../lib/presentation';
+import { relativeTime } from '../lib/relativeTime';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { User } from '@supabase/supabase-js';
 import type { AccountOrigin, VerificationIntent } from '../lib/accountRouting';
-import { ArrowLeft, ArrowRight, Flag, CircleHelp, Store, UsersRound, MessageCircle, Newspaper, Sparkles, Clock3, ClipboardCheck, WalletCards, ShieldCheck, Search, ChevronDown, Bike, Brush, ChefHat, Code2, Crown, Disc3, Droplets, Footprints, GraduationCap, Laptop, Scissors, Smartphone, Utensils, Zap } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Flag, CircleHelp, Store, UsersRound, MessageCircle, MessageSquare, Heart, MoreHorizontal, RefreshCw, Newspaper, Sparkles, Clock3, ClipboardCheck, WalletCards, ShieldCheck, Search, ChevronDown, Bike, Brush, ChefHat, Code2, Crown, Disc3, Droplets, Footprints, GraduationCap, Laptop, Scissors, Smartphone, Utensils, Zap, X, Info, LogOut, VolumeX } from 'lucide-react';
+import '../styles/communities.css';
 import { submitReport, type ReportTargetType, type ReportReasonCode } from '../services/reportApi';
 import { fetchServices, fetchServiceReviews, fetchMyServiceListings, fetchMyServiceInquiries, fetchCommunities, fetchMyMemberships, fetchMyCommunityOccupationAccess, type CommunityOccupationAccess, type CommunityMembership, fetchCommunityPosts, fetchNews, getNewsReporterState, applyNewsReporter, type NewsReporterState, fetchEarningCampaigns, fetchMyApplications, fetchMyRewards, fetchRewardBalance, fetchPayoutDestinations, type RewardBalance, type PayoutDestination, fetchMyPayoutRequests, fetchMyNewsSubmissions, fetchMyBlockedUsers, productAction, type HistoryCursor, type ServiceListing, type ServiceReview, type ServiceInquiry, type Community, type CommunityPost, type NewsArticle, type EarningCampaign, type CampaignApplication, type RewardEntry, type PayoutRequest, type NewsSubmission, type BlockedUser } from '../services/productApi';
 const communityVisuals: Record<string, { src: string; alt: string }> = {
@@ -46,7 +49,21 @@ const communityCoverIcons: Record<string, ReactNode> = {
   'catering-services': <ChefHat size={24}/>,
   'news-reporters': <Newspaper size={24}/>,
 };
+// Any group outside the sourced list still receives a distinct token-based
+// category icon, so a missing slug can never render a text glyph placeholder.
+const communityCategoryIcons: Record<string, ReactNode> = {
+  'General services': <UsersRound size={24}/>,
+  Technology: <Code2 size={24}/>,
+  'Home repairs': <Zap size={24}/>,
+  Learning: <GraduationCap size={24}/>,
+  Events: <Sparkles size={24}/>,
+  Transport: <Bike size={24}/>,
+  Food: <Utensils size={24}/>,
+  'Personal services': <Scissors size={24}/>,
+  News: <Newspaper size={24}/>,
+};
 function communityVisual(slug: string) { return communityVisuals[slug] ?? null; }
+function communityCoverIcon(slug: string, categoryKey: string) { return communityCoverIcons[slug] ?? communityCategoryIcons[categoryKey] ?? <UsersRound size={24}/>; }
 function CommunityCover({ visual, icon, className = '' }: { visual: { src: string; alt: string } | null; icon?: ReactNode; className?: string }) {
   const [failed, setFailed] = useState(false);
   const coverIcon = icon ?? <UsersRound size={24}/>;
@@ -58,6 +75,23 @@ function CommunityCover({ visual, icon, className = '' }: { visual: { src: strin
   return <span className={`community-cover-frame ${className}`.trim()} role={failed ? 'img' : undefined} aria-label={failed ? visual.alt : undefined}>
     <span className="community-cover-fallback" aria-hidden="true">{coverIcon}</span>
     <img className={`community-cover-image${failed ? ' is-failed' : ''}`} src={visual.src} alt={visual.alt} loading="lazy" onError={() => setFailed(true)}/>
+  </span>;
+}
+const memberFallback = 'Project Signal member';
+function memberDisplayName(name: string | null | undefined, own = false): string {
+  if (own) return 'You';
+  const trimmed = typeof name === 'string' ? name.trim() : '';
+  if (!trimmed || trimmed === 'Member' || /^[0-9a-f]{8}-[0-9a-f]{4}/i.test(trimmed) || /^member\s+[0-9a-f]/i.test(trimmed)) return memberFallback;
+  return trimmed;
+}
+function memberInitials(name: string): string {
+  const initials = name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(word => word.charAt(0).toLocaleUpperCase()).join('');
+  return initials || 'PS';
+}
+function MemberAvatar({ name, src }: { name: string; src?: string | null }) {
+  const [failed, setFailed] = useState(false);
+  return <span className="cg-avatar" aria-hidden="true">
+    {src && !failed ? <img src={src} alt="" loading="lazy" onError={() => setFailed(true)}/> : memberInitials(name)}
   </span>;
 }
 
@@ -92,6 +126,11 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
   const [communityPostSearch, setCommunityPostSearch] = useState('');
   const [communityPostDraft, setCommunityPostDraft] = useState('');
   const [communityFeedRefreshing, setCommunityFeedRefreshing] = useState(false);
+  const [communityMenuOpen, setCommunityMenuOpen] = useState(false);
+  const [communityDialog, setCommunityDialog] = useState<'info' | 'rules' | 'leave' | null>(null);
+  const [postMenuId, setPostMenuId] = useState('');
+  const [likedCommunityPosts, setLikedCommunityPosts] = useState<Set<string>>(new Set());
+  const communityComposerRef = useRef<HTMLTextAreaElement | null>(null);
   const [memberships, setMemberships] = useState<CommunityMembership[]>([]);
   const [occupationAccess, setOccupationAccess] = useState<CommunityOccupationAccess | null>(null);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
@@ -177,6 +216,35 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
     void load();
     return () => { ++loadId.current; };
   }, [area, user?.id]);
+  useEffect(() => {
+    if (!user) { setLikedCommunityPosts(new Set()); return; }
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(`signal:community-likes:${user.id}`) ?? '[]') as unknown;
+      setLikedCommunityPosts(new Set(Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []));
+    } catch { setLikedCommunityPosts(new Set()); }
+  }, [user?.id]);
+  useEffect(() => {
+    setCommunityMenuOpen(false);
+    setCommunityDialog(null);
+    setPostMenuId('');
+    setCommunityPostSearch('');
+    setCommunityPostDraft('');
+  }, [area, selectedCommunityId]);
+  useEffect(() => {
+    if (!communityMenuOpen && !communityDialog && !postMenuId) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (communityDialog) setCommunityDialog(null);
+      else { setCommunityMenuOpen(false); setPostMenuId(''); }
+    };
+    const closeOutside = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest('[data-community-menu-root]')) { setCommunityMenuOpen(false); setPostMenuId(''); }
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    document.addEventListener('pointerdown', closeOutside);
+    return () => { document.removeEventListener('keydown', closeOnEscape); document.removeEventListener('pointerdown', closeOutside); };
+  }, [communityMenuOpen, communityDialog, postMenuId]);
   useEffect(() => () => {
     if (!payoutProtected.current) return;
     payoutProtected.current = false;
@@ -258,6 +326,8 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
   };
   const naira = (kobo: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 2 }).format(kobo / 100);
   const selectedCommunity = communities.find(community => community.id === selectedCommunityId) ?? null;
+  const activeCommunityMembership = selectedCommunity ? memberships.find(membership => membership.community_id === selectedCommunity.id) : null;
+  const canPostInCommunity = Boolean(user && adultVerified && activeCommunityMembership?.status === 'active');
   const normalizedCommunitySearch = communitySearch.trim().toLocaleLowerCase();
   const communityCategories = [...new Set(communities.map(community => community.category_key).filter(Boolean))].sort((a,b) => a.localeCompare(b));
   const filteredCommunities = communities.filter(community => {
@@ -274,7 +344,10 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
   useEffect(() => { if (selectedServiceId) { window.scrollTo({top:0,behavior:'instant'}); document.getElementById('service-detail-title')?.focus({preventScroll:true}); } }, [selectedServiceId]);
   const selectedCommunityPosts = posts.filter(post => post.community_id === selectedCommunityId).sort((a, b) => communityFeedSort === 'newest' ? new Date(b.created_at).getTime() - new Date(a.created_at).getTime() : new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
   const normalizedCommunityPostSearch = communityPostSearch.trim().toLocaleLowerCase();
-  const filteredCommunityPosts = selectedCommunityPosts.filter(post => !normalizedCommunityPostSearch || `${post.author_name ?? ''} ${post.body}`.toLocaleLowerCase().includes(normalizedCommunityPostSearch));
+  const filteredCommunityPosts = selectedCommunityPosts.filter(post => {
+    const authorName = memberDisplayName(post.author_name, post.is_own);
+    return !normalizedCommunityPostSearch || `${authorName} ${post.body}`.toLocaleLowerCase().includes(normalizedCommunityPostSearch);
+  });
   const refreshCommunityFeed = async () => {
     if (communityFeedRefreshing) return;
     setCommunityFeedRefreshing(true);
@@ -287,6 +360,32 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
     } finally {
       setCommunityFeedRefreshing(false);
     }
+  };
+  const toggleCommunityPostLike = (postId: string) => {
+    setLikedCommunityPosts(current => {
+      const next = new Set(current);
+      if (next.has(postId)) next.delete(postId);
+      else next.add(postId);
+      if (user) {
+        try { window.localStorage.setItem(`signal:community-likes:${user.id}`, JSON.stringify(Array.from(next))); }
+        catch { /* Like state stays in memory when browser storage is unavailable. */ }
+      }
+      return next;
+    });
+  };
+  const replyToCommunityPost = (post: CommunityPost) => {
+    const authorName = memberDisplayName(post.author_name, post.is_own);
+    const mention = `@${authorName} `;
+    setCommunityPostDraft(current => current.trim() ? `${current.trimEnd()}\n${mention}` : mention);
+    window.requestAnimationFrame(() => communityComposerRef.current?.focus());
+  };
+  const openLeaveConfirmation = () => {
+    setCommunityMenuOpen(false);
+    setCommunityDialog('leave');
+  };
+  const leaveCommunity = async () => {
+    if (!selectedCommunity) return;
+    await runAction({action:'leave_community',communityId:selectedCommunity.id},'You left this community.',() => { setCommunityDialog(null); setSelectedCommunityId(''); });
   };
   useEffect(() => { if (selectedCommunityId) { window.scrollTo({top:0,behavior:'instant'}); document.getElementById('community-channel-title')?.focus({preventScroll:true}); } }, [selectedCommunityId]);
   useEffect(() => {
@@ -308,9 +407,9 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
 
   return <div className="product-area-layout">
     <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} topic={area}/>
-    {area === 'services'
+    {area === 'services' || area === 'communities'
       ? <div className="product-area-compact-help"><button type="button" className="text-button" onClick={() => setHelpOpen(true)}><CircleHelp size={16}/> Help</button></div>
-      : <section className="product-section-heading"><div className="product-section-label"><span className="product-section-icon">{copy.icon}</span><p>{area === 'communities' ? 'Connect with people in your field' : area === 'news' ? 'Latest stories and updates' : 'Browse paid surveys and testing'}</p></div><button type="button" className="text-button" onClick={() => setHelpOpen(true)}><CircleHelp size={17}/> Help</button></section>}
+      : <section className="product-section-heading"><div className="product-section-label"><span className="product-section-icon">{copy.icon}</span><p>{area === 'news' ? 'Latest stories and updates' : 'Browse paid surveys and testing'}</p></div><button type="button" className="text-button" onClick={() => setHelpOpen(true)}><CircleHelp size={17}/> Help</button></section>}
     {message && <div className="product-status-message" role="status">{message}</div>}
     {errorMessage && <div className="product-status-message error" role="alert">{errorMessage}<button type="button" className="outline-button" disabled={loading} onClick={() => void load()}>Retry</button></div>}
     {user && !adultVerified && area !== 'services' && <div className="product-status-message">Complete account verification before posting, messaging, applying to campaigns or requesting payouts.</div>}
@@ -360,31 +459,89 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
     </div>}
     {!loading && sectionReady && area === 'communities' && <div className="product-workspace community-workspace">
       {selectedCommunity ? <>
-        <section className="panel product-workspace-panel community-channel-hero">
-          <CommunityCover className="community-channel-cover" visual={communityVisual(selectedCommunity.slug)} icon={communityCoverIcons[selectedCommunity.slug]}/>
-          <button type="button" className="text-button community-back" onClick={() => setSelectedCommunityId('')}><ArrowLeft size={16}/> All communities</button>
-          <div className="community-channel-meta"><span className="product-data-pill">{selectedCommunity.category_key}</span><span className="product-data-pill">{selectedCommunity.access_type === 'open' ? 'Open community' : 'Work-verified group'}</span><span className="product-data-pill">You are a member</span></div>
-          <h2 id="community-channel-title" tabIndex={-1}>{selectedCommunity.name}</h2>
-          <p>{selectedCommunity.description}</p>
-          <details className="community-channel-rules"><summary>Read community rules</summary><p>{selectedCommunity.rules}</p></details>
-          <div className="community-channel-actions">
-            <button type="button" className="outline-button" disabled={busy} onClick={() => void runAction({action:'leave_community',communityId:selectedCommunity.id},'You left this community.',() => setSelectedCommunityId(''))}>Leave group</button>
-            <button type="button" className="text-button" onClick={() => openReport('community',selectedCommunity.id,selectedCommunity.name)}><Flag size={13}/> Report community</button>
+        <section className="community-page" aria-label={`${selectedCommunity.name} group discussions`}>
+          <header className="cg-header">
+            <button type="button" className="cg-back" onClick={() => setSelectedCommunityId('')}><ArrowLeft size={16} aria-hidden="true"/><span>All communities</span></button>
+            <div className="cg-identity">
+              <CommunityCover className="cg-cover" visual={communityVisual(selectedCommunity.slug)} icon={communityCoverIcon(selectedCommunity.slug, selectedCommunity.category_key)}/>
+              <div className="cg-titleblock">
+                <h2 id="community-channel-title" tabIndex={-1}>{selectedCommunity.name}</h2>
+                <div className="cg-badges">
+                  <span className="cg-badge">{selectedCommunity.category_key}</span>
+                  <span className="cg-badge">{selectedCommunity.access_type === 'open' ? 'Open community' : 'Work-verified group'}</span>
+                  <span className="cg-badge">{activeCommunityMembership?.status === 'muted' ? 'Posting restricted' : 'Member'}</span>
+                </div>
+              </div>
+              <div className="cg-menu-wrap" data-community-menu-root>
+                <button type="button" className="cg-icon-button" aria-label="Group options" aria-haspopup="menu" aria-expanded={communityMenuOpen} onClick={() => setCommunityMenuOpen(value => !value)}><MoreHorizontal size={18}/></button>
+                {communityMenuOpen && <div className="cg-menu" role="menu" aria-label="Group options">
+                  <button type="button" role="menuitem" onClick={() => { setCommunityMenuOpen(false); setCommunityDialog('info'); }}><Info size={16} aria-hidden="true"/>Group info</button>
+                  <button type="button" role="menuitem" onClick={() => { setCommunityMenuOpen(false); setCommunityDialog('rules'); }}><ClipboardCheck size={16} aria-hidden="true"/>Group rules</button>
+                  <button type="button" role="menuitem" onClick={() => { setCommunityMenuOpen(false); openReport('community',selectedCommunity.id,selectedCommunity.name); }}><Flag size={16} aria-hidden="true"/>Report community</button>
+                  <button type="button" role="menuitem" onClick={openLeaveConfirmation}><LogOut size={16} aria-hidden="true"/>Leave group</button>
+                </div>}
+              </div>
+            </div>
+            <p className="cg-description">{selectedCommunity.description}</p>
+          </header>
+          <div className="community-feed-toolbar">
+            <label className="cg-search"><Search size={16} aria-hidden="true"/><span className="cg-sr-only">Search discussions</span><input type="search" aria-label="Search discussions" placeholder="Search discussions" value={communityPostSearch} onChange={event => setCommunityPostSearch(event.target.value)}/></label>
+            <label className="cg-sort"><span className="cg-sr-only">Sort group discussions</span><select aria-label="Sort group discussions" value={communityFeedSort} onChange={event => setCommunityFeedSort(event.target.value as 'newest' | 'oldest')}><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select><ChevronDown size={15} aria-hidden="true"/></label>
+            <button type="button" className="cg-icon-button cg-refresh" aria-label="Refresh feed" disabled={communityFeedRefreshing || loading} onClick={() => void refreshCommunityFeed()}><RefreshCw size={17} aria-hidden="true" className={communityFeedRefreshing ? 'is-refreshing' : undefined}/></button>
           </div>
+          {canPostInCommunity && <form className="community-composer" onSubmit={e => void submitAction(e,'create_community_post',{communityId:selectedCommunity.id})}>
+            <textarea ref={communityComposerRef} name="body" required minLength={1} maxLength={2400} aria-label="Your message" placeholder={`Write a post to ${selectedCommunity.name}...`} value={communityPostDraft} onChange={event => setCommunityPostDraft(event.target.value)}/>
+            <div className="community-composer-row">
+              {communityPostDraft.length >= 2200 && <p className="community-composer-count" aria-live="polite">{communityPostDraft.length.toLocaleString()} / 2,400 characters</p>}
+              <button className="community-composer-submit" disabled={busy || !communityPostDraft.trim()}>{busy ? 'Posting…' : 'Post to community'} <ArrowRight size={15}/></button>
+            </div>
+          </form>}
+          {filteredCommunityPosts.length ? <div className="community-feed-list">{filteredCommunityPosts.map(post => {
+            const authorName = memberDisplayName(post.author_name, post.is_own);
+            const liked = likedCommunityPosts.has(post.id);
+            return <article className="community-feed-post" key={post.id}>
+              <div className="cg-post-head">
+                <MemberAvatar name={authorName} src={post.is_own ? null : post.author_avatar_url}/>
+                <div className="cg-post-author"><b>{authorName}</b><time dateTime={post.created_at}>{relativeTime(post.created_at)}</time></div>
+                <div className="cg-menu-wrap" data-community-menu-root>
+                  <button type="button" className="cg-icon-button cg-post-menu" aria-label="Post options" aria-haspopup="menu" aria-expanded={postMenuId === post.id} onClick={() => setPostMenuId(current => current === post.id ? '' : post.id)}><MoreHorizontal size={17}/></button>
+                  {postMenuId === post.id && <div className="cg-menu" role="menu" aria-label="Post options">
+                    <button type="button" role="menuitem" onClick={() => { setPostMenuId(''); openReport('community_post',post.id,`Post in ${post.community_slug}`); }}><Flag size={16} aria-hidden="true"/>Report</button>
+                    {!post.is_own && <button type="button" role="menuitem" disabled={busy} onClick={() => { setPostMenuId(''); void runAction({action:'block_user_from_post',postId:post.id},'Member muted.'); }}><VolumeX size={16} aria-hidden="true"/>Mute</button>}
+                  </div>}
+                </div>
+              </div>
+              <p className="cg-post-body">{post.body}</p>
+              <div className="cg-post-actions">
+                <button type="button" className="cg-action" aria-pressed={liked} onClick={() => toggleCommunityPostLike(post.id)}><Heart size={16} aria-hidden="true"/>{liked ? 'Liked' : 'Like'}</button>
+                {canPostInCommunity && <button type="button" className="cg-action" onClick={() => replyToCommunityPost(post)}><MessageSquare size={16} aria-hidden="true"/>Reply</button>}
+              </div>
+            </article>;
+          })}</div> : <div className="empty-state compact-empty community-channel-empty" role="status"><div className="empty-illustration"><MessageCircle size={23}/></div><h4>{selectedCommunityPosts.length ? 'No discussions match your search' : 'No posts in this group yet'}</h4><p>{selectedCommunityPosts.length ? 'Try another word or search for a member name.' : 'Start a useful discussion or share an update with this community.'}</p>{communityPostSearch && <button type="button" className="text-button" onClick={() => setCommunityPostSearch('')}>Clear search</button>}</div>}
         </section>
-        <section className="panel product-workspace-panel community-channel-feed">
-          <div className="community-channel-section-heading"><div><h3>Group discussions</h3><p>Posts shared by people in {selectedCommunity.name}.</p></div><div className="community-feed-tools"><span className="product-data-pill">{filteredCommunityPosts.length} of {selectedCommunityPosts.length} posts</span><label className="community-feed-sort"><span>Sort</span><span className="community-select-box community-sort-select"><select aria-label="Sort group discussions" value={communityFeedSort} onChange={event => setCommunityFeedSort(event.target.value as 'newest' | 'oldest')}><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select><ChevronDown size={15} aria-hidden="true"/></span></label><button type="button" className="outline-button community-feed-refresh" disabled={communityFeedRefreshing || loading} onClick={() => void refreshCommunityFeed()}>{communityFeedRefreshing ? 'Refreshing…' : 'Refresh feed'}</button></div></div>
-          <div className="community-post-search" role="search" aria-label="Search group discussions"><label className="community-filter-field"><span>Search discussions</span><span className="community-search-box"><Search size={16} aria-hidden="true"/><input type="search" aria-label="Search discussions" placeholder="Search posts or members" value={communityPostSearch} onChange={event => setCommunityPostSearch(event.target.value)}/></span></label></div>
-          {filteredCommunityPosts.length ? <div className="product-list-stack">{filteredCommunityPosts.map(post => <article className="product-list-row community-post-row" key={post.id}><div><h4>{post.author_name || 'Community member'}</h4><p className="community-post-date">{new Date(post.created_at).toLocaleString()}</p><p>{post.body}</p><div className="community-post-actions"><button type="button" className="text-button" onClick={() => openReport('community_post',post.id,`Post in ${post.community_slug}`)}><Flag size={13}/> Report post</button>{!post.is_own && <button type="button" className="text-button" disabled={busy} onClick={() => void runAction({action:'block_user_from_post',postId:post.id},'Member blocked.')}>Block member</button>}</div></div><span className="product-data-pill">Published</span></article>)}</div> : <div className="empty-state compact-empty community-channel-empty" role="status"><div className="empty-illustration"><MessageCircle size={23}/></div><h4>{selectedCommunityPosts.length ? 'No discussions match your search' : 'No posts in this group yet'}</h4><p>{selectedCommunityPosts.length ? 'Try another word or search for a member name.' : 'Start a useful discussion or share an update with this community.'}</p>{communityPostSearch && <button type="button" className="text-button" onClick={() => setCommunityPostSearch('')}>Clear search</button>}</div>}
-        </section>
-        {user && adultVerified && <section className="panel product-workspace-panel community-channel-compose">
-          <h3>Start a conversation</h3><p>Keep posts respectful and avoid sharing private details about yourself or other people.</p>
-          <form className="product-workspace-form" onSubmit={e => void submitAction(e,'create_community_post',{communityId:selectedCommunity.id})}>
-            <label>Your message<textarea name="body" required minLength={1} maxLength={2400} value={communityPostDraft} onChange={event => setCommunityPostDraft(event.target.value)} placeholder="Share a useful idea, question or update with this community."/></label>
-            {communityPostDraft.length >= 2200 && <p className="community-composer-count" aria-live="polite">{communityPostDraft.length.toLocaleString()} / 2,400 characters</p>}
-            <button className="primary-button" disabled={busy || !communityPostDraft.trim()}>{busy ? 'Posting…' : 'Post to community'} <ArrowRight size={15}/></button>
-          </form>
-        </section>}
+        {communityDialog && selectedCommunity && createPortal(<div className="cg-dialog-backdrop" onPointerDown={event => { if (event.target === event.currentTarget) setCommunityDialog(null); }}>
+          <section className="cg-dialog" role="dialog" aria-modal="true" aria-labelledby="community-dialog-title">
+            <div className="cg-dialog-head">
+              <h3 id="community-dialog-title">{communityDialog === 'info' ? 'Group info' : communityDialog === 'rules' ? 'Group rules' : `Leave ${selectedCommunity.name}?`}</h3>
+              <button type="button" className="cg-icon-button cg-dialog-close" aria-label="Close group dialog" onClick={() => setCommunityDialog(null)}><X size={17}/></button>
+            </div>
+            {communityDialog === 'info' ? <>
+              <div className="cg-info-identity">
+                <CommunityCover className="cg-cover" visual={communityVisual(selectedCommunity.slug)} icon={communityCoverIcon(selectedCommunity.slug, selectedCommunity.category_key)}/>
+                <div className="cg-info-copy"><b>{selectedCommunity.name}</b><span className="cg-badge">{selectedCommunity.category_key}</span></div>
+              </div>
+              <p className="cg-dialog-copy">{selectedCommunity.description}</p>
+              <div className="cg-badges"><span className="cg-badge">{selectedCommunity.access_type === 'open' ? 'Open community' : 'Work-verified group'}</span><span className="cg-badge">{activeCommunityMembership?.status === 'muted' ? 'Posting restricted' : 'Member'}</span></div>
+              <div className="cg-dialog-actions"><button type="button" onClick={() => setCommunityDialog(null)}>Close</button></div>
+            </> : communityDialog === 'rules' ? <>
+              <p className="cg-dialog-copy cg-dialog-rules">{selectedCommunity.rules}</p>
+              <div className="cg-dialog-actions"><button type="button" onClick={() => setCommunityDialog(null)}>Close</button></div>
+            </> : <>
+              <p className="cg-dialog-copy">You will stop seeing posts from this group. You can join again later if the group allows new members.</p>
+              <div className="cg-dialog-actions"><button type="button" onClick={() => setCommunityDialog(null)}>Cancel</button><button type="button" className="cg-danger-button" disabled={busy} onClick={() => void leaveCommunity()}>{busy ? 'Leaving…' : 'Leave group'}</button></div>
+            </>}
+          </section>
+        </div>, document.body)}
       </> : <>
         <section className="panel product-workspace-panel community-directory">
           <div className="community-discovery-controls" role="search" aria-label="Find a group">
@@ -400,7 +557,7 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
             const restrictedMembership = ['muted','removed','banned'].includes(membership?.status ?? '');
             return <article className="product-data-card community-directory-card" key={c.id} data-community-id={c.id} tabIndex={-1}>
               <div className="community-directory-top">
-                <CommunityCover className="community-directory-cover" visual={communityVisual(c.slug)} icon={communityCoverIcons[c.slug]}/>
+                <CommunityCover className="community-directory-cover" visual={communityVisual(c.slug)} icon={communityCoverIcon(c.slug, c.category_key)}/>
                 <div className="community-directory-copy">
                   <h3>{c.name}</h3>
                   <p className="community-directory-description">{c.description}</p>
@@ -428,7 +585,7 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
           })}</div> : <div className="empty-state compact-empty" role="status"><div className="empty-illustration"><UsersRound size={23}/></div><h4>{communities.length ? 'No groups match your search' : 'No communities available yet'}</h4><p>{communities.length ? 'Try another name or choose a different category.' : 'Community groups will appear here when they are published. Check back for new groups.'}</p>{(communitySearch || communityCategory !== 'all') && <button type="button" className="text-button" onClick={() => { setCommunitySearch(''); setCommunityCategory('all'); }}>Clear filters</button>}</div>}
         </section>
         {user && !adultVerified && <div className="product-empty">Complete account verification in Profile before joining a group or posting. You can still read the rules and report harmful content.</div>}
-        {user && blockedUsers.length > 0 && <section className="panel product-workspace-panel"><h3>Blocked members</h3><p>Blocked members are hidden from the feeds covered by this setting. Unblocking allows their content to appear again.</p>{blockedUsers.map(blocked => <article className="product-list-row" key={blocked.blocked_id}><div><h4>Member {blocked.blocked_id.slice(0,8)}</h4><p>Blocked {new Date(blocked.created_at).toLocaleDateString()}</p></div><button type="button" className="text-button" disabled={busy} onClick={() => void runAction({action:'unblock_user',userId:blocked.blocked_id},'Member unblocked.')}>Unblock</button></article>)}</section>}
+        {user && blockedUsers.length > 0 && <section className="panel product-workspace-panel"><h3>Blocked members</h3><p>Blocked members are hidden from the feeds covered by this setting. Unblocking allows their content to appear again.</p><div className="community-blocked-list">{blockedUsers.map(blocked => { const blockedName = memberDisplayName(blocked.display_name); return <article className="community-blocked-row" key={blocked.blocked_id}><MemberAvatar name={blockedName} src={blocked.avatar_url}/><div><h4>{blockedName}</h4><p>Blocked {new Date(blocked.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</p></div><button type="button" className="text-button" disabled={busy} onClick={() => void runAction({action:'unblock_user',userId:blocked.blocked_id},'Member unblocked.')}>Unblock</button></article>; })}</div></section>}
       </>}
     </div>}
     {!loading && sectionReady && area === 'news' && <div className="product-workspace news-workspace">

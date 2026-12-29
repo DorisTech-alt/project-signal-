@@ -122,7 +122,7 @@ export type CommunityOccupationRequest = { id: string; community_id: string; com
 export type CommunityOccupationAccess = { eligible: boolean; occupation: string | null; category: 'artisan' | 'trader' | null; requests: CommunityOccupationRequest[] };
 export type CommunityMembership = { community_id: string; status: 'active' | 'muted' | 'left' | 'removed' | 'banned' };
 export const fetchMyMemberships = () => list<CommunityMembership>('community_memberships', 'community_id,status', 200, true);
-export type CommunityPost = { id: string; community_id: string; community_slug: string; author_name: string | null; is_own: boolean; body: string; created_at: string };
+export type CommunityPost = { id: string; community_id: string; community_slug: string; author_name: string | null; author_avatar_url?: string | null; is_own: boolean; body: string; created_at: string };
 export type NewsArticle = { has_photo:boolean; id: string; title: string; body: string; category_key: string; source_url: string | null; status: string; published_at: string; updated_at: string; retraction_note: string | null; audience?: 'regular' | 'student' };
 export type NewsReporterStatus = 'not_applied' | 'pending_review' | 'approved' | 'rejected';
 export type NewsReporterState = { accountType: 'regular' | 'student'; status: NewsReporterStatus; reviewReason: string | null; reviewedAt: string | null };
@@ -176,7 +176,7 @@ export async function fetchMyCommunityOccupationAccess(): Promise<CommunityOccup
   const result = await productAction<{data: CommunityOccupationAccess}>({action:'get_my_community_occupation_access'});
   return result.data;
 }
-export const fetchCommunityPosts = () => list<CommunityPost>('community_post_feed', 'id,community_id,community_slug,author_name,is_own,body,created_at', 50, true);
+export const fetchCommunityPosts = () => list<CommunityPost>('community_post_feed', 'id,community_id,community_slug,author_name,author_avatar_url,is_own,body,created_at', 50, true);
 export const fetchNews = () => list<NewsArticle>('news_feed', 'id,title,body,category_key,source_url,status,published_at,updated_at,retraction_note,has_photo,audience');
 export async function getNewsReporterState(): Promise<NewsReporterState> {
   const result = await productAction<{data: NewsReporterState}>({action:'get_news_reporter_status'});
@@ -199,8 +199,11 @@ export async function fetchMyNewsSubmissions(cursor?: HistoryCursor): Promise<Ne
 export async function fetchMyApplications(): Promise<CampaignApplication[]> { const client = await requireClient(); const [{data: apps,error: appError},{data: appeals,error: appealError}] = await Promise.all([client.from('campaign_applications').select('id,campaign_id,status,evidence_text,evidence_url,review_reason,applied_at').order('applied_at',{ascending:false}).limit(100),client.from('campaign_appeals').select('application_id').limit(100)]); if(appError || appealError) throw new Error('Your campaign activity could not be loaded.'); const appealed = new Set((appeals ?? []).map((a: {application_id:string})=>a.application_id)); return (apps ?? []).map((a: any)=>({...a,has_appeal:appealed.has(a.id)})); }
 export const fetchMyRewards = () => list<RewardEntry>('reward_ledger', 'id,entry_type,amount_kobo,currency,reference,note,created_at', 100, true);
 export const fetchMyPayoutRequests = () => list<PayoutRequest>('payout_requests', 'id,amount_kobo,status,review_reason,created_at', 50, true);
-export type BlockedUser = { blocked_id: string; created_at: string };
-export const fetchMyBlockedUsers = () => list<BlockedUser>('user_blocks','blocked_id,created_at',100,true);
+export type BlockedUser = { blocked_id: string; created_at: string; display_name?: string | null; avatar_url?: string | null };
+export async function fetchMyBlockedUsers(): Promise<BlockedUser[]> {
+  const result = await productAction<{data?:BlockedUser[]}>({action:'get_my_blocked_users'});
+  return Array.isArray(result?.data) ? result.data : [];
+}
 
 export async function productAction<T = unknown>(payload: Record<string, unknown>): Promise<T> {
   const client = await requireClient();

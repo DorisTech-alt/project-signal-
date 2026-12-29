@@ -58,7 +58,7 @@ async function handleProductRequest(req: Request): Promise<Response> {
     const body = await parseJsonObject(req);
     const action = text(body.action, 2, 60, 'Action');
     const caller = admin as any;
-    const supportedActions = new Set(["get_account_access", "get_billing_status", "get_operations_queue", "review_privacy_request", "manage_account_access", "record_account_verification", "create_service_listing", "manage_owned_service_listing", "create_service_inquiry", "get_my_service_inquiries", "send_service_message", "update_service_inquiry_status", "submit_service_review", "review_service_review", "review_service_listing", "create_community", "publish_community", "join_community", "leave_community", "request_community_occupation_access", "get_my_community_occupation_access", "review_community_occupation_request", "moderate_community_post", "moderate_community_member", "create_community_post", "submit_news", "resubmit_news_submission", "review_news_submission", "revise_news_article", "create_campaign", "review_earning_campaign", "get_my_age_status", "apply_campaign", "submit_campaign_evidence", "submit_campaign_appeal", "review_campaign_appeal", "review_campaign_application", "review_campaign_evidence", "confirm_campaign_funding", "get_reward_balance", "request_payout", "review_payout", "create_crypto_campaign", "set_crypto_campaign_status", "get_product_review_queue", "unblock_user", "block_user_from_post", "block_user", "create_social_post", "set_social_post_like", "create_social_comment", "set_user_follow", "get_social_profile", "get_social_comments", "get_social_connections", "set_social_post_save", "set_social_post_hide", "set_social_author_mute", "update_social_post", "delete_social_post", "get_feed_ads", "get_student_verification", "start_student_verification", "reserve_student_verification_document", "complete_student_verification_document", "submit_student_verification", "withdraw_student_verification", "get_student_verification_queue", "read_student_verification_document", "review_student_verification", "get_sponsor_workspace", "save_sponsor_profile", "create_sponsor_request", "get_sponsor_review_queue", "review_sponsor_request", "get_news_reporter_status", "apply_news_reporter", "get_news_reporter_queue", "review_news_reporter", "get_profile_details", "save_profile_details", "save_profile_photo", "save_profile_avatar", "get_profile_photo", "register_crypto_interest", "get_crypto_interest_status", "get_waitlist_signups", "update_waitlist_signup", "get_early_access_grants", "generate_early_access_grants"]);
+    const supportedActions = new Set(["get_account_access", "get_billing_status", "get_operations_queue", "review_privacy_request", "manage_account_access", "record_account_verification", "create_service_listing", "manage_owned_service_listing", "create_service_inquiry", "get_my_service_inquiries", "send_service_message", "update_service_inquiry_status", "submit_service_review", "review_service_review", "review_service_listing", "create_community", "publish_community", "join_community", "leave_community", "request_community_occupation_access", "get_my_community_occupation_access", "review_community_occupation_request", "moderate_community_post", "moderate_community_member", "create_community_post", "submit_news", "resubmit_news_submission", "review_news_submission", "revise_news_article", "create_campaign", "review_earning_campaign", "get_my_age_status", "apply_campaign", "submit_campaign_evidence", "submit_campaign_appeal", "review_campaign_appeal", "review_campaign_application", "review_campaign_evidence", "confirm_campaign_funding", "get_reward_balance", "request_payout", "review_payout", "create_crypto_campaign", "set_crypto_campaign_status", "get_product_review_queue", "unblock_user", "block_user_from_post", "block_user", "create_social_post", "set_social_post_like", "create_social_comment", "set_user_follow", "get_social_profile", "get_social_comments", "get_social_connections", "set_social_post_save", "set_social_post_hide", "set_social_author_mute", "update_social_post", "delete_social_post", "get_feed_ads", "get_student_verification", "start_student_verification", "reserve_student_verification_document", "complete_student_verification_document", "submit_student_verification", "withdraw_student_verification", "get_student_verification_queue", "read_student_verification_document", "review_student_verification", "get_sponsor_workspace", "save_sponsor_profile", "create_sponsor_request", "get_sponsor_review_queue", "review_sponsor_request", "get_news_reporter_status", "apply_news_reporter", "get_news_reporter_queue", "review_news_reporter", "get_profile_details", "save_profile_details", "save_profile_photo", "save_profile_avatar", "get_profile_photo", "register_crypto_interest", "get_crypto_interest_status", "get_waitlist_signups", "update_waitlist_signup", "get_early_access_grants", "generate_early_access_grants", "get_my_blocked_users"]);
     if (!supportedActions.has(action)) throw new HttpError(400, 'We could not complete that request.');
     const staffActions = new Set(['get_product_review_queue','get_operations_queue','record_account_verification','review_privacy_request','manage_account_access','review_service_review','review_service_listing','create_community','publish_community','review_community_occupation_request','moderate_community_post','moderate_community_member','review_news_submission','revise_news_article','review_earning_campaign','review_campaign_appeal','review_campaign_application','review_campaign_evidence','confirm_campaign_funding','review_payout','create_crypto_campaign','set_crypto_campaign_status','get_student_verification_queue','read_student_verification_document','review_student_verification','get_sponsor_review_queue','review_sponsor_request','get_news_reporter_queue','review_news_reporter','get_waitlist_signups','update_waitlist_signup','get_early_access_grants','generate_early_access_grants']);
     if (staffActions.has(action)) { requireStaffSession(roles, aal); await consumeLimit(admin, `user:${user.id}`, 'api:admin'); }
@@ -701,6 +701,35 @@ async function handleProductRequest(req: Request): Promise<Response> {
         queue.payoutRequests = result.data ?? [];
       }
       return jsonResponse({ data: queue }, 200, req);
+    }
+
+    if (action === 'get_my_blocked_users') {
+      const { data, error } = await caller.from('user_blocks').select('blocked_id,created_at').eq('blocker_id', user.id).order('created_at', { ascending: false }).limit(100);
+      if (error) throw new Error('Blocked accounts could not be loaded.');
+      const rows = data ?? [];
+      const ids = Array.from(new Set(rows.map((row: any) => row.blocked_id).filter((id: unknown): id is string => typeof id === 'string')));
+      const profiles = ids.length ? await admin.from('profiles').select('id,display_name,avatar_url,photo_object_path').in('id', ids) : { data: [], error: null };
+      if (profiles.error) throw new Error('Blocked accounts could not be loaded.');
+      const directory = new Map<string, { display_name: string; avatar_url: string | null }>();
+      for (const profile of (profiles.data ?? [])) {
+        const name = typeof profile.display_name === 'string' ? profile.display_name.trim() : '';
+        let avatarUrl: string | null = null;
+        try {
+          if (profile.avatar_url) {
+            const signed = await admin.storage.from('profile-photos').createSignedUrl(profile.avatar_url, 120);
+            if (!signed.error && signed.data?.signedUrl) avatarUrl = signed.data.signedUrl;
+          } else if (profile.photo_object_path) {
+            const signed = await admin.storage.from('app-photos').createSignedUrl(profile.photo_object_path, 120);
+            if (!signed.error && signed.data?.signedUrl) avatarUrl = signed.data.signedUrl;
+          }
+        } catch { /* Avatar enrichment is optional. */ }
+        directory.set(profile.id, { display_name: name || 'Project Signal member', avatar_url: avatarUrl });
+      }
+      return jsonResponse({ data: rows.map((row: any) => ({
+        ...row,
+        display_name: directory.get(row.blocked_id)?.display_name ?? 'Project Signal member',
+        avatar_url: directory.get(row.blocked_id)?.avatar_url ?? null,
+      })) }, 200, req);
     }
 
     if (action === 'unblock_user') {
