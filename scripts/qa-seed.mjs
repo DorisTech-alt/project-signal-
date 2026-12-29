@@ -148,6 +148,7 @@ const uploadPlaceholder = async (objectPath, png) => {
     console.warn(`Warning: image upload for ${objectPath} failed (HTTP ${response.status}); seeding text-only content. Retry with SUPABASE_SERVICE_ROLE_KEY set to attach photos.`);
     return null;
   }
+  console.log(`Uploaded ${objectPath} (${png.length} bytes) to the private app-photos bucket.`);
   return png.length;
 };
 
@@ -230,3 +231,10 @@ const summary = await query(`select
 const row = summary[0] ?? {};
 console.log(`Seeded rows: ${row.threads} chat threads, ${row.messages} messages, ${row.news_articles} news articles, ${row.listings} approved listings, ${row.campaigns} published tasks, ${row.need_groups} published need groups, ${row.social_posts} posts, ${row.notifications} notifications, ${row.sponsor_showcase} showcase entries, ${row.qa_photos} QA photos.`);
 console.log(`Payout requests in the project: ${row.payout_requests_total} (the seed never creates withdrawal requests).`);
+
+// Report the exact photo bindings so a missing object is visible immediately.
+const bindings = await query(`select
+ (select count(*) from public.app_media where object_path like 'qa-seed/%')::int as photos,
+ (select media_id is not null from public.social_posts where id='7a000000-0000-4000-8000-000000000302')::int as social_bound,
+ (select photo_id is not null from public.news_submissions where id='7a000000-0000-4000-8000-000000000101')::int as news_bound;`);
+console.log(`Photo bindings: ${bindings[0]?.photos} QA photo rows, social post bound: ${Boolean(bindings[0]?.social_bound)}, news story bound: ${Boolean(bindings[0]?.news_bound)}.`);
