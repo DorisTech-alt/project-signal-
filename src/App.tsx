@@ -10,6 +10,7 @@ import type { AppNotice } from './services/messagingApi';
 import {disableDeviceNotifications,enableDeviceNotifications,isAndroidDevice} from './lib/deviceNotifications';
 import { PushNotifications } from '@capacitor/push-notifications';
 import {resetMessagingCooldown} from './services/messagingApi';
+import { clearAllOfflineCache, clearUserCache } from './lib/offlineCache';
 import KycEntryScreen from './components/KycEntryScreen';
 import StudentVerificationPanel from './components/StudentVerificationPanel';
 import ContactSettings from './components/ContactSettings';
@@ -113,6 +114,7 @@ function App() {
   const wasMenuOpen = useRef(false);
   const [exploreSearch, setExploreSearch] = useState('');
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const previousOfflineUserId = useRef<string | null>(null);
   const [socialTarget, setSocialTarget] = useState<{type:'profile'|'post';id:string}|null>(null);
   const [authLoading, setAuthLoading] = useState(Boolean(supabase));
   // The top-bar avatar prefers the uploaded profile photo and falls back to
@@ -128,6 +130,15 @@ function App() {
     loadPhoto();
     window.addEventListener('signal:profile-photo-updated', loadPhoto);
     return () => { active = false; window.removeEventListener('signal:profile-photo-updated', loadPhoto); };
+  }, [currentUser?.id]);
+  useEffect(() => {
+    const previous = previousOfflineUserId.current;
+    const next = currentUser?.id ?? null;
+    if (previous && previous !== next) {
+      void clearUserCache(previous);
+      if (next) void clearUserCache(next);
+    }
+    previousOfflineUserId.current = next;
   }, [currentUser?.id]);
   const [helpOpen,setHelpOpen]=useState(false);
   const [helpTopic,setHelpTopic]=useState<string|undefined>();
@@ -233,6 +244,8 @@ function App() {
       if (_event === 'SIGNED_OUT') {
         forgetSessionLock(); void setProtectedForRoute(null).catch(() => {}); setCurrentUser(null); setSelectedProposal(null);
         setInterest('');
+        previousOfflineUserId.current = null;
+        void clearAllOfflineCache();
       }
     });
     return () => { active = false; subscription.unsubscribe(); };
@@ -373,6 +386,8 @@ function App() {
     try { await disableDeviceNotifications(); } catch { /* Continue with local cleanup. */ }
     try { await PushNotifications.removeAllDeliveredNotifications(); } catch { /* Device tray cleanup is best-effort. */ }
     try { await supabase?.auth.signOut({ scope: 'local' }); } catch { /* The server has already removed this account. */ }
+    await clearAllOfflineCache();
+    previousOfflineUserId.current = null;
     const projectRef = supabaseProjectUrl ? new URL(supabaseProjectUrl).hostname.split('.')[0] : '';
     if (projectRef) localStorage.removeItem(`sb-${projectRef}-auth-token`);
     for (const key of Object.keys(localStorage)) {
@@ -402,7 +417,10 @@ function App() {
     try {
       try { await disableDeviceNotifications(); } catch { /* Continue with session revocation if device cleanup is unavailable. */ }
       const { error } = await supabase.auth.signOut({ scope: 'global' });
-      return !error;
+      if (error) return false;
+      await clearAllOfflineCache();
+      previousOfflineUserId.current = null;
+      return true;
     } catch {
       return false;
     }

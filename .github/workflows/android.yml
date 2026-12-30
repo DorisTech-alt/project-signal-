@@ -146,6 +146,10 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: deno run -A --node-modules-dir=auto tests/browser-bottom-nav.mjs
+      - name: Browser test 23 - offline cache and delta sync
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: deno run -A --node-modules-dir=auto tests/browser-offline-sync.mjs
       - name: Test the live dedicated account
         if: inputs.live_login == true
         env:

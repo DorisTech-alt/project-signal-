@@ -5,8 +5,9 @@ import {
   ArrowLeft, Ban, Bell, BellOff, BookOpen, ChevronRight, Flag, ImagePlus, Info, LogOut,
   MessageCircle, MoreVertical, RefreshCw, Send, UserRound, UsersRound, WifiOff, X,
 } from 'lucide-react';
-import { fetchCommunities, fetchMyMemberships, productAction, type Community } from '../services/productApi';
-import { messagingAction, uploadAppPhoto, MessagingError, type ChatMessage, type ChatThread } from '../services/messagingApi';
+import { fetchCommunities, fetchMyMemberships, productAction, type Community, type CommunityMembership } from '../services/productApi';
+import { messagingAction, uploadAppPhoto, MessagingError, type ChatMessage, type ChatThread, type InboxResult } from '../services/messagingApi';
+import { cacheGet, cacheSet, cacheDelete, cacheDeleteScope, cacheList, getSyncMeta, patchSyncMeta, mergeNewestFirst, mergeThreads, MESSAGE_CACHE_LIMIT } from '../lib/offlineCache';
 import { submitReport, type ReportReasonCode } from '../services/reportApi';
 import PrivatePhoto from './PrivatePhoto';
 import { feedback } from '../lib/feedback';
@@ -83,6 +84,45 @@ function GroupAvatar({ className = '' }: { className?: string }) {
   return <div className={`mp-avatar mp-group-avatar ${className}`} aria-hidden="true"><UsersRound size={18}/></div>;
 }
 
+const MESSAGE_PAGE_SIZE = 30;
+const RESUME_SYNC_THROTTLE_MS = 20000;
+
+function cacheTargetKey(t: { threadId?: string; communityId?: string }) {
+  return t.threadId ? `thread:${t.threadId}` : `group:${t.communityId ?? ''}`;
+}
+
+function threadPeerId(thread: ChatThread, userId: string) {
+  return thread.peer_id ?? (thread.requester_id === userId ? thread.recipient_id : thread.requester_id);
+}
+
+function buildGroups(communityRows: Community[], membershipRows: CommunityMembership[]): GroupChat[] {
+  return communityRows
+    .filter(c => membershipRows.some(m => m.community_id === c.id && ['active', 'muted'].includes(m.status)))
+    .map(c => ({ ...c, writable: membershipRows.find(m => m.community_id === c.id)?.status === 'active' }));
+}
+
+async function removeThreadCaches(userId: string, threadId: string) {
+  await Promise.all([
+    cacheDelete(userId, 'threads', threadId),
+    cacheDelete(userId, 'messages', `thread:${threadId}`),
+    cacheDelete(userId, 'sync', `thread:${threadId}`),
+  ]);
+}
+
+async function pruneBlockedThreadCaches(userId: string, blocked: Set<string>) {
+  if (!blocked.size) return [] as ChatThread[];
+  const cached = await cacheList<ChatThread>(userId, 'threads');
+  const removed: ChatThread[] = [];
+  for (const item of cached) {
+    const thread = item.value;
+    if (thread?.id && blocked.has(threadPeerId(thread, userId))) {
+      removed.push(thread);
+      await removeThreadCaches(userId, thread.id);
+    }
+  }
+  return removed;
+}
+
 export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenCommunity }: {
   user: User | null;
   onAccount: () => void;
@@ -100,7 +140,8 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
   const [error, setError] = useState('');
   const [errorRetry, setErrorRetry] = useState<'inbox' | 'thread' | null>(null);
   const [note, setNote] = useState('');
-  const [older, setOlder] = useState(false);
+  const [olderBusy, setOlderBusy] = useState(false);
+  const [olderAvailable, setOlderAvailable] = useState(false);
   const [inboxOlder, setInboxOlder] = useState(false);
   const [inboxReady, setInboxReady] = useState(false);
   const [groupsReady, setGroupsReady] = useState(false);
@@ -121,6 +162,14 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
   const draft = useRef<{ key: string; fingerprint: string } | null>(null);
   const backoff = useRef(0);
   const requestId = useRef(0);
+  const threadsRef = useRef<ChatThread[]>([]);
+  const groupsRef = useRef<GroupChat[]>([]);
+  const targetRef = useRef<Target | null>(null);
+  const threadCache = useRef<ChatMessage[]>([]);
+  const displayLimitRef = useRef(MESSAGE_PAGE_SIZE);
+  const olderAvailableRef = useRef(false);
+  const lastResumeSync = useRef(0);
+  const syncActionsRef = useRef<{ inbox: () => void; thread: () => void }>({ inbox: () => {}, thread: () => {} });
   const menuRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -129,53 +178,258 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
   const targetKey = target ? (target.threadId ?? target.communityId ?? '') : '';
   const isMuted = Boolean(targetKey && mutedIds.has(targetKey));
 
-  const refresh = async (cursor?: ChatThread) => {
-    if (!user) return;
+  const refreshInbox = async (cursor?: ChatThread, options: { forceFull?: boolean; background?: boolean } = {}) => {
+    const uid = user?.id;
+    if (!uid) return;
     const sequence = ++inboxRequest.current;
-    setLoading(true); setError(''); setErrorRetry(null);
+    const hasExisting = threadsRef.current.length > 0 || groupsRef.current.length > 0;
+    if (!options.background || !hasExisting) setLoading(true);
+    setError(''); setErrorRetry(null);
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      if (sequence === inboxRequest.current) setLoading(false);
+      if (!threadsRef.current.length && !groupsRef.current.length) {
+        setError("You're offline. Connect to load your conversations.");
+        setErrorRetry('inbox');
+      }
+      return;
+    }
+    const inboxMeta = !cursor ? await getSyncMeta(uid, 'inbox') : null;
+    if (sequence !== inboxRequest.current) return;
+    const useDelta = Boolean(!cursor && !options.forceFull && inboxMeta?.last_synced_at && threadsRef.current.length > 0);
+    const inboxPayload: Record<string, unknown> = cursor
+      ? { action: 'inbox', before: cursor.updated_at, beforeId: cursor.id }
+      : useDelta
+        ? { action: 'inbox', updatedAfter: inboxMeta!.last_synced_at }
+        : { action: 'inbox' };
     const results = await Promise.allSettled([
-      messagingAction<{ threads: ChatThread[] }>({ action: 'inbox', ...(cursor ? { before: cursor.updated_at, beforeId: cursor.id } : {}) }),
+      messagingAction<InboxResult>(inboxPayload),
       fetchCommunities(),
       fetchMyMemberships(),
     ]);
     if (sequence !== inboxRequest.current) return;
     const [inbox, communities, members] = results;
+    if (useDelta && inbox.status === 'fulfilled' && Array.isArray(inbox.value?.threads) && Array.isArray(inbox.value?.blockedPeerIds) && inboxMeta) {
+      const previousBlocked = new Set(Array.isArray(inboxMeta.blocked_peer_ids) ? inboxMeta.blocked_peer_ids : []);
+      const nextBlocked = new Set(inbox.value.blockedPeerIds.filter((id): id is string => typeof id === 'string'));
+      if (Array.from(previousBlocked).some(id => !nextBlocked.has(id))) {
+        void refreshInbox(undefined, { ...options, forceFull: true });
+        return;
+      }
+    }
     const failures: string[] = [];
     if (inbox.status === 'fulfilled' && Array.isArray(inbox.value?.threads)) {
-      setThreads(inbox.value.threads); setInboxOlder(Boolean(cursor)); setInboxReady(true);
+      const result = inbox.value;
+      const syncedAt = typeof result.syncedAt === 'string' && result.syncedAt ? result.syncedAt : new Date().toISOString();
+      const responseBlocked = Array.isArray(result.blockedPeerIds) ? result.blockedPeerIds.filter((id): id is string => typeof id === 'string') : [];
+      const blocked = new Set(responseBlocked);
+      const incoming = result.threads.filter((thread): thread is ChatThread => Boolean(thread?.id));
+      let nextThreads: ChatThread[];
+      if (cursor) {
+        nextThreads = incoming.filter(thread => !blocked.has(threadPeerId(thread, uid)));
+        await Promise.all(nextThreads.map(thread => cacheSet(uid, 'threads', thread.id, thread)));
+      } else if (useDelta) {
+        const blockedCached = await pruneBlockedThreadCaches(uid, blocked);
+        const base = threadsRef.current.filter(thread => !blocked.has(threadPeerId(thread, uid)));
+        nextThreads = mergeThreads(base, incoming.filter(thread => !blocked.has(threadPeerId(thread, uid))));
+        await Promise.all(nextThreads.filter(thread => incoming.some(item => item.id === thread.id)).map(thread => cacheSet(uid, 'threads', thread.id, thread)));
+        if (blockedCached.length) {
+          const active = targetRef.current;
+          if (active?.kind === 'private' && active.peerId && blocked.has(active.peerId)) {
+            requestId.current++;
+            targetRef.current = null; setTarget(null); setOutgoing(null); setMessages([]); threadCache.current = []; setConversationReady(false); setOlderAvailable(false); setNote('This conversation is no longer available.');
+          } else {
+            nextThreads = nextThreads.filter(thread => !blockedCached.some(removed => removed.id === thread.id));
+          }
+        }
+      } else {
+        await pruneBlockedThreadCaches(uid, blocked);
+        nextThreads = incoming.filter(thread => !blocked.has(threadPeerId(thread, uid)));
+        await cacheDeleteScope(uid, 'threads');
+        await Promise.all(nextThreads.map(thread => cacheSet(uid, 'threads', thread.id, thread)));
+      }
+      threadsRef.current = nextThreads;
+      setThreads(nextThreads);
+      setInboxOlder(Boolean(cursor));
+      setInboxReady(true);
+      if (!cursor) await patchSyncMeta(uid, 'inbox', { last_synced_at: syncedAt, blocked_peer_ids: responseBlocked });
     } else {
-      setInboxReady(false); failures.push('Private chats could not be loaded. Please refresh conversations.');
+      setInboxReady(false);
+      failures.push('Private chats could not be loaded. Please refresh conversations.');
     }
     if (communities.status === 'fulfilled' && members.status === 'fulfilled') {
       const communityRows = Array.isArray(communities.value) ? communities.value : [];
       const membershipRows = Array.isArray(members.value) ? members.value : [];
-      setGroups(communityRows
-        .filter(c => membershipRows.some(m => m.community_id === c.id && ['active', 'muted'].includes(m.status)))
-        .map(c => ({ ...c, writable: membershipRows.find(m => m.community_id === c.id)?.status === 'active' })));
+      const previousGroups = groupsRef.current;
+      const nextGroups = buildGroups(communityRows, membershipRows);
+      const nextIds = new Set(nextGroups.map(group => group.id));
+      const removed = previousGroups.filter(group => !nextIds.has(group.id));
+      groupsRef.current = nextGroups;
+      setGroups(nextGroups);
       setGroupsReady(true);
+      await Promise.all([
+        cacheSet(uid, 'communities', 'directory', communityRows),
+        cacheSet(uid, 'memberships', 'me', membershipRows),
+        ...removed.flatMap(group => [
+          cacheDelete(uid, 'messages', `group:${group.id}`),
+          cacheDelete(uid, 'sync', `group:${group.id}`),
+        ]),
+      ]);
+      if (removed.length) {
+        const active = targetRef.current;
+        if (active?.kind === 'group' && active.communityId && removed.some(group => group.id === active.communityId)) {
+          requestId.current++;
+          targetRef.current = null; setTarget(null); setOutgoing(null); setMessages([]); threadCache.current = []; setConversationReady(false); setOlderAvailable(false); setNote('This group is no longer available.');
+        }
+      }
     } else {
-      setGroupsReady(false); failures.push('Association chats could not be loaded. Please refresh conversations.');
+      setGroupsReady(false);
+      failures.push('Association chats could not be loaded. Please refresh conversations.');
     }
-    if (failures.length) { setError(failures.join(' ')); setErrorRetry('inbox'); }
+    if (sequence !== inboxRequest.current) return;
+    if (failures.length) {
+      setError(failures.join(' '));
+      setErrorRetry('inbox');
+    }
     setLoading(false);
   };
 
-  const read = async (t: Target, cursor?: ChatMessage) => {
-    const sequence = ++requestId.current;
+  const fetchTargetMessages = async (t: Target, identity: number) => {
+    const uid = user?.id;
+    if (!uid) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    const key = cacheTargetKey(t);
+    const newest = threadCache.current[0];
+    const hasCursor = Boolean(newest?.created_at && newest?.id);
     try {
       const items = await messagingAction<ChatMessage[]>({
         action: 'messages', threadId: t.threadId, communityId: t.communityId,
-        ...(cursor ? { before: cursor.created_at, beforeId: cursor.id } : {}),
+        ...(hasCursor && newest ? { after: newest.created_at, afterId: newest.id } : {}),
       });
-      if (sequence !== requestId.current) return;
+      if (identity !== requestId.current) return;
       if (!Array.isArray(items)) throw new Error('Messages could not be loaded. Please try again.');
-      setError(''); setErrorRetry(null); setConversationReady(true); setMessages(items); setOlder(Boolean(cursor)); backoff.current = 0;
+      const merged = mergeNewestFirst(threadCache.current, items, MESSAGE_CACHE_LIMIT);
+      threadCache.current = merged;
+      displayLimitRef.current = Math.max(MESSAGE_PAGE_SIZE, displayLimitRef.current);
+      setMessages(merged.slice(0, displayLimitRef.current));
+      if (!hasCursor) {
+        const older = items.length >= MESSAGE_PAGE_SIZE;
+        setOlderAvailable(older); olderAvailableRef.current = older;
+      }
+      setConversationReady(true); setError(''); setErrorRetry(null); backoff.current = 0;
+      await cacheSet(uid, 'messages', key, merged);
+      const latest = merged[0];
+      await patchSyncMeta(uid, key, {
+        last_synced_at: new Date().toISOString(),
+        last_message_id: latest?.id ?? null,
+        last_message_at: latest?.created_at ?? null,
+      });
     } catch (e) {
-      if (sequence !== requestId.current) return;
-      setError(e instanceof Error ? e.message : 'Conversation unavailable.');
-      setErrorRetry('thread');
+      if (identity !== requestId.current) return;
+      const message = e instanceof Error ? e.message : 'Conversation unavailable.';
+      const hasContent = threadCache.current.length > 0;
+      if (hasContent && message === 'This action is unavailable right now. Please try again.') {
+        await cacheDelete(uid, 'messages', key);
+        await cacheDelete(uid, 'sync', key);
+        if (identity !== requestId.current) return;
+        threadCache.current = [];
+        displayLimitRef.current = MESSAGE_PAGE_SIZE;
+        setMessages([]); setOlderAvailable(false); olderAvailableRef.current = false; setConversationReady(false);
+      }
+      setError(message); setErrorRetry('thread');
       backoff.current = Date.now() + Math.max(60000, e instanceof MessagingError ? e.retryAfter * 1000 : 60000);
     }
+  };
+
+  const hydrateAndSyncTarget = async (t: Target, identity: number) => {
+    const uid = user?.id;
+    if (!uid) return;
+    const key = cacheTargetKey(t);
+    const cached = await cacheGet<ChatMessage[]>(uid, 'messages', key);
+    if (identity !== requestId.current) return;
+    const cachedList = Array.isArray(cached) ? mergeNewestFirst(cached, [], MESSAGE_CACHE_LIMIT) : [];
+    if (cachedList.length) {
+      threadCache.current = cachedList;
+      displayLimitRef.current = MESSAGE_PAGE_SIZE;
+      setMessages(cachedList.slice(0, MESSAGE_PAGE_SIZE));
+      setConversationReady(true);
+      const older = cachedList.length >= MESSAGE_PAGE_SIZE;
+      setOlderAvailable(older); olderAvailableRef.current = older;
+    }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      if (!cachedList.length) {
+        setConversationReady(false);
+        setError("You're offline. Connect to load this conversation.");
+        setErrorRetry('thread');
+      }
+      return;
+    }
+    await fetchTargetMessages(t, identity);
+  };
+
+  const refreshActiveThread = async () => {
+    const t = targetRef.current;
+    if (!t || !user) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    await fetchTargetMessages(t, requestId.current);
+  };
+
+  const loadOlderMessages = async () => {
+    const t = targetRef.current;
+    const uid = user?.id;
+    if (!t || !uid || olderBusy) return;
+    if (threadCache.current.length > messages.length) {
+      const nextLimit = Math.min(threadCache.current.length, displayLimitRef.current + MESSAGE_PAGE_SIZE);
+      displayLimitRef.current = nextLimit;
+      setMessages(threadCache.current.slice(0, nextLimit));
+      return;
+    }
+    if (!olderAvailableRef.current) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setNote("You're offline. Older messages will load when you reconnect.");
+      return;
+    }
+    const oldest = messages.at(-1);
+    if (!oldest) return;
+    const identity = requestId.current;
+    setOlderBusy(true);
+    try {
+      const items = await messagingAction<ChatMessage[]>({
+        action: 'messages', threadId: t.threadId, communityId: t.communityId,
+        before: oldest.created_at, beforeId: oldest.id,
+      });
+      if (identity !== requestId.current) return;
+      if (!Array.isArray(items)) throw new Error('Messages could not be loaded. Please try again.');
+      const merged = mergeNewestFirst(threadCache.current, items, MESSAGE_CACHE_LIMIT);
+      threadCache.current = merged;
+      const nextLimit = Math.min(merged.length, Math.max(displayLimitRef.current, messages.length) + MESSAGE_PAGE_SIZE);
+      displayLimitRef.current = nextLimit;
+      setMessages(merged.slice(0, nextLimit));
+      const more = items.length >= MESSAGE_PAGE_SIZE;
+      setOlderAvailable(more); olderAvailableRef.current = more;
+      await cacheSet(uid, 'messages', cacheTargetKey(t), merged);
+      const newest = merged[0];
+      if (newest) await patchSyncMeta(uid, cacheTargetKey(t), { last_message_id: newest.id, last_message_at: newest.created_at });
+      setError(''); setErrorRetry(null);
+    } catch (e) {
+      if (identity !== requestId.current) return;
+      setError(e instanceof Error ? e.message : 'Older messages could not be loaded.');
+      setErrorRetry('thread');
+    } finally {
+      if (identity === requestId.current) setOlderBusy(false);
+    }
+  };
+
+  const clearActiveThread = () => {
+    requestId.current++;
+    targetRef.current = null;
+    setTarget(null);
+    setOutgoing(null);
+    setMessages([]);
+    threadCache.current = [];
+    setConversationReady(false);
+    setOlderAvailable(false); olderAvailableRef.current = false;
+    setOlderBusy(false);
+    displayLimitRef.current = MESSAGE_PAGE_SIZE;
   };
 
   const markThreadRead = (thread: ChatThread) => {
@@ -198,12 +452,17 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
   };
 
   const open = (next: Target) => {
-    requestId.current++;
+    const identity = ++requestId.current;
+    targetRef.current = next;
+    threadCache.current = [];
+    displayLimitRef.current = MESSAGE_PAGE_SIZE;
+    olderAvailableRef.current = false;
     setTarget(next); setMessages([]); setConversationReady(false);
+    setOlderAvailable(false); setOlderBusy(false);
     setBody(''); setMediaId(''); setError(''); setErrorRetry(null); setNote('');
     setOutgoing(null); setMenuOpen(false); setDialog(null); setDialogError('');
-    draft.current = null; setOlder(false);
-    void read(next);
+    draft.current = null;
+    void hydrateAndSyncTarget(next, identity);
   };
 
   const openThread = (thread: ChatThread) => {
@@ -220,7 +479,7 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
     try {
       await messagingAction(payload);
       setNote(success);
-      await refresh();
+      await refreshInbox(undefined, { forceFull: true });
       feedback('success');
       return true;
     } catch (e) {
@@ -246,8 +505,15 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
 
   const deliver = async (t: Target, content: { body: string; mediaId: string | null; clientId: string }) => {
     const destination = t.threadId ? { threadId: t.threadId } : { communityId: t.communityId };
-    setOutgoing({ clientId: content.clientId, body: content.body, mediaId: content.mediaId, failed: false, createdAt: new Date().toISOString() });
+    const optimistic: Outgoing = { clientId: content.clientId, body: content.body, mediaId: content.mediaId, failed: false, createdAt: new Date().toISOString() };
+    setOutgoing(optimistic);
     setError(''); setErrorRetry(null); setNote('');
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setOutgoing({ ...optimistic, failed: true });
+      setError("You're offline. Your message is saved here and can be sent when you reconnect.");
+      setErrorRetry(null);
+      return;
+    }
     try {
       await messagingAction({ action: 'send', ...destination, body: content.body, mediaId: content.mediaId, clientId: content.clientId });
     } catch (e) {
@@ -261,7 +527,10 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
     setOutgoing(null);
     setBody(''); setMediaId(''); draft.current = null;
     feedback('success');
-    await read(t);
+    const active = targetRef.current;
+    if (active && active.threadId === t.threadId && active.communityId === t.communityId) {
+      await fetchTargetMessages(t, requestId.current);
+    }
   };
 
   const send = async (e: FormEvent<HTMLFormElement>) => {
@@ -308,8 +577,21 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
   const hideMessage = async (message: ChatMessage, t: Target) => {
     if (lock.current) return;
     if (!window.confirm('Hide this message?')) return;
+    const identity = requestId.current;
     const ok = await run({ action: 'hide_message', id: message.id }, 'Message hidden.');
-    if (ok) await read(t);
+    if (!ok || identity !== requestId.current || !user) return;
+    const key = cacheTargetKey(t);
+    const next = threadCache.current.filter(item => item.id !== message.id);
+    threadCache.current = next;
+    setMessages(next.slice(0, Math.max(displayLimitRef.current, MESSAGE_PAGE_SIZE)));
+    await cacheSet(user.id, 'messages', key, next);
+    const latest = next[0];
+    await patchSyncMeta(user.id, key, {
+      last_synced_at: new Date().toISOString(),
+      last_message_id: latest?.id ?? null,
+      last_message_at: latest?.created_at ?? null,
+    });
+    if (navigator.onLine) void fetchTargetMessages(t, identity);
   };
 
   const toggleMute = () => {
@@ -337,22 +619,32 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
   const confirmDialog = async () => {
     if (!dialog || dialog.kind !== 'confirm' || dialogBusy || !target) return;
     setDialogBusy(true); setDialogError('');
+    const uid = user?.id;
     try {
       if (dialog.action === 'block') {
         if (!target.peerId) throw new Error('Member unavailable.');
         await productAction({ action: 'block_user', userId: target.peerId });
-        setDialog(null); setTarget(null); setOutgoing(null); setNote('Member blocked.');
-        await refresh(); feedback('success');
+        if (uid) {
+          if (target.threadId) await removeThreadCaches(uid, target.threadId);
+          await pruneBlockedThreadCaches(uid, new Set([target.peerId]));
+        }
+        setDialog(null); clearActiveThread(); setNote('Member blocked.');
+        await refreshInbox(undefined, { forceFull: true }); feedback('success');
       } else if (dialog.action === 'close') {
         if (!target.threadId) throw new Error('Conversation unavailable.');
         await messagingAction({ action: 'respond_chat', threadId: target.threadId, decision: 'closed' });
-        setDialog(null); setTarget(null); setOutgoing(null); setNote('Conversation closed.');
-        await refresh(); feedback('success');
+        if (uid) await removeThreadCaches(uid, target.threadId);
+        setDialog(null); clearActiveThread(); setNote('Conversation closed.');
+        await refreshInbox(undefined, { forceFull: true }); feedback('success');
       } else {
         if (!target.communityId) throw new Error('Group unavailable.');
         await productAction({ action: 'leave_community', communityId: target.communityId });
-        setDialog(null); setTarget(null); setOutgoing(null); setNote('You left the group.');
-        await refresh(); feedback('success');
+        if (uid) {
+          await cacheDelete(uid, 'messages', `group:${target.communityId}`);
+          await cacheDelete(uid, 'sync', `group:${target.communityId}`);
+        }
+        setDialog(null); clearActiveThread(); setNote('You left the group.');
+        await refreshInbox(undefined, { forceFull: true }); feedback('success');
       }
     } catch (e) {
       setDialogError(e instanceof Error ? e.message : 'This action could not be completed. Please try again.');
@@ -429,18 +721,78 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
     } catch { setMutedIds(new Set()); }
   }, [user?.id]);
 
+  syncActionsRef.current = {
+    inbox: () => { void refreshInbox(undefined, { background: true }); },
+    thread: () => {
+      const active = targetRef.current;
+      if (active) void fetchTargetMessages(active, requestId.current);
+    },
+  };
+
   useEffect(() => {
-    void refresh();
-    return () => { inboxRequest.current++; requestId.current++; };
+    const uid = user?.id;
+    if (!uid) {
+      inboxRequest.current++;
+      setThreads([]); threadsRef.current = [];
+      setGroups([]); groupsRef.current = [];
+      setInboxReady(false); setGroupsReady(false); setInboxOlder(false); setLoading(false);
+      return;
+    }
+    const sequence = ++inboxRequest.current;
+    lastResumeSync.current = 0;
+    setThreads([]); threadsRef.current = [];
+    setGroups([]); groupsRef.current = [];
+    setInboxReady(false); setGroupsReady(false); setInboxOlder(false);
+    setTarget(null); targetRef.current = null; setMessages([]); threadCache.current = [];
+    setConversationReady(false); setOlderAvailable(false); olderAvailableRef.current = false;
+    displayLimitRef.current = MESSAGE_PAGE_SIZE;
+    setLoading(true); setError(''); setErrorRetry(null);
+    let cancelled = false;
+    (async () => {
+      const [threadItems, cachedCommunities, cachedMemberships] = await Promise.all([
+        cacheList<ChatThread>(uid, 'threads'),
+        cacheGet<Community[]>(uid, 'communities', 'directory'),
+        cacheGet<CommunityMembership[]>(uid, 'memberships', 'me'),
+      ]);
+      if (cancelled || sequence !== inboxRequest.current) return;
+      const cachedThreads = threadItems.map(item => item.value).filter((thread): thread is ChatThread => Boolean(thread?.id));
+      if (cachedThreads.length) {
+        const sorted = mergeThreads(cachedThreads, []);
+        threadsRef.current = sorted; setThreads(sorted); setInboxReady(true);
+      }
+      if (Array.isArray(cachedCommunities) && Array.isArray(cachedMemberships)) {
+        const cachedGroups = buildGroups(cachedCommunities, cachedMemberships);
+        groupsRef.current = cachedGroups; setGroups(cachedGroups); setGroupsReady(true);
+      }
+      const hasCache = cachedThreads.length > 0 || Array.isArray(cachedCommunities);
+      if (hasCache) setLoading(false);
+      void refreshInbox(undefined, { background: hasCache });
+    })();
+    return () => { cancelled = true; inboxRequest.current++; requestId.current++; };
   }, [user?.id]);
 
   useEffect(() => {
-    if (!target) return;
-    const timer = window.setInterval(() => {
-      if (!document.hidden && navigator.onLine && !lock.current && !older && Date.now() >= backoff.current) void read(target);
-    }, 30000);
-    return () => { window.clearInterval(timer); requestId.current++; };
-  }, [target, older]);
+    if (!user) return;
+    const resume = () => {
+      if (document.hidden || typeof navigator === 'undefined' || !navigator.onLine) return;
+      const now = Date.now();
+      if (now - lastResumeSync.current < RESUME_SYNC_THROTTLE_MS) return;
+      if (now < backoff.current) return;
+      lastResumeSync.current = now;
+      if (targetRef.current) syncActionsRef.current.thread();
+      else syncActionsRef.current.inbox();
+    };
+    const onVisibility = () => { if (!document.hidden) resume(); };
+    const onOnline = () => { lastResumeSync.current = 0; resume(); };
+    window.addEventListener('focus', resume);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('focus', resume);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -593,9 +945,12 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
     document.body,
   );
 
+  const hasSavedContent = Boolean(threads.length || groups.length || messages.length || outgoing);
+  const canLoadOlder = Boolean(target && (threadCache.current.length > messages.length || (olderAvailable && !offline)));
+
   return <section className="panel product-workspace-panel messaging-panel">
     {target ? <div className="mp-chat-bar">
-      <button type="button" className="icon-button mp-back" aria-label="Back to conversations" title="Back to conversations" disabled={busy} onClick={() => { requestId.current++; setTarget(null); setOutgoing(null); setMenuOpen(false); setNote(''); void refresh(); }}><ArrowLeft size={19}/></button>
+      <button type="button" className="icon-button mp-back" aria-label="Back to conversations" title="Back to conversations" disabled={busy} onClick={() => { clearActiveThread(); setMenuOpen(false); setNote(''); setError(''); setErrorRetry(null); void refreshInbox(undefined, { background: true }); }}><ArrowLeft size={19}/></button>
       <div className="mp-chat-identity">
         {target.kind === 'private' ? <Avatar name={target.title} url={target.avatarUrl} className="mp-avatar-md" /> : <GroupAvatar className="mp-avatar-md"/>}
         <div className="mp-chat-title">
@@ -626,18 +981,18 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
         <span className="mp-header-icon" aria-hidden="true"><MessageCircle size={19}/></span>
         <div><h2>Your conversations</h2><p>Private and group chats.</p></div>
       </div>
-      <button type="button" className="icon-button mp-refresh" aria-label="Refresh conversations" title="Refresh conversations" disabled={busy || loading} onClick={() => void refresh()}><RefreshCw size={17}/></button>
+      <button type="button" className="icon-button mp-refresh" aria-label="Refresh conversations" title="Refresh conversations" disabled={busy || loading} onClick={() => void refreshInbox()}><RefreshCw size={17}/></button>
     </div>}
-    {offline && <div className="mp-offline" role="status"><WifiOff size={16} aria-hidden="true"/> You are offline. Messages will update when you reconnect.</div>}
+    {offline && <div className="mp-offline" role="status"><WifiOff size={16} aria-hidden="true"/> {hasSavedContent ? "You're offline. Showing saved messages." : "You're offline. Messages will update when you reconnect."}</div>}
     {error && <div className="mp-error-row">
       <p className="product-status-message error" role="alert">{error}</p>
-      {errorRetry && <button type="button" className="outline-button mp-retry" disabled={busy || loading} onClick={() => { if (errorRetry === 'thread' && target) void read(target); else void refresh(); }}>Try again</button>}
+      {errorRetry && <button type="button" className="outline-button mp-retry" disabled={busy || loading} onClick={() => { if (errorRetry === 'thread') void refreshActiveThread(); else void refreshInbox(undefined, { forceFull: true }); }}>Try again</button>}
     </div>}
     {note && <p className="mp-note" role="status">{note}</p>}
     {target ? <div className="mp-thread-view">
       <div className="mp-thread-tools">
-        <button type="button" className="text-button mp-tool-button" disabled={busy} onClick={() => void read(target)}><RefreshCw size={14}/> Refresh messages</button>
-        {messages.length === 30 && <button type="button" className="text-button mp-tool-button" disabled={busy} onClick={() => void read(target, messages.at(-1))}>Older messages</button>}
+        <button type="button" className="text-button mp-tool-button" disabled={busy || offline} onClick={() => void refreshActiveThread()}><RefreshCw size={14}/> Refresh messages</button>
+        {canLoadOlder && <button type="button" className="text-button mp-tool-button" disabled={busy || olderBusy} onClick={() => void loadOlderMessages()}>Older messages</button>}
       </div>
       <div className="chat-stream" aria-label="Conversation messages" aria-live="polite" aria-relevant="additions text">
         {!conversationReady && !messages.length && !outgoing && !error && <div className="mp-skeleton mp-skeleton-chat" role="status">
@@ -665,8 +1020,8 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
         {[0, 1, 2].map(index => <div className="mp-skeleton-row" key={index} aria-hidden="true"><span className="mp-skeleton-avatar"/><span className="mp-skeleton-lines"><span/><span/></span></div>)}
       </div>}
       {(inboxOlder || threads.length === 30) && <div className="mp-pager">
-        {inboxOlder && <button type="button" className="text-button" disabled={busy || loading} onClick={() => void refresh()}>Latest conversations</button>}
-        {threads.length === 30 && <button type="button" className="text-button" disabled={busy || loading} onClick={() => void refresh(threads.at(-1))}>Older conversations</button>}
+        {inboxOlder && <button type="button" className="text-button" disabled={busy || loading} onClick={() => void refreshInbox(undefined, { forceFull: true })}>Latest conversations</button>}
+        {threads.length === 30 && <button type="button" className="text-button" disabled={busy || loading} onClick={() => void refreshInbox(threads.at(-1))}>Older conversations</button>}
       </div>}
       <section className="mp-section">
         <h3 className="mp-section-title">Private chats</h3>

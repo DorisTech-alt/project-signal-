@@ -134,7 +134,7 @@ for (const obsolete of obsoleteMigrationFiles) assert.ok(!migrationFiles.include
 for (const testFile of [
   'browser-auth.mjs', 'browser-settings.mjs', 'browser-kyc.mjs', 'browser-messaging.mjs', 'browser-social-photos.mjs', 'browser-social-business.mjs', 'browser-social-interactions.mjs',
   'browser-session-lock.mjs', 'browser-screen-guides.mjs', 'browser-product-actions.mjs',
-  'browser-reliability.mjs', 'browser-submissions.mjs', 'browser-sponsor.mjs', 'browser-ui-polish.mjs', 'browser-news-reporter.mjs', 'browser-billing.mjs', 'browser-early-access.mjs', 'browser-bottom-nav.mjs',
+  'browser-reliability.mjs', 'browser-submissions.mjs', 'browser-sponsor.mjs', 'browser-ui-polish.mjs', 'browser-news-reporter.mjs', 'browser-billing.mjs', 'browser-early-access.mjs', 'browser-bottom-nav.mjs', 'browser-offline-sync.mjs',
 ]) {
   const testSource = await readFile(new URL(`tests/${testFile}`, root), 'utf8');
   assert.ok(testSource.includes('https://localhost/#account'), `${testFile} must explicitly open the Account route before testing account/authentication UI.`);
@@ -803,5 +803,14 @@ for (const marker of ['Built for Nigeria and Africa', 'Goke Enterprises sponsore
   assert.ok(landingBrowser.includes(marker), `Missing landing browser coverage marker: ${marker}`);
 }
 assert.ok(landingTest.includes('joinEarlyAccessWaitlist') && landingTest.includes('waitlist_consent_required') && landingTest.includes('already_on_waitlist'), 'The landing test must cover waitlist validation, submission, duplicate and error mapping.');
+
+const offlineCacheSource = await readFile(new URL('src/lib/offlineCache.ts', root), 'utf8');
+const offlineSyncBrowser = await readFile(new URL('tests/browser-offline-sync.mjs', root), 'utf8');
+for (const marker of ['project-signal-offline', 'MESSAGE_CACHE_LIMIT = 250', 'GROUP_POST_CACHE_LIMIT = 100', 'SEARCH_CACHE_TTL_MS', 'clearUserCache', 'clearAllOfflineCache', 'getSyncMeta', 'patchSyncMeta', 'mergeNewestFirst']) assert.ok(offlineCacheSource.includes(marker), `Missing offline cache contract marker: ${marker}`);
+for (const marker of ['cacheList', 'getSyncMeta', 'patchSyncMeta', 'updatedAfter', 'afterId', 'MESSAGE_CACHE_LIMIT', 'MESSAGE_PAGE_SIZE']) assert.ok(messagingPanelSource.includes(marker), `Messages must use cache-first hydration, delta sync and local-first history: ${marker}`);
+for (const marker of ['hydrateCommunitiesCache', 'syncCommunitiesDelta', 'communityId', 'afterId', 'GROUP_POST_CACHE_LIMIT', 'cg-offline']) assert.ok(communityWorkspace.includes(marker), `Communities must use cache-first hydration, per-group delta sync and offline UX: ${marker}`);
+assert.ok(messagingFunction.includes('updatedAfter') && publicFeedFunction.includes("body.after") && feedService.includes('AppFeedOptions') && productService.includes('CommunityPostQuery'), 'Backend and client feeds must support cursor-based delta sync.');
+assert.ok(app.includes('clearAllOfflineCache') && app.includes('clearUserCache') && communityWorkspace.includes('offlineCache') && offlineCacheSource.includes("'search'"), 'Offline cache cleanup and search scopes must be wired.');
+assert.ok(denoTasks.includes('tests/browser-offline-sync.mjs') && androidCi.includes('tests/browser-offline-sync.mjs') && offlineSyncBrowser.includes("You're offline. Showing saved messages.") && offlineSyncBrowser.includes('Fresh delta group post') && offlineSyncBrowser.includes('Fresh delta chat message'), 'Offline cache and delta sync browser coverage must run locally and in CI.');
 
 console.log(`Static verification passed: ${svgFiles.length} Figma import screens, Capacitor Android configuration and no-PWA checks, ${configuredFunctions.length} configured Edge Functions, safe public feeds, proposal interest/report forms, requester consent UI, provider-owned proposal listing and audited contact access, idempotent privacy-rights intake, Sponsor Portal showcase/review separation, Early Access landing/waitlist/legal pages, Supabase client guardrails, SQL/RLS/idempotency/audit markers.`);

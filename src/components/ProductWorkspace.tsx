@@ -11,9 +11,10 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { createPortal } from 'react-dom';
 import type { User } from '@supabase/supabase-js';
 import type { AccountOrigin, VerificationIntent } from '../lib/accountRouting';
-import { ArrowLeft, ArrowRight, Flag, CircleHelp, Store, UsersRound, MessageCircle, MessageSquare, Heart, MoreHorizontal, RefreshCw, Newspaper, Sparkles, Clock3, ClipboardCheck, WalletCards, ShieldCheck, Search, ChevronDown, Bike, Brush, ChefHat, Code2, Crown, Disc3, Droplets, Footprints, GraduationCap, Laptop, Scissors, Smartphone, Utensils, Zap, X, Info, LogOut, VolumeX } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Flag, CircleHelp, Store, UsersRound, MessageCircle, MessageSquare, Heart, MoreHorizontal, RefreshCw, Newspaper, Sparkles, Clock3, ClipboardCheck, WalletCards, ShieldCheck, Search, ChevronDown, Bike, Brush, ChefHat, Code2, Crown, Disc3, Droplets, Footprints, GraduationCap, Laptop, Scissors, Smartphone, Utensils, Zap, X, Info, LogOut, VolumeX, WifiOff } from 'lucide-react';
 import '../styles/communities.css';
 import { submitReport, type ReportTargetType, type ReportReasonCode } from '../services/reportApi';
+import { cacheGet, cacheSet, cacheDelete, cacheList, getSyncMeta, patchSyncMeta, mergeNewestFirst, GROUP_POST_CACHE_LIMIT } from '../lib/offlineCache';
 import { fetchServices, fetchServiceReviews, fetchMyServiceListings, fetchMyServiceInquiries, fetchCommunities, fetchMyMemberships, fetchMyCommunityOccupationAccess, type CommunityOccupationAccess, type CommunityMembership, fetchCommunityPosts, fetchNews, getNewsReporterState, applyNewsReporter, type NewsReporterState, fetchEarningCampaigns, fetchMyApplications, fetchMyRewards, fetchRewardBalance, fetchPayoutDestinations, type RewardBalance, type PayoutDestination, fetchMyPayoutRequests, fetchMyNewsSubmissions, fetchMyBlockedUsers, productAction, type HistoryCursor, type ServiceListing, type ServiceReview, type ServiceInquiry, type Community, type CommunityPost, type NewsArticle, type EarningCampaign, type CampaignApplication, type RewardEntry, type PayoutRequest, type NewsSubmission, type BlockedUser } from '../services/productApi';
 const communityVisuals: Record<string, { src: string; alt: string }> = {
   'signal-service-community': { src: 'https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1200&q=85', alt: 'Small business team planning work together' },
@@ -95,6 +96,122 @@ function MemberAvatar({ name, src }: { name: string; src?: string | null }) {
   </span>;
 }
 
+const COMMUNITY_RESUME_SYNC_THROTTLE_MS = 20000;
+const GROUP_POST_SYNC_PREFIX = 'posts:';
+const groupPostsSyncKey = (communityId: string) => `${GROUP_POST_SYNC_PREFIX}${communityId}`;
+const COMMUNITIES_CACHE_ID = 'directory';
+const MEMBERSHIPS_CACHE_ID = 'me';
+const OCCUPATION_CACHE_ID = 'me';
+const ADULT_CACHE_ID = 'adult-verified';
+const REPORTER_CACHE_ID = 'reporter';
+function sameStringList(left: string[], right: string[]) {
+  if (left.length !== right.length) return false;
+  return left.every((value, index) => value === right[index]);
+}
+type SettledResult<T> = { ok: true; value: T } | { ok: false; error: unknown };
+const settle = <T,>(promise: Promise<T>): Promise<SettledResult<T>> => promise.then(
+  value => ({ ok: true as const, value }),
+  error => ({ ok: false as const, error }),
+);
+function activeMembershipIds(rows: CommunityMembership[]) {
+  return new Set(rows.filter(row => row.status === 'active').map(row => row.community_id));
+}
+function newestPostCursor(posts: CommunityPost[]) {
+  const newest = mergeNewestFirst(posts, [], 1)[0];
+  return newest ? { after: newest.created_at, afterId: newest.id } : null;
+}
+function capGroupPosts(posts: CommunityPost[]) {
+  const byGroup = new Map<string, CommunityPost[]>();
+  for (const post of posts) {
+    if (!post?.id || !post.community_id) continue;
+    const list = byGroup.get(post.community_id) ?? [];
+    list.push(post);
+    byGroup.set(post.community_id, list);
+  }
+  const capped: CommunityPost[] = [];
+  for (const list of byGroup.values()) capped.push(...mergeNewestFirst(list, [], GROUP_POST_CACHE_LIMIT));
+  return mergeNewestFirst(capped, []);
+}
+async function replaceCachedGroupPosts(userId: string, posts: CommunityPost[], activeIds: Set<string>, filterInactive = true) {
+  const groups = new Map<string, CommunityPost[]>();
+  for (const post of posts) {
+    if (!post?.id || !post.community_id) continue;
+    if (filterInactive && !activeIds.has(post.community_id)) continue;
+    const list = groups.get(post.community_id) ?? [];
+    list.push(post);
+    groups.set(post.community_id, list);
+  }
+  const ids = new Set<string>([...(filterInactive ? activeIds : []), ...groups.keys()]);
+  const previous = await cacheList<CommunityPost[]>(userId, 'group-posts');
+  for (const item of previous) {
+    if (!ids.has(item.itemId)) {
+      await cacheDelete(userId, 'group-posts', item.itemId);
+      await cacheDelete(userId, 'sync', groupPostsSyncKey(item.itemId));
+    }
+  }
+  const retained: CommunityPost[] = [];
+  const now = new Date().toISOString();
+  for (const id of ids) {
+    const merged = mergeNewestFirst([], groups.get(id) ?? [], GROUP_POST_CACHE_LIMIT);
+    await cacheSet(userId, 'group-posts', id, merged);
+    const cursor = newestPostCursor(merged);
+    await patchSyncMeta(userId, groupPostsSyncKey(id), {
+      last_synced_at: now,
+      last_post_id: cursor?.afterId ?? null,
+      last_post_at: cursor?.after ?? null,
+    });
+    retained.push(...merged);
+  }
+  return mergeNewestFirst([], retained);
+}
+async function mergeCachedGroupPosts(
+  userId: string,
+  incoming: CommunityPost[],
+  activeIds: Set<string>,
+  options: { fetchIds?: Set<string>; markSynced?: boolean; filterInactive?: boolean } = {},
+) {
+  const filterInactive = options.filterInactive !== false;
+  const groups = new Map<string, CommunityPost[]>();
+  for (const post of incoming) {
+    if (!post?.id || !post.community_id) continue;
+    if (filterInactive && !activeIds.has(post.community_id)) continue;
+    const list = groups.get(post.community_id) ?? [];
+    list.push(post);
+    groups.set(post.community_id, list);
+  }
+  const cursorIds = new Set<string>([...groups.keys(), ...(options.fetchIds ?? [])]);
+  const now = new Date().toISOString();
+  for (const id of cursorIds) {
+    if (filterInactive && !activeIds.has(id)) continue;
+    const existing = (await cacheGet<CommunityPost[]>(userId, 'group-posts', id)) ?? [];
+    const merged = mergeNewestFirst(existing, groups.get(id) ?? [], GROUP_POST_CACHE_LIMIT);
+    await cacheSet(userId, 'group-posts', id, merged);
+    const cursor = newestPostCursor(merged);
+    await patchSyncMeta(userId, groupPostsSyncKey(id), {
+      last_synced_at: now,
+      last_post_id: cursor?.afterId ?? null,
+      last_post_at: cursor?.after ?? null,
+    });
+  }
+  if (options.markSynced) {
+    for (const id of activeIds) {
+      if (cursorIds.has(id)) continue;
+      await patchSyncMeta(userId, groupPostsSyncKey(id), { last_synced_at: now });
+    }
+  }
+}
+async function pruneCachedGroupPosts(userId: string, activeIds: Set<string>) {
+  const previous = await cacheList<CommunityPost[]>(userId, 'group-posts');
+  const removed: string[] = [];
+  for (const item of previous) {
+    if (activeIds.has(item.itemId)) continue;
+    removed.push(item.itemId);
+    await cacheDelete(userId, 'group-posts', item.itemId);
+    await cacheDelete(userId, 'sync', groupPostsSyncKey(item.itemId));
+  }
+  return removed;
+}
+
 export default function ProductAreaScreen({ area, user, communityFocusId = null, onVerification, onAccount, onArea, onSensitiveRoute }: {
   area: ProductArea;
   user: User | null;
@@ -107,8 +224,30 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
   const copy = productAreaCopy[area];
   const [helpOpen, setHelpOpen] = useState(false);
   const [sectionReady, setSectionReady] = useState(false);
+  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   const loadId = useRef(0);
   const communityFocusHandled = useRef<string | null>(null);
+  const communitiesRef = useRef<Community[]>([]);
+  const membershipsRef = useRef<CommunityMembership[]>([]);
+  const postsRef = useRef<CommunityPost[]>([]);
+  const blockedUsersRef = useRef<BlockedUser[]>([]);
+  const adultVerifiedRef = useRef(false);
+  const selectedCommunityRef = useRef('');
+  const lastCommunityResumeSync = useRef(0);
+  const groupSyncTimes = useRef(new Map<string, number>());
+  const groupSyncInFlight = useRef(new Set<string>());
+  const communitySyncInFlight = useRef(false);
+  const membershipsKnownRef = useRef(false);
+  const occupationAccessRef = useRef<CommunityOccupationAccess | null>(null);
+  const reporterStateRef = useRef<NewsReporterState | null>(null);
+
+  const applyCommunities = (rows: Community[]) => { communitiesRef.current = rows; setCommunities(rows); };
+  const applyMemberships = (rows: CommunityMembership[]) => { membershipsRef.current = rows; setMemberships(rows); };
+  const applyPosts = (rows: CommunityPost[]) => { postsRef.current = rows; setPosts(rows); };
+  const applyBlockedUsers = (rows: BlockedUser[]) => { blockedUsersRef.current = rows; setBlockedUsers(rows); };
+  const applyAdultVerified = (value: boolean) => { adultVerifiedRef.current = value; setAdultVerified(value); };
+  const applyOccupationAccess = (value: CommunityOccupationAccess | null) => { occupationAccessRef.current = value; setOccupationAccess(value); };
+  const applyReporterState = (value: NewsReporterState | null) => { reporterStateRef.current = value; setReporterState(value); };
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -175,8 +314,327 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
     } catch { /* Screenshot protection is best-effort UI state. */ }
   };
 
+  const hydrateCommunitiesCache = async (): Promise<boolean> => {
+    const uid = user?.id;
+    if (!uid) return false;
+    const [cachedCommunities, cachedMemberships, cachedOccupation, cachedBlocked, cachedAdult, cachedReporter, cachedPosts] = await Promise.all([
+      cacheGet<Community[]>(uid, 'communities', COMMUNITIES_CACHE_ID),
+      cacheGet<CommunityMembership[]>(uid, 'memberships', MEMBERSHIPS_CACHE_ID),
+      cacheGet<CommunityOccupationAccess | null>(uid, 'occupation', OCCUPATION_CACHE_ID),
+      cacheGet<BlockedUser[]>(uid, 'blocked', MEMBERSHIPS_CACHE_ID),
+      cacheGet<boolean>(uid, 'occupation', ADULT_CACHE_ID),
+      cacheGet<NewsReporterState>(uid, 'communities', REPORTER_CACHE_ID),
+      cacheList<CommunityPost[]>(uid, 'group-posts'),
+    ]);
+    if (Array.isArray(cachedCommunities)) applyCommunities(cachedCommunities);
+    if (Array.isArray(cachedMemberships)) {
+      applyMemberships(cachedMemberships);
+      membershipsKnownRef.current = true;
+    }
+    if (cachedOccupation && typeof cachedOccupation === 'object') applyOccupationAccess(cachedOccupation);
+    if (Array.isArray(cachedBlocked)) applyBlockedUsers(cachedBlocked);
+    if (typeof cachedAdult === 'boolean') applyAdultVerified(cachedAdult);
+    if (cachedReporter && typeof cachedReporter === 'object') applyReporterState(cachedReporter);
+    const postRows = cachedPosts.flatMap(item => Array.isArray(item.value) ? item.value : []);
+    if (postRows.length) {
+      const allowed = membershipsKnownRef.current ? activeMembershipIds(membershipsRef.current) : null;
+      const filtered = allowed ? postRows.filter(post => allowed.has(post.community_id)) : postRows;
+      applyPosts(capGroupPosts(filtered));
+    }
+    return Array.isArray(cachedCommunities);
+  };
+
+  const loadCommunitiesFull = async (id: number) => {
+    const onlineNow = typeof navigator === 'undefined' || navigator.onLine;
+    setLoading(true); setSectionReady(false); setErrorMessage(''); setHistoryBusy(false); setReporterMessage('');
+    applyAdultVerified(false);
+    applyCommunities([]); applyMemberships([]); applyPosts([]); applyBlockedUsers([]);
+    applyOccupationAccess(null); applyReporterState(null);
+    membershipsKnownRef.current = false;
+    if (!onlineNow) {
+      setOffline(true);
+      const cached = await hydrateCommunitiesCache();
+      if (id !== loadId.current) return;
+      setLoading(false);
+      setSectionReady(cached);
+      setErrorMessage(cached ? '' : "You're offline. Connect to load communities.");
+      return;
+    }
+    setOffline(false);
+    const tasks: { name: string; run: () => Promise<unknown>; apply: (value: any) => void }[] = [];
+    const add = <T,>(name: string, run: () => Promise<T>, apply: (value: T) => void) => tasks.push({ name, run, apply });
+    add('Communities', fetchCommunities, applyCommunities);
+    if (user) {
+      add('Your memberships', fetchMyMemberships, applyMemberships);
+      add('Trade group access', fetchMyCommunityOccupationAccess, applyOccupationAccess);
+      add('Community posts', () => fetchCommunityPosts({ limit: GROUP_POST_CACHE_LIMIT }), () => {});
+      add('Blocked accounts', fetchMyBlockedUsers, applyBlockedUsers);
+      add('Reporter status', getNewsReporterState, applyReporterState);
+      add('Verification', () => productAction<{data:{adultVerified:boolean}}>({action:'get_my_age_status'}), result => applyAdultVerified(Boolean(result?.data?.adultVerified)));
+    }
+    const results = await Promise.allSettled(tasks.map(task => task.run()));
+    if (id !== loadId.current) return;
+    const failures: string[] = [];
+    let communitiesOk = false;
+    let membershipsOk = false;
+    let occupationOk = false;
+    let blockedOk = false;
+    let reporterOk = false;
+    let adultOk = false;
+    let postsOk = false;
+    let fetchedPosts: CommunityPost[] = [];
+    results.forEach((result, index) => {
+      const task = tasks[index];
+      if (result.status === 'fulfilled') {
+        if (task.name === 'Community posts') {
+          fetchedPosts = Array.isArray(result.value) ? result.value as CommunityPost[] : [];
+          postsOk = true;
+          return;
+        }
+        task.apply(result.value);
+        if (task.name === 'Communities') communitiesOk = true;
+        else if (task.name === 'Your memberships') { membershipsOk = true; membershipsKnownRef.current = true; }
+        else if (task.name === 'Trade group access') occupationOk = true;
+        else if (task.name === 'Blocked accounts') blockedOk = true;
+        else if (task.name === 'Reporter status') reporterOk = true;
+        else if (task.name === 'Verification') adultOk = true;
+      } else {
+        failures.push(`${task.name}: ${result.reason instanceof Error ? result.reason.message : 'Could not load. Please try again.'}`);
+      }
+    });
+    if (user) {
+      const uid = user.id;
+      const activeIds = activeMembershipIds(membershipsRef.current);
+      if (postsOk) {
+        if (membershipsOk) {
+          const retained = await replaceCachedGroupPosts(uid, fetchedPosts, activeIds);
+          if (id !== loadId.current) return;
+          applyPosts(retained);
+          const syncedAt = Date.now();
+          for (const communityId of activeIds) groupSyncTimes.current.set(communityId, syncedAt);
+        } else {
+          await mergeCachedGroupPosts(uid, fetchedPosts, activeIds, {
+            filterInactive: false,
+            fetchIds: new Set(fetchedPosts.map(post => post.community_id)),
+          });
+          if (id !== loadId.current) return;
+          applyPosts(capGroupPosts(mergeNewestFirst(fetchedPosts, [])));
+        }
+      } else {
+        if (membershipsOk) await pruneCachedGroupPosts(uid, activeIds);
+        const cached = await cacheList<CommunityPost[]>(uid, 'group-posts');
+        if (id !== loadId.current) return;
+        let rows = cached.flatMap(item => Array.isArray(item.value) ? item.value : []);
+        if (membershipsOk) rows = rows.filter(post => activeIds.has(post.community_id));
+        applyPosts(capGroupPosts(rows));
+      }
+      if (communitiesOk) await cacheSet(uid, 'communities', COMMUNITIES_CACHE_ID, communitiesRef.current);
+      if (membershipsOk) await cacheSet(uid, 'memberships', MEMBERSHIPS_CACHE_ID, membershipsRef.current);
+      if (occupationOk) await cacheSet(uid, 'occupation', OCCUPATION_CACHE_ID, occupationAccessRef.current);
+      if (blockedOk) await cacheSet(uid, 'blocked', MEMBERSHIPS_CACHE_ID, blockedUsersRef.current);
+      if (adultOk) await cacheSet(uid, 'occupation', ADULT_CACHE_ID, adultVerifiedRef.current);
+      if (reporterOk) await cacheSet(uid, 'communities', REPORTER_CACHE_ID, reporterStateRef.current);
+      await patchSyncMeta(uid, 'communities', {
+        last_synced_at: new Date().toISOString(),
+        ...(blockedOk ? { blocked_peer_ids: blockedUsersRef.current.map(row => row.blocked_id).filter((value): value is string => typeof value === 'string').sort() } : {}),
+      });
+    }
+    if (id !== loadId.current) return;
+    if (communitiesOk) {
+      setSectionReady(true);
+      lastCommunityResumeSync.current = Date.now();
+    }
+    setErrorMessage(failures.join(' '));
+    setLoading(false);
+  };
+
+  const syncGroup = async (communityId: string, options: { force?: boolean; throwOnError?: boolean } = {}) => {
+    const uid = user?.id;
+    if (!uid || area !== 'communities' || !communityId) return false;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setOffline(true);
+      return false;
+    }
+    if (!options.force) {
+      if (groupSyncInFlight.current.has(communityId) || communitySyncInFlight.current) return false;
+      const last = groupSyncTimes.current.get(communityId) ?? 0;
+      if (Date.now() - last < COMMUNITY_RESUME_SYNC_THROTTLE_MS) return false;
+    }
+    const id = loadId.current;
+    groupSyncInFlight.current.add(communityId);
+    try {
+      const meta = await getSyncMeta(uid, groupPostsSyncKey(communityId));
+      const cursor = meta?.last_post_at && meta?.last_post_id
+        ? { after: meta.last_post_at, afterId: meta.last_post_id }
+        : {};
+      const rows = await fetchCommunityPosts({ communityId, limit: GROUP_POST_CACHE_LIMIT, ...cursor });
+      if (id !== loadId.current) return false;
+      const membershipsKnown = membershipsKnownRef.current;
+      const activeIds = activeMembershipIds(membershipsRef.current);
+      if (membershipsKnown && !activeIds.has(communityId)) return false;
+      await mergeCachedGroupPosts(uid, rows, activeIds, {
+        fetchIds: new Set([communityId]),
+        ...(membershipsKnown ? {} : { filterInactive: false }),
+      });
+      if (id !== loadId.current) return false;
+      applyPosts(capGroupPosts(mergeNewestFirst(postsRef.current, rows)));
+      groupSyncTimes.current.set(communityId, Date.now());
+      return true;
+    } catch (error) {
+      if (options.throwOnError) throw error;
+      return false;
+    } finally {
+      groupSyncInFlight.current.delete(communityId);
+    }
+  };
+
+  const syncCommunitiesDelta = async (id: number, options: { force?: boolean } = {}) => {
+    const uid = user?.id;
+    if (!uid || area !== 'communities') return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setOffline(true);
+      return;
+    }
+    const now = Date.now();
+    if (!options.force && now - lastCommunityResumeSync.current < COMMUNITY_RESUME_SYNC_THROTTLE_MS) return;
+    if (communitySyncInFlight.current) return;
+    communitySyncInFlight.current = true;
+    lastCommunityResumeSync.current = now;
+    try {
+      const meta = await getSyncMeta(uid, 'communities');
+      const [communitiesRes, membershipsRes, occupationRes, blockedRes, ageRes, reporterRes] = await Promise.all([
+        settle(fetchCommunities()),
+        settle(fetchMyMemberships()),
+        settle(fetchMyCommunityOccupationAccess()),
+        settle(fetchMyBlockedUsers()),
+        settle(productAction<{data:{adultVerified?:boolean}}>({action:'get_my_age_status'})),
+        settle(getNewsReporterState()),
+      ]);
+      if (id !== loadId.current) return;
+      if (communitiesRes.ok) { applyCommunities(communitiesRes.value); await cacheSet(uid, 'communities', COMMUNITIES_CACHE_ID, communitiesRes.value); }
+      if (membershipsRes.ok) {
+        applyMemberships(membershipsRes.value);
+        membershipsKnownRef.current = true;
+        await cacheSet(uid, 'memberships', MEMBERSHIPS_CACHE_ID, membershipsRes.value);
+      }
+      if (occupationRes.ok) { applyOccupationAccess(occupationRes.value); await cacheSet(uid, 'occupation', OCCUPATION_CACHE_ID, occupationRes.value); }
+      if (blockedRes.ok) { applyBlockedUsers(blockedRes.value); await cacheSet(uid, 'blocked', MEMBERSHIPS_CACHE_ID, blockedRes.value); }
+      if (ageRes.ok) {
+        const value = Boolean(ageRes.value?.data?.adultVerified);
+        applyAdultVerified(value);
+        await cacheSet(uid, 'occupation', ADULT_CACHE_ID, value);
+      }
+      if (reporterRes.ok) { applyReporterState(reporterRes.value); await cacheSet(uid, 'communities', REPORTER_CACHE_ID, reporterRes.value); }
+      if (id !== loadId.current) return;
+      const membershipsKnown = membershipsKnownRef.current;
+      const activeIds = activeMembershipIds(membershipsRef.current);
+      if (membershipsKnown) {
+        await pruneCachedGroupPosts(uid, activeIds);
+        if (selectedCommunityRef.current && !activeIds.has(selectedCommunityRef.current)) setSelectedCommunityId('');
+      }
+      const blockedIds = blockedRes.ok
+        ? blockedRes.value.map(row => row?.blocked_id).filter((value): value is string => typeof value === 'string').sort()
+        : null;
+      const metaBlocked = Array.isArray(meta?.blocked_peer_ids) ? [...meta.blocked_peer_ids].sort() : null;
+      const blockChanged = blockedIds !== null && (!metaBlocked || !sameStringList(blockedIds, metaBlocked));
+      if (blockChanged) {
+        try {
+          const fullPosts = await fetchCommunityPosts({ limit: GROUP_POST_CACHE_LIMIT });
+          if (id !== loadId.current) return;
+          if (membershipsKnown) {
+            const retained = await replaceCachedGroupPosts(uid, fullPosts, activeIds);
+            if (id !== loadId.current) return;
+            applyPosts(retained);
+          } else {
+            await mergeCachedGroupPosts(uid, fullPosts, activeIds, {
+              filterInactive: false,
+              fetchIds: new Set(fullPosts.map(post => post.community_id)),
+            });
+            if (id !== loadId.current) return;
+            applyPosts(capGroupPosts(mergeNewestFirst(postsRef.current, fullPosts)));
+          }
+          const stampedAt = Date.now();
+          for (const communityId of activeIds) groupSyncTimes.current.set(communityId, stampedAt);
+        } catch {
+          if (membershipsKnown) applyPosts(capGroupPosts(postsRef.current.filter(post => activeIds.has(post.community_id))));
+        }
+      } else {
+        const targets = Array.from(activeIds).filter(communityId => !groupSyncInFlight.current.has(communityId));
+        const results = await Promise.all(targets.map(async communityId => {
+          groupSyncInFlight.current.add(communityId);
+          try {
+            const groupMeta = await getSyncMeta(uid, groupPostsSyncKey(communityId));
+            const cursor = groupMeta?.last_post_at && groupMeta?.last_post_id
+              ? { after: groupMeta.last_post_at, afterId: groupMeta.last_post_id }
+              : {};
+            const rows = await fetchCommunityPosts({ communityId, limit: GROUP_POST_CACHE_LIMIT, ...cursor });
+            return { communityId, ok: true as const, rows };
+          } catch (error) {
+            return { communityId, ok: false as const, error };
+          } finally {
+            groupSyncInFlight.current.delete(communityId);
+          }
+        }));
+        if (id !== loadId.current) return;
+        const incoming: CommunityPost[] = [];
+        const fetchedIds = new Set<string>();
+        const stampedAt = Date.now();
+        for (const result of results) {
+          if (!result.ok) continue;
+          fetchedIds.add(result.communityId);
+          groupSyncTimes.current.set(result.communityId, stampedAt);
+          incoming.push(...result.rows);
+        }
+        if (fetchedIds.size) {
+          await mergeCachedGroupPosts(uid, incoming, activeIds, { fetchIds: fetchedIds });
+          if (id !== loadId.current) return;
+        }
+        let nextPosts = postsRef.current;
+        if (membershipsKnown) nextPosts = nextPosts.filter(post => activeIds.has(post.community_id));
+        applyPosts(capGroupPosts(mergeNewestFirst(nextPosts, incoming)));
+      }
+      await patchSyncMeta(uid, 'communities', {
+        last_synced_at: new Date().toISOString(),
+        ...(blockedIds ? { blocked_peer_ids: blockedIds } : {}),
+      });
+    } finally {
+      communitySyncInFlight.current = false;
+    }
+  };
+
+  const initCommunities = async () => {
+    const id = ++loadId.current;
+    setLoading(true); setSectionReady(false); setErrorMessage(''); setMessage(''); setHistoryBusy(false); setReporterMessage('');
+    applyAdultVerified(false);
+    applyCommunities([]); applyMemberships([]); applyPosts([]); applyBlockedUsers([]);
+    applyOccupationAccess(null); applyReporterState(null);
+    membershipsKnownRef.current = false;
+    const onlineNow = typeof navigator === 'undefined' || navigator.onLine;
+    setOffline(!onlineNow);
+    const cached = await hydrateCommunitiesCache();
+    if (id !== loadId.current) return;
+    if (cached) {
+      setLoading(false);
+      setSectionReady(true);
+      setErrorMessage('');
+      if (onlineNow) {
+        lastCommunityResumeSync.current = Date.now();
+        void syncCommunitiesDelta(id, { force: true });
+      }
+      return;
+    }
+    if (!onlineNow) {
+      setLoading(false);
+      setSectionReady(false);
+      setErrorMessage("You're offline. Connect to load communities.");
+      return;
+    }
+    await loadCommunitiesFull(id);
+  };
+
   const load = async () => {
     const id = ++loadId.current;
+    if (area === 'communities') { await loadCommunitiesFull(id); return; }
     setLoading(true); setSectionReady(false); setErrorMessage(''); setAdultVerified(false); setHistoryBusy(false);
     setServices([]); setOwnedServices([]); setOlderServices(false); setOlderNews(false); setServiceReviews([]); setServiceInquiries([]); setCommunities([]); setMemberships([]); setOccupationAccess(null); setPosts([]);
     setNews([]); setNewsSubmissions([]); setReporterState(null); setReporterMessage(''); setCampaigns([]); setApplications([]); setRewards([]); setPayouts([]); setBalance(null); setDestinations([]); setBlockedUsers([]);
@@ -187,12 +645,7 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
       add('Reviews', fetchServiceReviews, setServiceReviews);
       if (user) { add('Your listings', fetchMyServiceListings, setOwnedServices); add('Your inquiries', fetchMyServiceInquiries, setServiceInquiries); }
     }
-    if (area === 'communities') {
-      add('Communities', fetchCommunities, setCommunities, true);
-      if (user) { add('Your memberships', fetchMyMemberships, setMemberships); add('Trade group access', fetchMyCommunityOccupationAccess, setOccupationAccess); add('Community posts', fetchCommunityPosts, setPosts); add('Blocked accounts', fetchMyBlockedUsers, setBlockedUsers); }
-    }
     if (area === 'news') { add('News', fetchNews, setNews, true); if (user) { add('Reporter status', getNewsReporterState, setReporterState); add('Your submissions', fetchMyNewsSubmissions, setNewsSubmissions); } }
-    if (area === 'communities' && user) add('Reporter status', getNewsReporterState, setReporterState);
     if (area === 'earn' && user) {
       add('Campaigns', fetchEarningCampaigns, setCampaigns, true); add('Your applications', fetchMyApplications, setApplications);
       add('Rewards', fetchMyRewards, setRewards); add('Withdrawals', fetchMyPayoutRequests, setPayouts);
@@ -213,6 +666,10 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
   };
   useEffect(() => {
     if (area === 'crypto') { setLoading(false); setSectionReady(false); setErrorMessage(''); return; }
+    if (area === 'communities') {
+      void initCommunities();
+      return () => { ++loadId.current; };
+    }
     void load();
     return () => { ++loadId.current; };
   }, [area, user?.id]);
@@ -223,6 +680,9 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
       setLikedCommunityPosts(new Set(Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []));
     } catch { setLikedCommunityPosts(new Set()); }
   }, [user?.id]);
+  useEffect(() => {
+    selectedCommunityRef.current = selectedCommunityId;
+  }, [selectedCommunityId]);
   useEffect(() => {
     setCommunityMenuOpen(false);
     setCommunityDialog(null);
@@ -272,6 +732,11 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
   };
   const submitAction = async (event: FormEvent<HTMLFormElement>, action: string, extras: Record<string, unknown> = {}) => {
     event.preventDefault();
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setOffline(true);
+      setErrorMessage("You're offline. Check your connection and try again.");
+      return;
+    }
     const form = event.currentTarget;
     const formData = new FormData(form);
     const values: Record<string, unknown> = { action, ...extras };
@@ -304,6 +769,11 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
     } finally { setBusy(false); }
   };
   const runAction = async (payload: Record<string, unknown>, success: string, afterSuccess?: () => void) => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setOffline(true);
+      setErrorMessage("You're offline. Check your connection and try again.");
+      return;
+    }
     setBusy(true); setMessage(''); setErrorMessage('');
     try { await productAction(payload); setMessage(success); await load(); afterSuccess?.(); }
     catch (error) { setErrorMessage(error instanceof Error ? error.message : 'The request could not be completed.'); }
@@ -311,15 +781,32 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
   };
   const joinCommunity = async (community: Community) => {
     if (busy) return;
+    if (offline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      setOffline(true);
+      setErrorMessage("You're offline. Check your connection and try again.");
+      return;
+    }
     setBusy(true); setMessage(''); setErrorMessage('');
     try {
       const result = await productAction<{data:{status:string}}>({action:'join_community',communityId:community.id});
       if (result.data?.status !== 'active') throw new Error('We could not confirm your membership. Please try again.');
-      setMemberships(current => [...current.filter(item => item.community_id !== community.id), {community_id:community.id,status:'active'}]);
+      const nextMemberships: CommunityMembership[] = [...membershipsRef.current.filter(item => item.community_id !== community.id), {community_id:community.id,status:'active'}];
+      applyMemberships(nextMemberships);
+      membershipsKnownRef.current = true;
+      if (user) await cacheSet(user.id, 'memberships', MEMBERSHIPS_CACHE_ID, nextMemberships);
+      groupSyncTimes.current.set(community.id, Date.now());
+      selectedCommunityRef.current = community.id;
       setSelectedCommunityId(community.id);
       setMessage(`You joined ${community.name}.`);
-      try { setPosts(await fetchCommunityPosts()); }
-      catch { setErrorMessage(`You joined ${community.name}, but its posts could not be loaded. Please retry the group. Your membership is saved.`); }
+      try {
+        const rows = await fetchCommunityPosts({ communityId: community.id, limit: GROUP_POST_CACHE_LIMIT });
+        const activeIds = activeMembershipIds(nextMemberships);
+        if (user) await mergeCachedGroupPosts(user.id, rows, activeIds, { fetchIds: new Set([community.id]) });
+        applyPosts(capGroupPosts(mergeNewestFirst(postsRef.current, rows)));
+      } catch {
+        groupSyncTimes.current.delete(community.id);
+        setErrorMessage(`You joined ${community.name}, but its posts could not be loaded. Please retry the group. Your membership is saved.`);
+      }
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'The community could not be joined. Please try again.');
     } finally { setBusy(false); }
@@ -350,9 +837,16 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
   });
   const refreshCommunityFeed = async () => {
     if (communityFeedRefreshing) return;
+    if (offline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      setOffline(true);
+      setErrorMessage("You're offline. Check your connection and try again.");
+      return;
+    }
     setCommunityFeedRefreshing(true);
     try {
-      setPosts(await fetchCommunityPosts());
+      if (!selectedCommunityId) throw new Error('Group discussions could not be refreshed.');
+      const refreshed = await syncGroup(selectedCommunityId, { force: true, throwOnError: true });
+      if (!refreshed) throw new Error('Group discussions could not be refreshed.');
       setMessage('Group discussions are up to date.');
       setErrorMessage('');
     } catch (error) {
@@ -389,6 +883,38 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
   };
   useEffect(() => { if (selectedCommunityId) { window.scrollTo({top:0,behavior:'instant'}); document.getElementById('community-channel-title')?.focus({preventScroll:true}); } }, [selectedCommunityId]);
   useEffect(() => {
+    if (area !== 'communities' || !selectedCommunityId || !user || loading || !sectionReady) return;
+    void syncGroup(selectedCommunityId);
+  }, [area, selectedCommunityId, user?.id, loading, sectionReady]);
+  useEffect(() => {
+    if (area !== 'communities') return;
+    setOffline(typeof navigator !== 'undefined' && !navigator.onLine);
+    const handleOnline = () => {
+      setOffline(false);
+      if (!sectionReady) { void load(); return; }
+      if (!user) return;
+      lastCommunityResumeSync.current = 0;
+      void syncCommunitiesDelta(loadId.current, { force: true });
+    };
+    const handleOffline = () => setOffline(true);
+    const handleResume = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) { setOffline(true); return; }
+      if (!user || !sectionReady) return;
+      void syncCommunitiesDelta(loadId.current, { force: false });
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('focus', handleResume);
+    document.addEventListener('visibilitychange', handleResume);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('focus', handleResume);
+      document.removeEventListener('visibilitychange', handleResume);
+    };
+  }, [area, user?.id, sectionReady]);
+  useEffect(() => {
     if (area !== 'communities' || loading || !sectionReady || !communityFocusId) return;
     if (communityFocusHandled.current === communityFocusId) return;
     const card = Array.from(document.querySelectorAll<HTMLElement>('.community-directory-card'))
@@ -410,6 +936,7 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
     {area === 'services' || area === 'communities'
       ? <div className="product-area-compact-help"><button type="button" className="text-button" onClick={() => setHelpOpen(true)}><CircleHelp size={16}/> Help</button></div>
       : <section className="product-section-heading"><div className="product-section-label"><span className="product-section-icon">{copy.icon}</span><p>{area === 'news' ? 'Latest stories and updates' : 'Browse paid surveys and testing'}</p></div><button type="button" className="text-button" onClick={() => setHelpOpen(true)}><CircleHelp size={17}/> Help</button></section>}
+    {area === 'communities' && offline && <div className="cg-offline" role="status"><WifiOff size={16} aria-hidden="true"/><span>{sectionReady ? "You're offline. Showing saved groups and posts." : "You're offline."}</span></div>}
     {message && <div className="product-status-message" role="status">{message}</div>}
     {errorMessage && <div className="product-status-message error" role="alert">{errorMessage}<button type="button" className="outline-button" disabled={loading} onClick={() => void load()}>Retry</button></div>}
     {user && !adultVerified && area !== 'services' && <div className="product-status-message">Complete account verification before posting, messaging, applying to campaigns or requesting payouts.</div>}
@@ -487,13 +1014,13 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
           <div className="community-feed-toolbar">
             <label className="cg-search"><Search size={16} aria-hidden="true"/><span className="cg-sr-only">Search discussions</span><input type="search" aria-label="Search discussions" placeholder="Search discussions" value={communityPostSearch} onChange={event => setCommunityPostSearch(event.target.value)}/></label>
             <label className="cg-sort"><span className="cg-sr-only">Sort group discussions</span><select aria-label="Sort group discussions" value={communityFeedSort} onChange={event => setCommunityFeedSort(event.target.value as 'newest' | 'oldest')}><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select><ChevronDown size={15} aria-hidden="true"/></label>
-            <button type="button" className="cg-icon-button cg-refresh" aria-label="Refresh feed" disabled={communityFeedRefreshing || loading} onClick={() => void refreshCommunityFeed()}><RefreshCw size={17} aria-hidden="true" className={communityFeedRefreshing ? 'is-refreshing' : undefined}/></button>
+            <button type="button" className="cg-icon-button cg-refresh" aria-label="Refresh feed" disabled={communityFeedRefreshing || loading || offline} onClick={() => void refreshCommunityFeed()}><RefreshCw size={17} aria-hidden="true" className={communityFeedRefreshing ? 'is-refreshing' : undefined}/></button>
           </div>
           {canPostInCommunity && <form className="community-composer" onSubmit={e => void submitAction(e,'create_community_post',{communityId:selectedCommunity.id})}>
             <textarea ref={communityComposerRef} name="body" required minLength={1} maxLength={2400} aria-label="Your message" placeholder={`Write a post to ${selectedCommunity.name}...`} value={communityPostDraft} onChange={event => setCommunityPostDraft(event.target.value)}/>
             <div className="community-composer-row">
               {communityPostDraft.length >= 2200 && <p className="community-composer-count" aria-live="polite">{communityPostDraft.length.toLocaleString()} / 2,400 characters</p>}
-              <button className="community-composer-submit" disabled={busy || !communityPostDraft.trim()}>{busy ? 'Posting…' : 'Post to community'} <ArrowRight size={15}/></button>
+              <button className="community-composer-submit" disabled={busy || !communityPostDraft.trim() || offline}>{busy ? 'Posting…' : 'Post to community'} <ArrowRight size={15}/></button>
             </div>
           </form>}
           {filteredCommunityPosts.length ? <div className="community-feed-list">{filteredCommunityPosts.map(post => {
@@ -507,7 +1034,7 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
                   <button type="button" className="cg-icon-button cg-post-menu" aria-label="Post options" aria-haspopup="menu" aria-expanded={postMenuId === post.id} onClick={() => setPostMenuId(current => current === post.id ? '' : post.id)}><MoreHorizontal size={17}/></button>
                   {postMenuId === post.id && <div className="cg-menu" role="menu" aria-label="Post options">
                     <button type="button" role="menuitem" onClick={() => { setPostMenuId(''); openReport('community_post',post.id,`Post in ${post.community_slug}`); }}><Flag size={16} aria-hidden="true"/>Report</button>
-                    {!post.is_own && <button type="button" role="menuitem" disabled={busy} onClick={() => { setPostMenuId(''); void runAction({action:'block_user_from_post',postId:post.id},'Member muted.'); }}><VolumeX size={16} aria-hidden="true"/>Mute</button>}
+                    {!post.is_own && <button type="button" role="menuitem" disabled={busy || offline} onClick={() => { setPostMenuId(''); void runAction({action:'block_user_from_post',postId:post.id},'Member muted.'); }}><VolumeX size={16} aria-hidden="true"/>Mute</button>}
                   </div>}
                 </div>
               </div>
@@ -538,7 +1065,7 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
               <div className="cg-dialog-actions"><button type="button" onClick={() => setCommunityDialog(null)}>Close</button></div>
             </> : <>
               <p className="cg-dialog-copy">You will stop seeing posts from this group. You can join again later if the group allows new members.</p>
-              <div className="cg-dialog-actions"><button type="button" onClick={() => setCommunityDialog(null)}>Cancel</button><button type="button" className="cg-danger-button" disabled={busy} onClick={() => void leaveCommunity()}>{busy ? 'Leaving…' : 'Leave group'}</button></div>
+              <div className="cg-dialog-actions"><button type="button" onClick={() => setCommunityDialog(null)}>Cancel</button><button type="button" className="cg-danger-button" disabled={busy || offline} onClick={() => void leaveCommunity()}>{busy ? 'Leaving…' : 'Leave group'}</button></div>
             </>}
           </section>
         </div>, document.body)}
@@ -570,13 +1097,13 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
                 {membership?.status === 'active' ? <button type="button" className="primary-button" onClick={() => setSelectedCommunityId(c.id)}>Open group <ArrowRight size={15}/></button>
                 : restrictedMembership ? <span className="settings-help">Contact a moderator if you think this is a mistake.</span>
                 : isReportersGroup ? reporterState?.status === 'approved'
-                  ? <button type="button" className="primary-button" disabled={busy || !adultVerified} onClick={() => void joinCommunity(c)}>Join Reporters group</button>
+                  ? <button type="button" className="primary-button" disabled={busy || !adultVerified || offline} onClick={() => void joinCommunity(c)}>Join Reporters group</button>
                   : <span className="settings-help">For approved reporters</span>
-                : !isProfessional ? <button type="button" className="primary-button" disabled={busy} onClick={() => adultVerified ? void joinCommunity(c) : onVerification({ mode: 'identity', category: 'individual', communityId: c.id, communityName: c.name })}>{adultVerified ? 'Join community' : 'Verify account to join'}</button>
-                : request?.status === 'approved' ? <button type="button" className="primary-button" disabled={busy || !adultVerified || !occupationAccess?.eligible} onClick={() => void joinCommunity(c)}>Join group</button>
+                : !isProfessional ? <button type="button" className="primary-button" disabled={busy || offline} onClick={() => adultVerified ? void joinCommunity(c) : onVerification({ mode: 'identity', category: 'individual', communityId: c.id, communityName: c.name })}>{adultVerified ? 'Join community' : 'Verify account to join'}</button>
+                : request?.status === 'approved' ? <button type="button" className="primary-button" disabled={busy || !adultVerified || !occupationAccess?.eligible || offline} onClick={() => void joinCommunity(c)}>Join group</button>
                 : request?.status === 'pending' ? <span className="settings-help">Your request is waiting for a moderator.</span>
                 : !occupationAccess?.eligible ? <button type="button" className="primary-button" onClick={() => onVerification({ mode: 'work', category: occupationAccess?.category ?? 'artisan', occupation: occupationAccess?.occupation ?? undefined, communityId: c.id, communityName: c.name })}>Verify your work first</button>
-                : <button type="button" className="primary-button" disabled={busy || !adultVerified} onClick={() => void runAction({ action: 'request_community_occupation_access', communityId: c.id }, `Your request to join ${c.name} has been sent.`)}>{request?.status === 'rejected' || request?.status === 'revoked' ? 'Request access again' : 'Request to join'}</button>}
+                : <button type="button" className="primary-button" disabled={busy || !adultVerified || offline} onClick={() => void runAction({ action: 'request_community_occupation_access', communityId: c.id }, `Your request to join ${c.name} has been sent.`)}>{request?.status === 'rejected' || request?.status === 'revoked' ? 'Request access again' : 'Request to join'}</button>}
               </div> : <button type="button" className="primary-button" onClick={onAccount}>Sign in to join</button>}
               {isProfessional && request?.status === 'rejected' && request.review_reason && <p className="settings-help">Reason: {request.review_reason}</p>}
               {isProfessional && request?.status === 'revoked' && <p className="settings-help">Your group access was removed because your work verification is no longer active. Complete verification again before requesting access.</p>}
@@ -585,7 +1112,7 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
           })}</div> : <div className="empty-state compact-empty" role="status"><div className="empty-illustration"><UsersRound size={23}/></div><h4>{communities.length ? 'No groups match your search' : 'No communities available yet'}</h4><p>{communities.length ? 'Try another name or choose a different category.' : 'Community groups will appear here when they are published. Check back for new groups.'}</p>{(communitySearch || communityCategory !== 'all') && <button type="button" className="text-button" onClick={() => { setCommunitySearch(''); setCommunityCategory('all'); }}>Clear filters</button>}</div>}
         </section>
         {user && !adultVerified && <div className="product-empty">Complete account verification in Profile before joining a group or posting. You can still read the rules and report harmful content.</div>}
-        {user && blockedUsers.length > 0 && <section className="panel product-workspace-panel"><h3>Blocked members</h3><p>Blocked members are hidden from the feeds covered by this setting. Unblocking allows their content to appear again.</p><div className="community-blocked-list">{blockedUsers.map(blocked => { const blockedName = memberDisplayName(blocked.display_name); return <article className="community-blocked-row" key={blocked.blocked_id}><MemberAvatar name={blockedName} src={blocked.avatar_url}/><div><h4>{blockedName}</h4><p>Blocked {new Date(blocked.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</p></div><button type="button" className="text-button" disabled={busy} onClick={() => void runAction({action:'unblock_user',userId:blocked.blocked_id},'Member unblocked.')}>Unblock</button></article>; })}</div></section>}
+        {user && blockedUsers.length > 0 && <section className="panel product-workspace-panel"><h3>Blocked members</h3><p>Blocked members are hidden from the feeds covered by this setting. Unblocking allows their content to appear again.</p><div className="community-blocked-list">{blockedUsers.map(blocked => { const blockedName = memberDisplayName(blocked.display_name); return <article className="community-blocked-row" key={blocked.blocked_id}><MemberAvatar name={blockedName} src={blocked.avatar_url}/><div><h4>{blockedName}</h4><p>Blocked {new Date(blocked.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</p></div><button type="button" className="text-button" disabled={busy || offline} onClick={() => void runAction({action:'unblock_user',userId:blocked.blocked_id},'Member unblocked.')}>Unblock</button></article>; })}</div></section>}
       </>}
     </div>}
     {!loading && sectionReady && area === 'news' && <div className="product-workspace news-workspace">

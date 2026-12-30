@@ -1,7 +1,14 @@
 import { supabase, publishableKey } from '../lib/supabase';
-export async function readAppFeed<T>(feed: string, limit = 50): Promise<T[]> {
+export type AppFeedOptions = { after?: string; afterId?: string; communityId?: string };
+export async function readAppFeed<T>(feed: string, limit = 50, options?: AppFeedOptions): Promise<T[]> {
   if (!supabase) throw new Error('Online services are unavailable. Please try again later.');
-  const body = { feed, limit: Math.max(1, Math.min(Math.trunc(limit) || 50, 100)) };
+  const body = {
+    feed,
+    limit: Math.max(1, Math.min(Math.trunc(limit) || 50, 100)),
+    ...(options?.after ? { after: options.after } : {}),
+    ...(options?.afterId ? { afterId: options.afterId } : {}),
+    ...(options?.communityId ? { communityId: options.communityId } : {}),
+  };
   let { data, error } = await supabase.functions.invoke('public-feed', { timeout: 20000, body });
   // Expired/unverified saved sessions must not prevent guest access to public content.
   // Member-only feeds never fall back and still require a verified session.

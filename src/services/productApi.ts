@@ -1,5 +1,5 @@
 import { feedback } from '../lib/feedback';
-import { readAppFeed } from './feedApi';
+import { readAppFeed, type AppFeedOptions } from './feedApi';
 import { supabase } from '../lib/supabase';
 
 export type SocialPost = { id:string; author_id:string; author_name:string; author_handle?:string|null; body:string; media_id:string|null; created_at:string; edited_at?:string|null; like_count:number; comment_count:number; liked_by_me:boolean; saved_by_me?:boolean };
@@ -150,10 +150,10 @@ async function requireClient() {
   if (!data.session) throw new Error('Sign in to use this feature.');
   return supabase;
 }
-async function list<T>(view: string, columns = '*', limit = 50, authRequired = false): Promise<T[]> {
+async function list<T>(view: string, columns = '*', limit = 50, authRequired = false, options?: AppFeedOptions): Promise<T[]> {
   if (!supabase) throw new Error('Online services are unavailable. Please try again later.');
   const client = supabase;
-  if (['service_listing_feed','service_review_feed','community_directory','community_post_feed','social_post_feed','social_following_post_feed','official_welcome_feed','news_feed','funded_campaign_feed','crypto_campaign_feed','sponsor_showcase_feed'].includes(view)) return readAppFeed<T>(view, limit);
+  if (['service_listing_feed','service_review_feed','community_directory','community_post_feed','social_post_feed','social_following_post_feed','official_welcome_feed','news_feed','funded_campaign_feed','crypto_campaign_feed','sponsor_showcase_feed'].includes(view)) return readAppFeed<T>(view, limit, options);
   if (authRequired) { const { data } = await client.auth.getSession(); if (!data.session) throw new Error('Sign in to use this feature.'); }
   const orderColumn = view === 'community_memberships' ? 'joined_at' : view === 'sponsor_showcase_feed' ? 'published_at' : 'created_at';
   const { data, error } = await client.from(view).select(columns).order(orderColumn, { ascending: false }).limit(limit);
@@ -176,7 +176,8 @@ export async function fetchMyCommunityOccupationAccess(): Promise<CommunityOccup
   const result = await productAction<{data: CommunityOccupationAccess}>({action:'get_my_community_occupation_access'});
   return result.data;
 }
-export const fetchCommunityPosts = () => list<CommunityPost>('community_post_feed', 'id,community_id,community_slug,author_name,author_avatar_url,is_own,body,created_at', 50, true);
+export type CommunityPostQuery = { limit?: number; after?: string; afterId?: string; communityId?: string };
+export const fetchCommunityPosts = (options?: CommunityPostQuery) => list<CommunityPost>('community_post_feed', 'id,community_id,community_slug,author_name,author_avatar_url,is_own,body,created_at', options?.limit ?? 50, true, options);
 export const fetchNews = () => list<NewsArticle>('news_feed', 'id,title,body,category_key,source_url,status,published_at,updated_at,retraction_note,has_photo,audience');
 export async function getNewsReporterState(): Promise<NewsReporterState> {
   const result = await productAction<{data: NewsReporterState}>({action:'get_news_reporter_status'});

@@ -55,6 +55,36 @@ async function enrichInbox(admin:any,userId:string,threads:any[]){
   return {...t,peer_id:peerId,display_name:profile?.display_name??memberFallback,avatar_url:profile?.avatar_url??null,last_message:lastMessage,last_message_at:lastMessageAt,last_message_sender_id:lastMessageSenderId,unread_count:unreadCount};
  }));
 }
+async function blockedPeerIds(admin:any,userId:string){
+ const ids=new Set<string>();
+ try{
+  const result=await admin.from('user_blocks').select('blocker_id,blocked_id').or(`blocker_id.eq.${userId},blocked_id.eq.${userId}`);
+  for(const row of Array.isArray(result?.data)?result.data:[]){
+   const other=row?.blocker_id===userId?row?.blocked_id:row?.blocker_id;
+   if(typeof other==='string'&&other!==userId)ids.add(other);
+  }
+ }catch{/* Block filtering is best-effort; access checks still apply. */}
+ return Array.from(ids);
+}
+async function canReadThread(admin:any,userId:string,threadId:string){
+ try{
+  const thread=await admin.from('chat_threads').select('requester_id,recipient_id,status').eq('id',threadId).maybeSingle();
+  if(thread.error||!thread.data||thread.data.status!=='accepted')return false;
+  if(thread.data.requester_id!==userId&&thread.data.recipient_id!==userId)return false;
+  const blocked=await admin.from('user_blocks').select('blocker_id').or(`and(blocker_id.eq.${thread.data.requester_id},blocked_id.eq.${thread.data.recipient_id}),and(blocker_id.eq.${thread.data.recipient_id},blocked_id.eq.${thread.data.requester_id})`).limit(1);
+  return !blocked.error&&!blocked.data?.length;
+ }catch{return false;}
+}
+async function canReadCommunity(admin:any,userId:string,communityId:string){
+ try{
+  const [community,membership]=await Promise.all([
+   admin.from('communities').select('status').eq('id',communityId).maybeSingle(),
+   admin.from('community_memberships').select('status').eq('community_id',communityId).eq('user_id',userId).maybeSingle(),
+  ]);
+  if(community.error||membership.error||community.data?.status!=='published')return false;
+  return ['active','muted'].includes(String(membership.data?.status??''));
+ }catch{return false;}
+}
 async function enrichMessages(admin:any,userId:string,items:any[]){
  if(!Array.isArray(items))return items;
  const directory=await profileDirectory(admin,items.map((m:any)=>m?.sender_id));
@@ -76,8 +106,8 @@ Deno.serve(async req=>{
   requirePost(req);const {user,admin,roles,aal}=await authenticateRequest(req);const body=await parseJsonObject(req);const action=text(body.action,2,35);
   if(!['inbox','request_chat','respond_chat','messages','send','reserve_media','complete_media','read_media','notifications','read_notice','admin_notice','hide_message','report_chat','register_device','disable_device','push_status','news_photo','read_social_media','read_sponsor_media'].includes(action))throw new HttpError(400,'Unknown action.');
   if(action==='admin_notice'||action==='hide_message'&&body.moderate===true){requireStaffSession(roles,aal);if(action==='admin_notice'&&!roles.includes('admin'))throw new HttpError(403,'Administrator access is required.');}
-  for(const key of ['threadId','communityId','id','userId','mediaId','clientId','beforeId'])if(body[key]!=null&&body[key]!=='')body[key]=uuid(body[key]);
-  if(body.before!=null){if(typeof body.before!=='string'||!Number.isFinite(Date.parse(body.before)))throw new HttpError(400,'Invalid page cursor.');body.before=new Date(body.before).toISOString();}
+  for(const key of ['threadId','communityId','id','userId','mediaId','clientId','beforeId','afterId'])if(body[key]!=null&&body[key]!=='')body[key]=uuid(body[key]);
+  for(const key of ['before','after','updatedAfter'])if(body[key]!=null&&body[key]!==''){if(typeof body[key]!=='string'||!Number.isFinite(Date.parse(body[key])))throw new HttpError(400,'Invalid page cursor.');body[key]=new Date(body[key]).toISOString();}
   if(action==='send'){text(body.body??'',0,2000);uuid(body.clientId);await consumeLimit(admin,`user:${user.id}`,'chat:send');await consumeLimit(admin,`user:${user.id}`,'chat:hour');}
   if(action==='request_chat'){uuid(body.userId);await consumeLimit(admin,`user:${user.id}`,'chat:request');}
   if(action==='report_chat'){
@@ -176,11 +206,39 @@ Deno.serve(async req=>{
   }
   if(action==='disable_device'){const result=await admin.from('push_devices').update({enabled:false}).eq('id',uuid(body.id)).eq('user_id',user.id);if(result.error)throw new HttpError(503,'Device setting could not be saved.');return jsonResponse({data:{saved:true}},200,req);}
   if(action==='inbox'){
-   const result=await rpc(admin,user.id,'inbox',body);
-   const threads=Array.isArray(result?.threads)?result.threads:[];
-   return jsonResponse({data:{threads:await enrichInbox(admin,user.id,threads)}},200,req);
+   if(body.updatedAfter&&body.before)throw new HttpError(400,'Invalid page cursor.');
+   const syncedAt=new Date().toISOString();
+   const blocked=new Set(await blockedPeerIds(admin,user.id));
+   let threads:any[]=[];
+   if(body.updatedAfter){
+    const result=await admin.from('chat_threads').select('id,requester_id,recipient_id,status,updated_at')
+     .or(`requester_id.eq.${user.id},recipient_id.eq.${user.id}`).gt('updated_at',body.updatedAfter)
+     .order('updated_at',{ascending:false}).order('id',{ascending:false}).limit(200);
+    if(result.error)throw new HttpError(503,'Conversations could not be loaded.');
+    threads=Array.isArray(result.data)?result.data:[];
+   }else{
+    const result=await rpc(admin,user.id,'inbox',body);
+    threads=Array.isArray(result?.threads)?result.threads:[];
+   }
+   threads=threads.filter((t:any)=>{const peer=t.requester_id===user.id?t.recipient_id:t.requester_id;return !blocked.has(peer);});
+   return jsonResponse({data:{threads:await enrichInbox(admin,user.id,threads),blockedPeerIds:Array.from(blocked),syncedAt,delta:Boolean(body.updatedAfter)}},200,req);
   }
   if(action==='messages'){
+   if(body.after){
+    if(body.before)throw new HttpError(400,'Invalid page cursor.');
+    const hasThread=Boolean(body.threadId),hasCommunity=Boolean(body.communityId);
+    if((hasThread?1:0)+(hasCommunity?1:0)!==1)throw new HttpError(400,'Invalid reference.');
+    const allowed=hasThread?await canReadThread(admin,user.id,body.threadId):await canReadCommunity(admin,user.id,body.communityId);
+    if(!allowed)throw new HttpError(403,'This action is unavailable. Check permissions, membership, attachment and conversation status.');
+    const blocked=new Set(await blockedPeerIds(admin,user.id));
+    let query=admin.from('chat_messages').select('id,sender_id,body,media_id,created_at').is('hidden_at',null);
+    if(hasThread)query=query.eq('thread_id',body.threadId);else query=query.eq('community_id',body.communityId);
+    if(body.afterId)query=query.or(`created_at.gt.${body.after},and(created_at.eq.${body.after},id.gt.${body.afterId})`);else query=query.gt('created_at',body.after);
+    const result=await query.order('created_at',{ascending:false}).order('id',{ascending:false}).limit(200);
+    if(result.error)throw new HttpError(503,'Messages could not be loaded.');
+    const rows=(Array.isArray(result.data)?result.data:[]).filter((m:any)=>!blocked.has(m.sender_id));
+    return jsonResponse({data:await enrichMessages(admin,user.id,rows)},200,req);
+   }
    const result=await rpc(admin,user.id,'messages',body);
    return jsonResponse({data:await enrichMessages(admin,user.id,result)},200,req);
   }

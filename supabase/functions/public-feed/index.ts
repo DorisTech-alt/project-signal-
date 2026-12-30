@@ -49,6 +49,18 @@ async function enrichCommunityPosts(admin: any, rows: unknown) {
   });
 }
 
+async function blockedPeerIds(admin: any, userId: string) {
+  const ids = new Set<string>();
+  try {
+    const result = await admin.from('user_blocks').select('blocker_id,blocked_id').or(`blocker_id.eq.${userId},blocked_id.eq.${userId}`);
+    for (const row of Array.isArray(result?.data) ? result.data : []) {
+      const other = row?.blocker_id === userId ? row?.blocked_id : row?.blocker_id;
+      if (typeof other === 'string' && other !== userId) ids.add(other);
+    }
+  } catch { /* Block filtering is best-effort; access checks still apply. */ }
+  return ids;
+}
+
 Deno.serve(async (req: Request) => {
   if (isOptions(req)) return jsonResponse({ ok: true }, 200, req);
   try {
@@ -71,6 +83,49 @@ Deno.serve(async (req: Request) => {
     const body = await parseJsonObject(req);
     if (typeof body.feed !== 'string' || body.feed.length > 60) throw new HttpError(400, 'Choose a valid feed.');
     if (body.limit != null && (!Number.isInteger(body.limit) || Number(body.limit)<1 || Number(body.limit)>100)) throw new HttpError(400, 'Limit must be from 1 to 100.');
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const rawAfter = body.after;
+    if (rawAfter != null && rawAfter !== '' && (typeof rawAfter !== 'string' || !Number.isFinite(Date.parse(rawAfter)))) throw new HttpError(400, 'Invalid page cursor.');
+    const after = typeof rawAfter === 'string' && rawAfter ? new Date(rawAfter).toISOString() : null;
+    const afterId = body.afterId == null || body.afterId === '' ? null : String(body.afterId);
+    if (afterId && !uuidPattern.test(afterId)) throw new HttpError(400, 'Invalid reference.');
+    const communityId = body.communityId == null || body.communityId === '' ? null : String(body.communityId);
+    if (communityId && !uuidPattern.test(communityId)) throw new HttpError(400, 'Invalid reference.');
+    if (body.feed === 'community_post_feed' && (after || communityId)) {
+      if (!userId) throw new HttpError(403, 'This feed is unavailable or requires sign-in.');
+      const restriction = await admin.from('account_restrictions').select('user_id').eq('user_id', userId).eq('suspended', true).limit(1);
+      if (restriction.error) throw new HttpError(503, 'This feed could not be loaded.');
+      if (restriction.data?.length) throw new HttpError(403, 'This feed is unavailable or requires sign-in.');
+      const memberships = await admin.from('community_memberships').select('community_id').eq('user_id', userId).eq('status', 'active');
+      if (memberships.error) throw new HttpError(503, 'This feed could not be loaded.');
+      const memberIds = Array.from(new Set((Array.isArray(memberships.data) ? memberships.data : []).map((row: any) => row?.community_id).filter((id: unknown): id is string => typeof id === 'string')));
+      if (!memberIds.length) return jsonResponse({ data: [] }, 200, req);
+      let communityQuery = admin.from('communities').select('id,slug').in('id', memberIds).eq('status', 'published');
+      if (communityId) communityQuery = communityQuery.eq('id', communityId);
+      const communities = await communityQuery;
+      if (communities.error) throw new HttpError(503, 'This feed could not be loaded.');
+      const communitySlugs = new Map<string, string>();
+      for (const row of Array.isArray(communities.data) ? communities.data : []) {
+        if (typeof row?.id === 'string' && typeof row?.slug === 'string') communitySlugs.set(row.id, row.slug);
+      }
+      if (!communitySlugs.size) return jsonResponse({ data: [] }, 200, req);
+      const blocked = await blockedPeerIds(admin, userId);
+      let postQuery = admin.from('community_posts').select('id,community_id,author_id,body,created_at').in('community_id', Array.from(communitySlugs.keys())).eq('status', 'published');
+      if (afterId && after) postQuery = postQuery.or(`created_at.gt.${after},and(created_at.eq.${after},id.gt.${afterId})`);
+      else if (after) postQuery = postQuery.gt('created_at', after);
+      const posts = await postQuery.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(body.limit ?? 50);
+      if (posts.error) throw new HttpError(503, 'This feed could not be loaded.');
+      const rows = (Array.isArray(posts.data) ? posts.data : []).filter((row: any) => !blocked.has(row.author_id)).map((row: any) => ({
+        id: row.id,
+        community_id: row.community_id,
+        community_slug: communitySlugs.get(row.community_id) ?? '',
+        author_name: null,
+        is_own: row.author_id === userId,
+        body: row.body,
+        created_at: row.created_at,
+      }));
+      return jsonResponse({ data: await enrichCommunityPosts(admin, rows) }, 200, req);
+    }
     const { data, error } = await admin.rpc('read_app_feed', { p_feed:body.feed,p_user_id:userId,p_limit:body.limit ?? 50 });
     if (error) throw new HttpError(error.code === '42501' ? 403 : 400, 'This feed is unavailable or requires sign-in.');
     const enriched = body.feed === 'community_post_feed' && Array.isArray(data) ? await enrichCommunityPosts(admin, data) : data;

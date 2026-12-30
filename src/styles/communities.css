@@ -110,3 +110,5 @@
  .community-workspace *{transition:none!important}
  .community-workspace .cg-refresh svg.is-refreshing{animation:none!important}
 }
+.cg-offline{display:flex;align-items:center;gap:calc(var(--radius) * 0.5);padding:calc(var(--radius) * 0.625) calc(var(--radius) * 0.75);border:1px solid color-mix(in srgb,var(--amber-ink) 30%,var(--border));border-radius:calc(var(--radius) * 0.75);background:var(--amber);color:var(--amber-ink);font-size:calc(var(--radius) * 0.75);font-weight:650;line-height:1.45}
+.cg-offline svg{flex:0 0 auto}

@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase';
 import { feedback } from '../lib/feedback';
 export type ChatThread={id:string;requester_id:string;recipient_id:string;status:string;updated_at:string;peer_id?:string;display_name?:string;avatar_url?:string|null;last_message?:string;last_message_at?:string;last_message_sender_id?:string|null;unread_count?:number};
 export type ChatMessage={id:string;sender_id:string;author_name:string;author_avatar_url?:string|null;body:string;media_id:string|null;created_at:string};
+export type InboxResult={threads:ChatThread[];blockedPeerIds?:string[];syncedAt?:string;delta?:boolean};
 export type AppNotice={id:string;title:string;body:string;kind:string;read_at:string|null;created_at:string;target_type?:'profile'|'post'|null;target_id?:string|null};
 export class MessagingError extends Error{constructor(message:string,public retryAfter=0){super(message);}}
 let cooldownUntil=0;
