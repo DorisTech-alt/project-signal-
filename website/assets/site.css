@@ -28,6 +28,6 @@
 /* Keep navigation usable when JavaScript is unavailable. */
 @media(max-width:650px){.main-nav{display:flex}body.menu-ready .main-nav{display:none}body.menu-ready .main-nav.is-open{display:flex}.menu-toggle{display:none}body.menu-ready .menu-toggle{display:inline-flex}}
 
-/* Supplied Project Signal SVG is used for visible header, footer and mockup marks. */
+/* Supplied Project Goke SVG is used for visible header, footer and mockup marks. */
 .brand-mark{background:url('./signal.svg') center/contain no-repeat;padding:0;border-radius:9px}
 .brand-mark i{display:none}

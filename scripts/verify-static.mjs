@@ -49,6 +49,13 @@ const testSql = await readFile(new URL('supabase/tests/rls_test.sql', root), 'ut
 const releaseMeta = JSON.parse(await readFile(new URL('website/release.json', root), 'utf8'));
 const websiteJs = await readFile(new URL('website/assets/site.js', root), 'utf8');
 const websiteHtml = await readFile(new URL('website/index.html', root), 'utf8');
+const websitePrivacy = await readFile(new URL('website/privacy.html', root), 'utf8');
+const websiteReleaseNotes = await readFile(new URL('website/release-notes.html', root), 'utf8');
+const sponsorHtml = await readFile(new URL('web/sponsor/index.html', root), 'utf8');
+const sponsorMain = await readFile(new URL('web/sponsor/src/main.tsx', root), 'utf8');
+const adminHtml = await readFile(new URL('web/admin/index.html', root), 'utf8');
+const adminMain = await readFile(new URL('web/admin/src/main.tsx', root), 'utf8');
+const adminSecurity = await readFile(new URL('web/admin/src/components/AccountSecurity.tsx', root), 'utf8');
 const privacyRequestFunction = await readFile(new URL('supabase/functions/submit-privacy-request/index.ts', root), 'utf8');
 const providerListFunction = await readFile(new URL('supabase/functions/get-provider-proposals/index.ts', root), 'utf8');
 const studentDirectoryMigration = await readFile(new URL('supabase/migrations/20261221010000_student_registration_directory.sql', root), 'utf8');
@@ -188,6 +195,14 @@ assert.equal(releaseMeta.playStoreUrl, null, 'No Play Store link should exist be
 assert.ok(websiteJs.includes('validHash') && websiteJs.includes('validSize') && websiteJs.includes("status === 'released'"), 'Website must gate direct APK links on a release status, checksum and file size.');
 const lowerWebsiteHtml = websiteHtml.toLowerCase();
 assert.ok(lowerWebsiteHtml.includes('services') && lowerWebsiteHtml.includes('communities') && lowerWebsiteHtml.includes('news') && lowerWebsiteHtml.includes('crypto earn'), 'Public website must describe the agreed product areas.');
+const brandMotto = 'Awaken. Arise. Impact.';
+const brandAim = 'To awaken hope, connect people and students with real opportunities, and help them arise and make an impact.';
+const brandMeaning = 'Project Goke takes its name from the Yoruba word Gòkè / Gọ́kẹ́, meaning to rise, ascend, and increase. It reflects our aim: to awaken hope, help people arise, and make an impact across Nigeria and Africa.';
+for (const [name, source] of [['website index', websiteHtml], ['website privacy', websitePrivacy], ['website release notes', websiteReleaseNotes], ['sponsor page', sponsorHtml], ['sponsor main', sponsorMain], ['sponsor portal screen', sponsorScreen], ['admin page', adminHtml], ['admin main', adminMain], ['admin security', adminSecurity]]) {
+  assert.ok(source.includes('Project Goke') && !source.includes('Project Signal'), `${name} must use the Project Goke brand everywhere it is visible.`);
+}
+assert.ok(websitePrivacy.includes(brandMeaning), 'The legacy website privacy page must include the exact Project Goke name meaning.');
+assert.ok(sponsorMain.includes('Project Goke email and password') && sponsorScreen.includes('Project Goke app') && adminMain.includes('Project Goke reviews') && adminSecurity.includes('Project Goke ${new Date().toISOString().slice(0, 10)}'), 'Sponsor and admin portals must keep their visible Project Goke copy.');
 assert.ok(svgFiles.length >= 13, 'Expected thirteen prepared Figma-import SVG screens.');
 assert.ok(app.includes('Find a service that fits.') && app.includes('A place to learn from others.') && app.includes('Know what has been checked.') && app.includes('Take part in paid research.') && app.includes('Crypto Earn is coming soon.'), 'Each new product area must use plain-language screen copy.');
 assert.ok(app.includes('Project Goke will not hold your crypto') && app.includes('There is no guaranteed APY') && app.includes('Crypto value can go down. Yield is variable and provided by third-party protocols. You control your keys.') && app.includes('Rewards are not guaranteed income') && app.includes('Your listing was sent for review') === false, 'Product copy must keep crypto custody out of scope, disclose variable third-party yield and avoid promising earnings.');
@@ -723,6 +738,14 @@ assert.ok(landingVite.includes("root: 'web/landing'") && landingVite.includes("b
 assert.ok(capacitorSource.includes("webDir: 'dist'") && !capacitorSource.includes('dist-landing') && !capacitorSource.includes('web/landing'), 'Capacitor must stay pointed at dist so the landing page is never bundled into the APK.');
 assert.ok(landingTsconfig.includes('"web/landing/src"') && landingTsconfig.includes('"strict": true'), 'The landing page must have its own strict TypeScript config.');
 assert.ok(landingBrand.includes('brand-mark-bar') && landingBrand.includes('brand-mark-dot') && landingDevice.includes('data-mockup') && landingDevice.includes('figcaption'), 'Brand mark and device-frame mockup components must render the logo and captions.');
+assert.ok(landingHtml.includes('Project Goke') && !landingHtml.includes('Project Signal') && landingBrand.includes('Project <strong>Goke</strong>') && landingMockups.includes('Project <strong>Goke</strong>') && landingMockups.includes('Project Goke') && landingForm.includes('Project Goke early access') && landingLegalPagesOk(landingPrivacy, landingTerms, landingContact), 'The landing page, brand lockup, mockups, waitlist consent and legal pages must use the Project Goke brand.');
+function landingLegalPagesOk(...pages) {
+  return pages.every((page) => page.includes('Project Goke') && !page.includes('Project Signal') && page.includes('Project Goke · Proudly Nigerian, Built for Africa'));
+}
+assert.ok(landingApp.includes(brandMotto) && landingApp.includes(brandAim) && landingApp.includes(brandMeaning) && landingApp.includes('id="about"') && landingApp.includes('className="section mission"') && landingApp.includes('className="mission-card"') && landingCss.includes('.mission-grid') && landingCss.includes('.mission-card') && landingCss.includes('.mission-meaning') && landingCss.includes('.mission-aim'), 'The landing page must render a bounded, token-styled About section with the exact Project Goke motto, aim and Yoruba name meaning.');
+assert.ok(landingApp.indexOf('id="about"') > landingApp.indexOf('className="hero"') && landingApp.indexOf('id="about"') < landingApp.indexOf('id="features"'), 'The landing mission section must sit between the hero and features sections.');
+assert.ok(landingPrivacy.includes(brandMeaning), 'The landing privacy summary must include the exact Project Goke name meaning.');
+for (const [name, source] of [['landing app', landingApp], ['landing brand', landingBrand], ['landing mockups', landingMockups], ['landing form', landingForm], ['landing privacy', landingPrivacy], ['landing terms', landingTerms], ['landing contact', landingContact]]) assert.ok(!source.includes('Project Signal'), `${name} must not show the retired Project Signal brand.`);
 
 for (const source of [landingApp, landingMockups, landingForm, landingPrivacy, landingTerms, landingContact]) assert.doesNotMatch(source.replaceAll('device-width', ''), /\b(?:servers?|devices?|backend|RPC|entitlements?)\b/i);
 for (const source of [landingApp, landingTerms, earlyAccessPanel]) assert.ok(source.includes('When you join with an invite code, your account can receive an Early Supporter thank-you package: Early Supporter badge on your profile, Priority verification, Optional Plus trial days, Limited boost credits. These are thank-you extras—not a guaranteed paid product, payout, or investment. Perks are added automatically to your account once your invite code is redeemed.'));
@@ -803,7 +826,7 @@ assert.ok(denoTasks.includes('"check:landing"') && denoTasks.includes('"build:la
 assert.ok(androidCi.includes('deno task build:landing') && androidCi.includes('tests/browser-landing.mjs'), 'CI must build and browser-test the landing page.');
 assert.ok(gitlabCi.includes('deno task build:landing'), 'GitLab CI must build the landing page before browser tests.');
 assert.ok(gitignoreSource.includes('dist-landing/'), 'The landing build output must be ignored by git.');
-for (const marker of ['Built for Nigeria and Africa', 'Goke Enterprises sponsored 30 textbooks for LASU students · Worth ₦70,000', "You're on the waitlist. We'll send your early access invite soon.", 'already_on_waitlist', 'invalid_waitlist_email', 'Offline submissions must not send an RPC.', 'reducedMotion', '320', '1440', '[data-mockup]', '/legal/privacy.html']) {
+for (const marker of ['Built for Nigeria and Africa', 'Goke Enterprises sponsored 30 textbooks for LASU students · Worth ₦70,000', "You're on the waitlist. We'll send your early access invite soon.", 'already_on_waitlist', 'invalid_waitlist_email', 'Offline submissions must not send an RPC.', 'reducedMotion', '320', '1440', '[data-mockup]', '/legal/privacy.html', 'Our name and mission', 'Project Goke takes its name from the Yoruba word Gòkè / Gọ́kẹ́', 'Awaken. Arise. Impact.', 'Privacy summary must show the Project Goke name meaning.']) {
   assert.ok(landingBrowser.includes(marker), `Missing landing browser coverage marker: ${marker}`);
 }
 assert.ok(landingTest.includes('joinEarlyAccessWaitlist') && landingTest.includes('waitlist_consent_required') && landingTest.includes('already_on_waitlist'), 'The landing test must cover waitlist validation, submission, duplicate and error mapping.');

@@ -14,7 +14,7 @@ export function BrandLockup({ tone = 'dark' }: { tone?: 'dark' | 'light' }) {
   return (
     <span className={`brand-lockup brand-lockup--${tone}`}>
       <BrandMark />
-      <span className="brand-wordmark">Project <strong>Signal</strong></span>
+      <span className="brand-wordmark">Project <strong>Goke</strong></span>
     </span>
   );
 }

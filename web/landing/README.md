@@ -1,4 +1,4 @@
-# Project Signal landing page
+# Project Goke landing page
 
 Standalone Vite target for the public landing page and early-access waitlist.
 

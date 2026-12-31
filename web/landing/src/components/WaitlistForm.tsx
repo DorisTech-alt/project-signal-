@@ -257,7 +257,7 @@ export default function WaitlistForm() {
                 aria-invalid={invalid('consent')}
                 aria-describedby={describedBy('consent')}
               />
-              <span>I agree to be contacted by email about Project Signal early access and understand my details are stored securely on the waitlist.</span>
+              <span>I agree to be contacted by email about Project Goke early access and understand my details are stored securely on the waitlist.</span>
             </label>
             {fieldErrors.consent && <p id="waitlist-consent-error" className="waitlist-field-error" role="alert">{fieldErrors.consent}</p>}
           </div>

@@ -369,7 +369,7 @@ export default function SponsorPortalScreen({ user, onAccount }: { user: User | 
           </div>
           : <>
             {workspace && !workspace.adultVerified && <div className="product-status-message sponsor-notice">
-              Open Settings → Verification in the Project Signal app to verify your identity. Then refresh this page.
+              Open Settings → Verification in the Project Goke app to verify your identity. Then refresh this page.
             </div>}
             {workspace?.profile && !editingProfile ? (
               <section className="sponsor-profile-summary" aria-label="Saved sponsor profile">

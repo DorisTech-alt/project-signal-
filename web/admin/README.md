@@ -1,4 +1,4 @@
-# Project Signal admin workspace
+# Project Goke admin workspace
 
 Standalone Vite workspace for waitlist operations, verification review, sponsor decisions, editorial review, moderation, and finance review. Access is checked by the product API and requires the appropriate role and two-step verification.
 

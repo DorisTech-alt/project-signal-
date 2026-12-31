@@ -83,12 +83,13 @@ try {
   assert.equal(await page.evaluate(() => document.querySelector('#features').contains(document.querySelector('#sponsor'))), true, 'Sponsor Portal must be one of the feature blocks.');
   const headings = await page.locator('main h2').allTextContents();
   assert.deepEqual(headings.map((text) => text.trim()), [
+    'Our name and mission',
     'Built for Nigeria and Africa',
     'A closer look across the app',
     'From sign-up to your first connection',
     'Built for trust and safety',
     'What each role gets',
-    'Be among the first on Project Signal',
+    'Be among the first on Project Goke',
   ]);
   checks += 3;
 
@@ -106,6 +107,12 @@ try {
 
   const text = await page.locator('body').innerText();
   assert.doesNotMatch(text, /\b(?:servers?|devices?|backend|RPC|entitlements?)\b/i);
+  const brandMotto = 'Awaken. Arise. Impact.';
+  const brandAim = 'To awaken hope, connect people and students with real opportunities, and help them arise and make an impact.';
+  const brandMeaning = 'Project Goke takes its name from the Yoruba word Gòkè / Gọ́kẹ́, meaning to rise, ascend, and increase. It reflects our aim: to awaken hope, help people arise, and make an impact across Nigeria and Africa.';
+  assert.equal(await page.locator('#about .mission-card').count(), 1, 'Mission section must contain one bounded card.');
+  assert.ok(text.includes(brandMotto) && text.includes(brandAim) && text.includes(brandMeaning), 'Landing mission section must show the exact motto, aim and Yoruba name meaning.');
+  checks += 2;
   assert.ok(text.includes('When you join with an invite code, your account can receive an Early Supporter thank-you package: Early Supporter badge on your profile, Priority verification, Optional Plus trial days, Limited boost credits. These are thank-you extras—not a guaranteed paid product, payout, or investment. Perks are added automatically to your account once your invite code is redeemed.'));
   for (const marker of [
     'Built for Nigeria and Africa', 'Barbers', 'Hairdressers', 'Wig sellers', 'Phone repair', 'Plumbers',
@@ -252,19 +259,22 @@ try {
   await page.locator('.site-footer').getByRole('link', { name: 'Privacy Policy', exact: true }).click();
   await page.getByRole('heading', { name: 'Privacy summary', exact: true }).waitFor();
   assert.ok(page.url().endsWith('/legal/privacy.html'));
+  const privacyText = await page.locator('main').innerText();
+  assert.ok(privacyText.includes(brandMeaning) && privacyText.includes('Project Goke') && !privacyText.includes('Project Signal'), 'Privacy summary must show the Project Goke name meaning.');
+  checks += 1;
   assert.equal(await page.evaluate(() => [...document.images].every((image) => image.complete && image.naturalWidth > 0)), true);
   await page.getByRole('link', { name: 'Terms', exact: true }).first().click();
   await page.getByRole('heading', { name: 'Early access terms', exact: true }).waitFor();
   assert.ok(page.url().endsWith('/legal/terms.html'));
   await page.getByRole('link', { name: 'Contact', exact: true }).first().click();
-  await page.getByRole('heading', { name: 'Contact Project Signal', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Contact Project Goke', exact: true }).waitFor();
   assert.ok(page.url().endsWith('/legal/contact.html'));
-  assert.equal(await page.getByRole('link', { name: 'Open the Project Signal issue tracker', exact: true }).getAttribute('href'), 'https://github.com/DorisTech-alt/project-signal-/issues');
+  assert.equal(await page.getByRole('link', { name: 'Open the Project Goke issue tracker', exact: true }).getAttribute('href'), 'https://github.com/DorisTech-alt/project-signal-/issues');
   assert.equal(await page.locator('a[href^="mailto:"]').count(), 0, 'Contact page must not invent an email address.');
   await page.getByRole('link', { name: 'Join the early access waitlist', exact: true }).click();
   await page.locator('#waitlist .waitlist-form').waitFor();
   assert.ok(page.url().endsWith('#waitlist'));
-  checks += 9;
+  checks += 10;
 
   // Desktop navigation and no overflow.
   assert.equal(await page.locator('.nav-toggle').isVisible(), false);

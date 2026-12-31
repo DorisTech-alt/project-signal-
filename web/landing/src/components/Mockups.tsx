@@ -21,7 +21,7 @@ function MockTopbar({ initials = 'AO' }: { initials?: string }) {
     <div className="m-topbar">
       <div className="m-brand">
         <BrandMark className="m-brandmark" />
-        <span className="m-brand-name">Project <strong>Signal</strong></span>
+        <span className="m-brand-name">Project <strong>Goke</strong></span>
       </div>
       <div className="m-topbar-actions">
         <Bell size={13} aria-hidden="true" />
@@ -428,7 +428,7 @@ export function SplashMockup() {
       <div className="m-splash-body">
         <BrandMark className="m-splash-mark" />
         <span className="m-splash-kicker">WELCOME TO</span>
-        <strong className="m-splash-name">Project Signal</strong>
+        <strong className="m-splash-name">Project Goke</strong>
         <p>Find your next opportunity.</p>
         <span className="m-splash-progress"><i /></span>
         <small className="m-splash-small">Getting things ready</small>

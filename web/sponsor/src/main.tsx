@@ -13,7 +13,7 @@ function App() {
   return <main>
     <header><h1>Sponsor Portal</h1>{user ? <button onClick={()=>void signOut()}>Sign out</button> : !login && <button onClick={()=>setLogin(true)}>Sign in or create an account</button>}</header>
     {error && <p role="alert">{error} <button onClick={()=>location.reload()}>Retry</button></p>}
-    {help && <p role="status">Use your Project Signal email and password. To verify your identity, open Settings → Verification in the Project Signal app.</p>}
+    {help && <p role="status">Use your Project Goke email and password. To verify your identity, open Settings → Verification in the Project Goke app.</p>}
     {loading ? <p role="status">Checking account…</p> : login && !user ? <>
       {offline && <p role="status">You’re offline. Reconnect to sign in.</p>}
       <AuthAccess onHelp={()=>setHelp(!help)} onBrowse={showPortal} onAuthenticated={showPortal} onSensitiveRoute={route=>{ document.body.dataset.step = route ?? 'login'; }}/>

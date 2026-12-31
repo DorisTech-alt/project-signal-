@@ -13,11 +13,18 @@ import {
 import WaitlistForm from './components/WaitlistForm';
 
 const navLinks = [
+  { href: '#about', label: 'About' },
   { href: '#features', label: 'Features' },
   { href: '#how-it-works', label: 'How it works' },
   { href: '#trust', label: 'Trust' },
   { href: '#sponsor', label: 'Sponsor' },
 ];
+
+const brandCopy = {
+  motto: 'Awaken. Arise. Impact.',
+  meaning: 'Project Goke takes its name from the Yoruba word Gòkè / Gọ́kẹ́, meaning to rise, ascend, and increase. It reflects our aim: to awaken hope, help people arise, and make an impact across Nigeria and Africa.',
+  aim: 'To awaken hope, connect people and students with real opportunities, and help them arise and make an impact.',
+};
 
 const serviceCategories = [
   'Barbers', 'Hairdressers', 'Wig sellers', 'Phone repair', 'Plumbers', 'Electricians',
@@ -170,7 +177,7 @@ export default function App() {
     <div className="landing" id="top">
       <header className="site-header">
         <div className="shell nav-shell">
-          <a className="brand-link" href="#top" aria-label="Project Signal home" onClick={closeMenu}>
+          <a className="brand-link" href="#top" aria-label="Project Goke home" onClick={closeMenu}>
             <BrandLockup />
           </a>
           <button
@@ -199,7 +206,7 @@ export default function App() {
               <span className="eyebrow eyebrow--mint">EARLY ACCESS · NIGERIA AND AFRICA</span>
               <h1 id="hero-title">Find the help, people and opportunities around you.</h1>
               <p className="hero-lead">
-                Project Signal brings local services, verified student and occupation communities, reviewed news,
+                Project Goke brings local services, verified student and occupation communities, reviewed news,
                 career link-ups, a Sponsor Portal and an Earn hub into one Android app.
               </p>
               <div className="hero-actions">
@@ -216,7 +223,7 @@ export default function App() {
 
             <div className="hero-visual" data-reveal>
               <div className="hero-phone">
-                <DeviceFrame name="home" size="hero" label="Project Signal Home screen showing local services, communities, reviewed news and the Earn hub.">
+                <DeviceFrame name="home" size="hero" label="Project Goke Home screen showing local services, communities, reviewed news and the Earn hub.">
                   <HomeMockup />
                 </DeviceFrame>
               </div>
@@ -233,13 +240,30 @@ export default function App() {
           </div>
         </section>
 
+        <section className="section mission" id="about" aria-labelledby="about-title">
+          <div className="shell mission-grid">
+            <div className="mission-intro" data-reveal>
+              <span className="eyebrow">ABOUT PROJECT GOKE</span>
+              <h2 id="about-title">Our name and mission</h2>
+              <p className="mission-motto">{brandCopy.motto}</p>
+            </div>
+            <div className="mission-card" data-reveal>
+              <p className="mission-meaning">{brandCopy.meaning}</p>
+              <div className="mission-aim">
+                <span className="mission-label">Our aim</span>
+                <p>{brandCopy.aim}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section className="section features" id="features" aria-labelledby="features-title">
           <div className="shell">
             <div className="section-head" data-reveal>
               <span className="eyebrow">FEATURES</span>
               <h2 id="features-title">Built for Nigeria and Africa</h2>
               <p>
-                Everything in Project Signal starts from everyday Nigerian life: finding a trusted barber or
+                Everything in Project Goke starts from everyday Nigerian life: finding a trusted barber or
                 vulcanizer, asking campus questions, finding a collaborator after school, or sponsoring students
                 with proof of what was given.
               </p>
@@ -427,7 +451,7 @@ export default function App() {
             </div>
             <div className="tour-grid" data-reveal>
               <div className="tour-item">
-                <DeviceFrame name="splash" size="rail" label="Project Signal splash screen."><SplashMockup /></DeviceFrame>
+                <DeviceFrame name="splash" size="rail" label="Project Goke splash screen."><SplashMockup /></DeviceFrame>
                 <span className="tour-caption">Splash</span>
               </div>
               <div className="tour-item">
@@ -443,7 +467,7 @@ export default function App() {
                 <span className="tour-caption">Edit profile · Early Supporter badge</span>
               </div>
             </div>
-            <p className="sample-note">Screens show sample names, services and locations to illustrate how Project Signal works.</p>
+            <p className="sample-note">Screens show sample names, services and locations to illustrate how Project Goke works.</p>
           </div>
         </section>
 
@@ -516,7 +540,7 @@ export default function App() {
           <div className="shell waitlist-layout">
             <div className="waitlist-copy" data-reveal>
               <span className="eyebrow">EARLY ACCESS</span>
-              <h2 id="waitlist-title">Be among the first on Project Signal</h2>
+              <h2 id="waitlist-title">Be among the first on Project Goke</h2>
               <p>
                 Join the early access waitlist and we will send your invite by email when your batch opens. It takes
                 less than a minute and no payment details are needed.
@@ -545,6 +569,7 @@ export default function App() {
           </div>
           <div className="footer-col">
             <h2>Explore</h2>
+            <a href="#about">About</a>
             <a href="#features">Features</a>
             <a href="#how-it-works">How it works</a>
             <a href="#trust">Trust &amp; safety</a>
@@ -559,7 +584,7 @@ export default function App() {
           </div>
         </div>
         <div className="shell footer-bottom">
-          <span>© 2026 Project Signal</span>
+          <span>© 2026 Project Goke</span>
           <span>Nigeria · Africa · Early access</span>
         </div>
       </footer>

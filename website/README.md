@@ -1,4 +1,4 @@
-# Project Signal public website scaffold
+# Project Goke public website scaffold
 
 Static public landing/download portal. This is separate from the Android app and contains no backend or secrets.
 

@@ -230,6 +230,15 @@ let checks = 0;
   const contact = read('../web/landing/public/legal/contact.html');
   assert.ok(contact.includes('https://github.com/DorisTech-alt/project-signal-/issues'), 'Contact page must link the verified public issue tracker.');
   checks += 1;
+
+  const brandMotto = 'Awaken. Arise. Impact.';
+  const brandAim = 'To awaken hope, connect people and students with real opportunities, and help them arise and make an impact.';
+  const brandMeaning = 'Project Goke takes its name from the Yoruba word Gòkè / Gọ́kẹ́, meaning to rise, ascend, and increase. It reflects our aim: to awaken hope, help people arise, and make an impact across Nigeria and Africa.';
+  const landingSource = read('../web/landing/src/App.tsx');
+  const privacy = read('../web/landing/public/legal/privacy.html');
+  assert.ok(landingSource.includes(brandMotto) && landingSource.includes(brandAim) && landingSource.includes(brandMeaning) && landingSource.includes('id="about"'), 'Landing must include the exact Project Goke motto, aim and Yoruba name meaning in its mission section.');
+  assert.ok(privacy.includes(brandMeaning) && privacy.includes('Project Goke') && !privacy.includes('Project Signal'), 'Landing privacy summary must include the exact Project Goke name meaning.');
+  checks += 2;
 }
 
 console.log(`Landing tests passed: ${checks} checks covering waitlist validation, payload mapping, RPC contract, duplicates, field/offline/network errors, legal links and the required screenshot manifest.`);

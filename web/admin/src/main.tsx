@@ -83,7 +83,7 @@ function Workspace({user}:{user:User}) {
 }
 function App(){
   const {user,error,offline,loading,signOut} = useAccount();
-  return <main><header><h1>Project Signal reviews</h1>{user && <button onClick={()=>void signOut()}>Sign out</button>}</header>
+  return <main><header><h1>Project Goke reviews</h1>{user && <button onClick={()=>void signOut()}>Sign out</button>}</header>
     {error && <p role="alert">{error} <button onClick={()=>location.reload()}>Retry</button></p>}
     {offline ? <p role="status">You’re offline. Reconnect to continue.</p> : loading ? <p role="status">Checking account…</p> : user ? <Workspace key={user.id} user={user}/> : supabase && <Login/>}
   </main>;

@@ -1,4 +1,4 @@
-# Project Signal sponsor portal
+# Project Goke sponsor portal
 
 Standalone Vite sponsor workspace for benefactor profiles, contribution submissions, status tracking, and the verified impact showcase.
 

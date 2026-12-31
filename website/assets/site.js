@@ -77,7 +77,7 @@
       if (isReleased && (playActive || apkActive)) {
         const version = `Version ${release.version}`;
         $('release-status').textContent = `${version}${release.releaseDate ? ` · ${release.releaseDate}` : ''}`;
-        $('download-hint').textContent = 'Install only from the official Project Signal website or verified Google Play listing.';
+        $('download-hint').textContent = 'Install only from the official Project Goke website or verified Google Play listing.';
         if (apkActive) {
           $('checksum').hidden = false;
           $('checksum').textContent = `APK SHA-256: ${release.sha256}`;

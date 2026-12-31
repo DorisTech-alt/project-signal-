@@ -376,6 +376,69 @@ img, svg { max-width: 100%; }
 .section-head--light h2 { color: var(--white); }
 .section-head--light p { color: var(--mint-100); opacity: 0.88; }
 
+/* About and mission */
+.mission {
+  background: var(--white);
+  border-block: 1px solid var(--line);
+}
+.mission-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: calc(var(--u) * 10);
+  align-items: center;
+}
+.mission-intro h2 {
+  margin: 0 0 calc(var(--u) * 3);
+  color: var(--ink-900);
+  font-size: clamp(1.95rem, 3.6vw, 2.8rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+.mission-motto {
+  margin: 0;
+  color: var(--forest-600);
+  font-size: clamp(1.25rem, 2vw, 1.55rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.mission-card {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 4);
+  padding: calc(var(--u) * 6.5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--mint-50);
+  box-shadow: var(--shadow-xs);
+}
+.mission-meaning {
+  margin: 0;
+  color: var(--ink-700);
+  font-size: 1.02rem;
+  line-height: 1.72;
+}
+.mission-aim {
+  padding-top: calc(var(--u) * 4);
+  border-top: 1px solid var(--line);
+}
+.mission-label {
+  display: block;
+  margin-bottom: calc(var(--u) * 1.5);
+  color: var(--forest-700);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+.mission-aim p {
+  margin: 0;
+  color: var(--ink-900);
+  font-size: 0.96rem;
+  font-weight: 600;
+  line-height: 1.62;
+}
+
 /* Features */
 .features { background: var(--cream-50); }
 .feature-stack { display: flex; flex-direction: column; gap: calc(var(--u) * 22); }
@@ -672,6 +735,7 @@ img, svg { max-width: 100%; }
   .hero-copy h1 { max-width: 18ch; }
   .hero-phone { transform: none; }
   .hero-visual { margin-top: calc(var(--u) * 4); }
+  .mission-grid { grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 6); }
   .feature-row { grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 7); }
   .feature-row--reverse .feature-copy,
   .feature-row--reverse .feature-media { order: initial; }
