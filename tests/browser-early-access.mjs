@@ -429,7 +429,7 @@ async function runLoginAutoApplyFlow() {
     await waitForHeading(page, 'Settings & privacy', 10000);
     await page.locator('.settings-destructive').getByRole('button', { name: 'Sign out', exact: true }).click();
     const signOutDialog = page.locator('.settings-dialog');
-    await signOutDialog.getByRole('heading', { name: 'Sign out of Project Signal?', exact: true }).waitFor();
+    await signOutDialog.getByRole('heading', { name: 'Sign out of Project Goke?', exact: true }).waitFor();
     await signOutDialog.getByRole('button', { name: 'Sign out', exact: true }).click();
     await waitForHeading(page, 'Welcome back', 10000);
     await page.waitForFunction(key => !localStorage.getItem(key), authStorageKey);

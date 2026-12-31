@@ -18,7 +18,7 @@ try{
   {id:'71000000-0000-4000-8000-000000000001',author_id:authorIds[0],author_name:'Ada Fixer',author_handle:'ada_fixer',body:'A useful update with a community photo.',media_id:mediaId,created_at:date,edited_at:null,like_count:0,comment_count:0,liked_by_me:false,saved_by_me:false},
   ...authorIds.slice(1).map((authorId,index)=>({id:`71000000-0000-4000-8000-00000000000${index+2}`,author_id:authorId,author_name:`Fixture author ${index+2}`,author_handle:`fixture_${index+2}`,body:`Useful community update number ${index+2} from a local member.`,media_id:null,created_at:date,edited_at:null,like_count:0,comment_count:0,liked_by_me:false,saved_by_me:false})),
   {id:'71000000-0000-4000-8000-000000000006',author_id:user.id,author_name:'Fixture member',author_handle:'fixture_member',body:'My own post awaiting edits.',media_id:null,created_at:date,edited_at:null,like_count:0,comment_count:0,liked_by_me:false,saved_by_me:false},
- {id:'5f000000-0000-4000-8000-000000000002',author_id:'5f000000-0000-4000-8000-000000000001',author_name:'Project Signal Official',author_handle:'project_signal_official',body:'Welcome to Project Signal! We are building this platform to connect you with trusted local services, professional communities, student opportunities, verified news, and earn campaigns.',media_id:null,created_at:date,edited_at:null,like_count:0,comment_count:0,liked_by_me:false,saved_by_me:false},
+ {id:'5f000000-0000-4000-8000-000000000002',author_id:'5f000000-0000-4000-8000-000000000001',author_name:'Project Goke Official',author_handle:'project_signal_official',body:'Welcome to Project Goke! We are building this platform to connect you with trusted local services, professional communities, student opportunities, verified news, and earn campaigns.',media_id:null,created_at:date,edited_at:null,like_count:0,comment_count:0,liked_by_me:false,saved_by_me:false},
  ];
  const adPolicy={tier:'free',every:5,max_ads:2,ads:[{id:'ad-1',sponsor_name:'Fixture Sponsor',headline:'A useful local service',body:'Learn how a reviewed local provider can help.',cta_label:'Learn more',destination_url:'https://example.invalid/fixture',label:'Sponsored'}]};
  const news=[...Array(6)].map((_,index)=>({id:`72000000-0000-4000-8000-00000000000${index+1}`,title:`Fixture news story ${index+1} with a clear headline`,body:'This fixture story has enough context for the news list.',category_key:'Community',source_url:null,status:'published',published_at:date,updated_at:date,retraction_note:null,has_photo:false,audience:'regular'}));
@@ -225,7 +225,7 @@ try{
  assert.ok(((await officialCard.getAttribute('class'))||'').includes('official-welcome-card'),'the official post renders with its branded card class');
  assert.equal(await officialCard.locator('.official-welcome-art').count(),1,'the official post renders the branded fallback art, never a broken image');
  assert.equal(await officialCard.locator('img').count(),0,'the official fallback renders no image element at all');
- assert.ok((await officialCard.textContent()).includes('Project Signal Official'),'the official post shows its fixed author name');
+ assert.ok((await officialCard.textContent()).includes('Project Goke Official'),'the official post shows its fixed author name');
  await officialCard.getByRole('button',{name:'Post options'}).click();
  assert.equal(await page.getByRole('button',{name:'Edit',exact:true}).count(),0,'the official post never exposes edit');
  assert.equal(await page.getByRole('button',{name:'Delete',exact:true}).count(),0,'the official post never exposes delete');

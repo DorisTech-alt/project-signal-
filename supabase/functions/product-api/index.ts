@@ -724,11 +724,11 @@ async function handleProductRequest(req: Request): Promise<Response> {
             if (!signed.error && signed.data?.signedUrl) avatarUrl = signed.data.signedUrl;
           }
         } catch { /* Avatar enrichment is optional. */ }
-        directory.set(profile.id, { display_name: name || 'Project Signal member', avatar_url: avatarUrl });
+        directory.set(profile.id, { display_name: name || 'Project Goke member', avatar_url: avatarUrl });
       }
       return jsonResponse({ data: rows.map((row: any) => ({
         ...row,
-        display_name: directory.get(row.blocked_id)?.display_name ?? 'Project Signal member',
+        display_name: directory.get(row.blocked_id)?.display_name ?? 'Project Goke member',
         avatar_url: directory.get(row.blocked_id)?.avatar_url ?? null,
       })) }, 200, req);
     }
@@ -1038,7 +1038,7 @@ async function handleProductRequest(req: Request): Promise<Response> {
       const profileRows = visibleIds.length ? await caller.from('profiles').select('id,display_name').in('id', visibleIds) : { data: [], error: null };
       if (profileRows.error) throw new Error('Connection profiles could not be loaded.');
       const names = new Map((profileRows.data ?? []).map((x: any) => [x.id, x.display_name]));
-      return jsonResponse({ data: visibleIds.map((id: string) => ({ id, display_name: names.get(id) ?? 'Project Signal member' })) }, 200, req);
+      return jsonResponse({ data: visibleIds.map((id: string) => ({ id, display_name: names.get(id) ?? 'Project Goke member' })) }, 200, req);
     }
 
     if (action === 'get_sponsor_workspace') {
@@ -1158,7 +1158,7 @@ async function handleProductRequest(req: Request): Promise<Response> {
       if (profiles.error) throw new Error('Applicant details could not be loaded.');
       const names = new Map((profiles.data ?? []).map((row: any) => [row.id, row]));
       return jsonResponse({ data: { requests: (applications ?? []).map((row: any) => ({
-        ...row, display_name: names.get(row.user_id)?.display_name ?? 'Project Signal member',
+        ...row, display_name: names.get(row.user_id)?.display_name ?? 'Project Goke member',
         account_type: names.get(row.user_id)?.account_type ?? 'regular',
       })) } }, 200, req);
     }

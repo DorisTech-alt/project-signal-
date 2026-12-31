@@ -432,8 +432,8 @@ export default function ProfileEditor({ userId, fallbackName = '' }: { userId: s
       <div className="profile-editor-field"><label htmlFor="profile-state">State</label><input id="profile-state" type="text" maxLength={60} value={stateName} disabled={busy} onChange={event => setStateName(event.target.value)} placeholder="e.g. Lagos"/></div>
       <div className="profile-editor-field"><label htmlFor="profile-country">Country</label><input id="profile-country" type="text" maxLength={80} required value={country} disabled={busy} onChange={event => setCountry(event.target.value)}/></div>
       <div className="preference-row profile-location-row" data-location-status={locationStatus}>
-        <span><b>Allow Project Signal to use your location</b><small>{LOCATION_PRIVACY_COPY}</small></span>
-        <SettingsToggle checked={locationPermission} disabled={busy || locationChecking} label="Allow Project Signal to use your location" onChange={next => void handleLocationToggle(next)}/>
+        <span><b>Allow Project Goke to use your location</b><small>{LOCATION_PRIVACY_COPY}</small></span>
+        <SettingsToggle checked={locationPermission} disabled={busy || locationChecking} label="Allow Project Goke to use your location" onChange={next => void handleLocationToggle(next)}/>
       </div>
       {feedback && <p className={`profile-editor-feedback ${feedback.tone}`} role={feedback.tone === 'error' ? 'alert' : 'status'}>{feedback.text}</p>}
       <button type="submit" className="primary-button profile-editor-save" disabled={busy || locationChecking}>{busy ? 'Saving…' : 'Save changes'}</button>

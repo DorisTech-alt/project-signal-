@@ -24,7 +24,7 @@ await context.route('https://localhost/**', route => {
     else data={data:[{id:'service-1',business_name:'Yaba Repairs',category_key:'Home repairs',broad_area:'Yaba',description:'Home and appliance repairs in Yaba.',price_note:null,created_at:'2026-10-19T10:00:00Z'}]};
    }
    if(body.feed==='service_review_feed'&&failReviews) {status=503;data={error:'Unavailable'};}
-   if(body.feed==='official_welcome_feed') data={data:[{id:'5f000000-0000-4000-8000-000000000002',author_id:'5f000000-0000-4000-8000-000000000001',author_name:'Project Signal Official',author_handle:'project_signal_official',body:'Welcome to Project Signal! We connect you with trusted local services, communities, student opportunities, verified news and earn campaigns.',media_id:null,created_at:'2026-12-27T08:00:00Z',edited_at:null,like_count:0,comment_count:0,liked_by_me:false,saved_by_me:false}]};
+   if(body.feed==='official_welcome_feed') data={data:[{id:'5f000000-0000-4000-8000-000000000002',author_id:'5f000000-0000-4000-8000-000000000001',author_name:'Project Goke Official',author_handle:'project_signal_official',body:'Welcome to Project Goke! We connect you with trusted local services, communities, student opportunities, verified news and earn campaigns.',media_id:null,created_at:'2026-12-27T08:00:00Z',edited_at:null,like_count:0,comment_count:0,liked_by_me:false,saved_by_me:false}]};
    if(body.feed==='news_feed') data={data:[{id:'news-1',title:'Local market opens',body:'A new market opened this week.',category_key:'Local',published_at:'2026-10-19T10:00:00Z',updated_at:'2026-10-19T10:00:00Z',status:'published',source_url:null,retraction_note:null}]};
   }
   if(name.endsWith('/product-api')) { productCalls++; data={data:{}}; }
@@ -41,7 +41,7 @@ await context.route('https://localhost/**', route => {
  // Guest Home shows the official welcome card with the branded fallback, never an image.
  await page.getByRole('button',{name:'Open in Social',exact:true}).waitFor();
  const homeWelcome=page.locator('.home-welcome-card');
- assert.ok((await homeWelcome.textContent()).includes('Project Signal Official'),'the guest Home card names the official author');
+ assert.ok((await homeWelcome.textContent()).includes('Project Goke Official'),'the guest Home card names the official author');
  assert.equal(await homeWelcome.locator('img').count(),0,'the Home welcome card uses the branded fallback, never an image');
  assert.equal(await homeWelcome.locator('.official-welcome-art').count(),1,'the Home welcome card renders the token-driven fallback art');
  // Opening the card deep-links into Social with the shared post target preserved.
@@ -49,7 +49,7 @@ await context.route('https://localhost/**', route => {
  await page.waitForURL(/\?post=5f000000-0000-4000-8000-000000000002#social/);
  const guestCard=page.locator('#social-post-5f000000-0000-4000-8000-000000000002');
  await guestCard.waitFor();
- assert.ok((await guestCard.textContent()).includes('Welcome to Project Signal!'),'the guest Social preview shows the official welcome post');
+ assert.ok((await guestCard.textContent()).includes('Welcome to Project Goke!'),'the guest Social preview shows the official welcome post');
  assert.equal(await guestCard.locator('img').count(),0,'the guest preview fallback renders no image element');
  assert.ok((await page.textContent('.social-shell')).includes('Sign in to like, reply, save or report.'),'guest actions route to sign-in');
  await guestCard.getByRole('button',{name:'Share',exact:true}).click();

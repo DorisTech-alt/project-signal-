@@ -7,6 +7,7 @@ import {
   ShieldCheck, Sparkles, UserRound, X,
 } from 'lucide-react';
 import packageMetadata from '../../package.json';
+import { BRAND_AIM, BRAND_MEANING, BRAND_MOTTO, BRAND_NAME } from '../lib/brand';
 import { enableDeviceNotifications } from '../lib/deviceNotifications';
 import { fetchBillingStatus } from '../services/productApi';
 import BillingScreen from './BillingScreen';
@@ -49,6 +50,8 @@ const viewTitles: Record<Exclude<View, 'home'>, string> = {
   appearance: 'Appearance & interaction',
   privacy: 'Privacy & controls',
   trust: 'Trust & safety',
+  about: 'About Project Goke',
+  privacyPolicy: 'Privacy Policy',
 };
 
 function externalLink(value: unknown) {
@@ -336,18 +339,13 @@ export default function AccountSections({
   };
 
   const legalRows = <>
+    <SettingsRow icon={<Sparkles size={17} strokeWidth={1.9} />} title="About Project Goke" detail="Our name, motto and aim." onClick={() => navigate('about')} />
+    <SettingsRow icon={<FileText size={17} strokeWidth={1.9} />} title="Privacy Policy" detail="How Project Goke handles your information." onClick={() => navigate('privacyPolicy')} />
     <SettingsInfoRow icon={<Info size={17} strokeWidth={1.9} />} title="Version" detail="App version" value={'v' + packageMetadata.version} />
-    <SettingsInfoRow
-      icon={<FileText size={17} strokeWidth={1.9} />}
-      title="Privacy policy"
-      detail={privacyPolicyUrl ? 'Read how your information is handled.' : 'Not available yet.'}
-      value="Not linked yet"
-      href={privacyPolicyUrl || undefined}
-    />
     <SettingsInfoRow
       icon={<ScrollText size={17} strokeWidth={1.9} />}
       title="Terms"
-      detail={termsUrl ? 'Read the rules for using Project Signal.' : 'Not available yet.'}
+      detail={termsUrl ? 'Read the rules for using Project Goke.' : 'Not available yet.'}
       value="Not linked yet"
       href={termsUrl || undefined}
     />
@@ -373,6 +371,55 @@ export default function AccountSections({
           <>
             <SettingsInfoRow icon={<Sparkles size={17} strokeWidth={1.9} />} title="Theme" detail="Follows your device appearance." value="System default" />
             {interactions}
+          </>
+        )}
+        {view === 'about' && (
+          <div className="settings-detail-card">
+            <section>
+              <h3>{BRAND_NAME}</h3>
+              <p>{BRAND_MOTTO}</p>
+            </section>
+            <section>
+              <h3>Our name</h3>
+              <p>{BRAND_MEANING}</p>
+            </section>
+            <section>
+              <h3>Our aim</h3>
+              <p>{BRAND_AIM}</p>
+            </section>
+          </div>
+        )}
+        {view === 'privacyPolicy' && (
+          <>
+            <div className="settings-detail-card">
+              <section>
+                <h3>Project Goke and your privacy</h3>
+                <p>{BRAND_MEANING}</p>
+                <p>This plain-language summary explains how Project Goke handles your information while the app is in development. It is not the final legal policy.</p>
+              </section>
+              <section>
+                <h3>Information we use</h3>
+                <p>We collect only the information a feature needs. Your profile details, photos, verification documents and private messages are handled separately, and precise location is optional and never shown on your public profile.</p>
+              </section>
+              <section>
+                <h3>Verification and messages</h3>
+                <p>Verification evidence is private and visible only to authorised reviewers. Chats and group messages are access-controlled, not end-to-end encrypted, and a recipient can save a copy of a message or image.</p>
+              </section>
+              <section>
+                <h3>Your choices</h3>
+                <p>You can manage screen privacy, contact sharing and privacy requests in Privacy & controls. You can request access, correction or deletion of your data, and we will respond through the review process.</p>
+              </section>
+            </div>
+            {privacyPolicyUrl && (
+              <a className="settings-readonly-row settings-link-row" href={privacyPolicyUrl} target="_blank" rel="noopener noreferrer">
+                <span className="settings-row-icon" aria-hidden="true"><FileText size={17} strokeWidth={1.9} /></span>
+                <span className="settings-row-copy">
+                  <strong>Full privacy policy</strong>
+                  <small>Read the full policy on the web.</small>
+                </span>
+                <span className="settings-value">Open <ExternalLink size={13} aria-hidden="true" /></span>
+              </a>
+            )}
           </>
         )}
         {view === 'trust' && (
@@ -503,7 +550,7 @@ export default function AccountSections({
       )}
 
       <section className="settings-group" aria-labelledby="settings-legal-title">
-        <header className="settings-group-heading"><h2 id="settings-legal-title">Community standards & legal</h2></header>
+        <header className="settings-group-heading"><h2 id="settings-legal-title">About & Legal</h2></header>
         {matchesSearch('Community standards', 'Rules for safe, respectful use.') && (
           <div className="settings-row-list">
             <SettingsRow icon={<HeartHandshake size={17} strokeWidth={1.9} />} title="Community standards" detail="Rules for safe, respectful use." onClick={() => navigate('trust')} />
@@ -522,7 +569,7 @@ export default function AccountSections({
 
       <dialog ref={signOutDialog} className="settings-dialog" aria-labelledby="settings-signout-title"
         onCancel={event => { event.preventDefault(); setSignOutOpen(false); }}>
-        <h2 id="settings-signout-title">Sign out of Project Signal?</h2>
+        <h2 id="settings-signout-title">Sign out of Project Goke?</h2>
         <p>Your account will be signed out on this device and other active sessions.</p>
         {message && <p className="settings-dialog-message" role="status">{message}</p>}
         <div className="settings-dialog-actions">

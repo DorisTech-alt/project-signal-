@@ -45,11 +45,11 @@ if(process.env.SPLASH_SCREENSHOT)await page.screenshot({path:process.env.SPLASH_
 releaseModules();await page.locator('#boot-splash').waitFor({state:'detached'});assert.equal(await page.locator('#root').getAttribute('inert'),null);
 await page.getByLabel('Email address',{exact:true}).fill(user.email);await page.getByLabel('Password',{exact:true}).fill('correct-password');await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.getByRole('heading',{name:'Home',exact:true}).waitFor();assert.equal(await page.evaluate(()=>location.hash),'#home','Successful login lands on Home');assert.equal(await page.getByRole('heading',{name:'Settings & privacy',exact:true}).count(),0,'Successful login must not land in Settings');
 for(let attempt=0;attempt<10;attempt++){await page.locator('.profile-button').evaluate(button=>button.click());await page.waitForTimeout(60);if(await page.getByRole('heading',{name:'Settings & privacy',exact:true}).first().isVisible().catch(()=>false))break;}await page.getByRole('heading',{name:'Settings & privacy',exact:true}).waitFor();
-assert.deepEqual(await page.locator('.settings-group-heading h2').allTextContents(),['Account','Preferences','Audience & visibility','Payments & rewards','Your information','Community standards & legal']);
+assert.deepEqual(await page.locator('.settings-group-heading h2').allTextContents(),['Account','Preferences','Audience & visibility','Payments & rewards','Your information','About & Legal']);
 await page.locator('.profile-button > span').waitFor();assert.equal(await page.locator('.profile-button img').count(),0,'The top bar shows initials while no profile photo exists');
-assert.equal(await page.getByText('Unavailable',{exact:true}).count(),0,'Settings rows must not show raw unavailable values');assert.equal(await page.getByText('Not linked yet',{exact:true}).count(),2,'Unconfigured legal links are honestly labelled');
+assert.equal(await page.getByText('Unavailable',{exact:true}).count(),0,'Settings rows must not show raw unavailable values');assert.equal(await page.getByText('Not linked yet',{exact:true}).count(),1,'Unconfigured legal links are honestly labelled');
 assert.equal(await page.locator('.settings-plan-badge').count(),0,'A free plan must never show a Premium badge');
-assert.equal(await page.locator('.settings-row-icon').count(),13,'Every grouped settings row and legal info row has a left outline icon');
+assert.equal(await page.locator('.settings-row-icon').count(),14,'Every grouped settings row and legal info row has a left outline icon');
 const settingsAlignment=await page.evaluate(()=>{
  const rows=[...document.querySelectorAll('.settings-row, .settings-readonly-row')];
  const icons=rows.map(row=>row.querySelector('.settings-row-icon'));
@@ -65,8 +65,9 @@ const settingsAlignment=await page.evaluate(()=>{
   minHeight:Math.min(...rows.map(row=>row.getBoundingClientRect().height)),
  };
 });
-assert.ok(settingsAlignment.count===13&&settingsAlignment.allHaveIcons&&settingsAlignment.allHaveCopy&&settingsAlignment.uniformIcons&&settingsAlignment.uniformCopy&&settingsAlignment.minHeight>=48,`Every settings row must align its icon column and copy stack on the same left edge: ${JSON.stringify(settingsAlignment)}`);
-assert.equal(await page.locator('.settings-row').filter({hasText:'Privacy'}).count(),1,'Settings shows one merged privacy control row');
+assert.ok(settingsAlignment.count===14&&settingsAlignment.allHaveIcons&&settingsAlignment.allHaveCopy&&settingsAlignment.uniformIcons&&settingsAlignment.uniformCopy&&settingsAlignment.minHeight>=48,`Every settings row must align its icon column and copy stack on the same left edge: ${JSON.stringify(settingsAlignment)}`);
+assert.equal(await page.locator('.settings-row').filter({hasText:'Privacy & controls'}).count(),1,'Settings shows one merged privacy control row');
+assert.equal(await page.locator('.settings-row').filter({hasText:'Privacy Policy'}).count(),1,'Settings shows one interactive Privacy Policy row');
 assert.equal(await page.getByText('Privacy & account controls',{exact:false}).count(),0,'The duplicate privacy row label is gone');
 assert.equal(await page.locator('.settings-row').filter({hasText:'Contact & account data'}).count(),0,'Contact settings are merged into Privacy & controls');
 assert.ok(!/visibility/i.test(await page.locator('.settings-row').filter({hasText:'Edit profile'}).innerText()),'Edit profile no longer advertises visibility controls');
@@ -87,8 +88,10 @@ const settingsAudit=[
  ['Plan & Billing','Plan & Billing'],
  ['Privacy & controls','Privacy & controls'],
  ['Community standards','Trust & safety'],
+ ['About Project Goke','About Project Goke'],
+ ['Privacy Policy','Privacy Policy'],
 ];
-assert.equal(await page.locator('.settings-row').count(),10,'Settings exposes exactly ten interactive rows for the routing audit');
+assert.equal(await page.locator('.settings-row').count(),12,'Settings exposes exactly twelve interactive rows for the routing audit');
 for(const [rowTitle,expectedHeading] of settingsAudit){
  const row=rowByTitle(rowTitle);
  assert.equal(await row.count(),1,`Settings row must exist for ${rowTitle}`);
@@ -110,11 +113,35 @@ for(const [rowTitle,expectedHeading] of settingsAudit){
  await settingsHome();
  assert.equal(await page.locator('.settings-detail-heading').count(),0,`System Back from ${rowTitle} returns to Settings`);
 }
+// About and Privacy Policy detail views carry the exact brand meaning in compact cards.
+const brandMotto='Awaken. Arise. Impact.';
+const brandAim='To awaken hope, connect people and students with real opportunities, and help them arise and make an impact.';
+const brandMeaning='Project Goke takes its name from the Yoruba word Gòkè / Gọ́kẹ́, meaning to rise, ascend, and increase. It reflects our aim: to awaken hope, help people arise, and make an impact across Nigeria and Africa.';
+await rowByTitle('About Project Goke').click();
+await detailHeading.waitFor({state:'visible'});
+assert.equal(await detailHeading.textContent(),'About Project Goke');
+assert.equal(await page.locator('.settings-detail-card').count(),1,'About uses one compact card');
+assert.deepEqual(await page.locator('.settings-detail-card h3').allTextContents(),['Project Goke','Our name','Our aim'],'About groups the motto, name and aim');
+const aboutText=await page.locator('.settings-detail-card').innerText();
+assert.ok(aboutText.includes(brandMotto)&&aboutText.includes(brandMeaning)&&aboutText.includes(brandAim),'About shows the exact motto, Yoruba meaning and aim');
+assert.equal(await page.locator('.trust-banner,.privacy-hero,.settings-promo-card').count(),0,'About must not show oversized promo cards');
+await page.getByRole('button',{name:'Back to Settings',exact:true}).click();
+await settingsHome();
+await rowByTitle('Privacy Policy').click();
+await detailHeading.waitFor({state:'visible'});
+assert.equal(await detailHeading.textContent(),'Privacy Policy');
+assert.equal(await page.locator('.settings-detail-card').count(),1,'Privacy Policy uses one compact summary card');
+const privacyText=await page.locator('.settings-detail-card').innerText();
+assert.ok(privacyText.includes(brandMeaning)&&privacyText.includes('Information we use')&&privacyText.includes('Your choices')&&privacyText.includes('not the final legal policy'),'Privacy Policy keeps the Project Goke meaning and plain-language summary');
+assert.equal(await page.locator('.settings-detail-card .settings-link-row').count(),0,'Unconfigured external privacy link is hidden');
+assert.equal(privacyText.includes('Full privacy policy'),false,'Unconfigured external privacy link is not advertised');
+await page.getByRole('button',{name:'Back to Settings',exact:true}).click();
+await settingsHome();
 // Leaving Settings while a detail is open must not resurrect that stale view.
 await rowByTitle('Security').click();
 await detailHeading.waitFor({state:'visible'});
 assert.equal(await detailHeading.textContent(),'Security');
-await page.getByRole('button',{name:'Project Signal home',exact:true}).click();
+await page.getByRole('button',{name:'Project Goke home',exact:true}).click();
 await page.getByRole('heading',{name:'Home',exact:true}).waitFor();
 await page.locator('.profile-button').click();
 await settingsHome();
@@ -209,7 +236,7 @@ const visibilityLayout=()=>page.evaluate(()=>{
   title:document.querySelector('.profile-visibility-title')?.textContent??'',
  };
 });
-const locationSwitch=page.getByRole('switch',{name:'Allow Project Signal to use your location',exact:true});
+const locationSwitch=page.getByRole('switch',{name:'Allow Project Goke to use your location',exact:true});
 const locationEnabledCopy='Location enabled. Your public profile shows city or area only.';
 const locationDeniedCopy='Location is off. You can still enter your city manually.';
 await context.clearPermissions();
@@ -223,7 +250,7 @@ assert.equal(await page.getByText(locationEnabledCopy,{exact:true}).count(),0,'S
 await context.grantPermissions(['geolocation'],{origin:'https://localhost'});
 await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
 await page.getByText(locationEnabledCopy,{exact:true}).waitFor();
-await page.waitForFunction(()=>document.querySelector('[role="switch"][aria-label="Allow Project Signal to use your location"]')?.getAttribute('aria-checked')==='true');
+await page.waitForFunction(()=>document.querySelector('[role="switch"][aria-label="Allow Project Goke to use your location"]')?.getAttribute('aria-checked')==='true');
 assert.equal(await locationSwitch.getAttribute('aria-checked'),'true');
 assert.equal(await page.locator('.profile-editor-feedback').count(),1,'Granting permission replaces the error with one confirmation');
 assert.equal(await page.locator('.profile-editor-feedback.error').count(),0,'Prior location denial error must clear on grant');
@@ -232,7 +259,7 @@ assert.equal(await page.getByText(locationDeniedCopy,{exact:true}).count(),0);
 await context.clearPermissions();
 await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
 await page.getByText(locationDeniedCopy,{exact:true}).waitFor();
-await page.waitForFunction(()=>document.querySelector('[role="switch"][aria-label="Allow Project Signal to use your location"]')?.getAttribute('aria-checked')==='false');
+await page.waitForFunction(()=>document.querySelector('[role="switch"][aria-label="Allow Project Goke to use your location"]')?.getAttribute('aria-checked')==='false');
 assert.equal(await locationSwitch.getAttribute('aria-checked'),'false','Revoking permission in system settings resets the toggle');
 assert.equal(await page.locator('.profile-editor-feedback').count(),1);
 assert.equal(await page.locator('.profile-editor-feedback.error').count(),1);
@@ -240,7 +267,7 @@ assert.equal(await page.getByText(locationEnabledCopy,{exact:true}).count(),0,'S
 await context.grantPermissions(['geolocation'],{origin:'https://localhost'});
 await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
 await page.getByText(locationEnabledCopy,{exact:true}).waitFor();
-await page.waitForFunction(()=>document.querySelector('[role="switch"][aria-label="Allow Project Signal to use your location"]')?.getAttribute('aria-checked')==='true');
+await page.waitForFunction(()=>document.querySelector('[role="switch"][aria-label="Allow Project Goke to use your location"]')?.getAttribute('aria-checked')==='true');
 assert.equal(await page.locator('.profile-editor-feedback').count(),1);
 assert.equal(await page.locator('.profile-editor-feedback.error').count(),0);
 assert.equal(await page.locator('.profile-editor-feedback.success').count(),1);
@@ -323,6 +350,6 @@ await page.keyboard.press('Escape');
 for(const width of [320,390,1440]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
 await page.getByRole('button',{name:'Open account and sign-in'}).click({force:true});await page.getByRole('heading',{name:'Settings & privacy',exact:true}).waitFor();
 await page.getByRole('button',{name:'Delete account',exact:true}).click();await page.getByRole('heading',{name:'Delete account',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Delete account',exact:true}).last().isDisabled(),true);await page.getByLabel('Type your email to confirm.',{exact:true}).fill('wrong@example.invalid');assert.equal(await page.getByRole('button',{name:'Delete account',exact:true}).last().isDisabled(),true);await page.getByLabel('Type your email to confirm.',{exact:true}).fill(user.email);assert.equal(await page.getByRole('button',{name:'Delete account',exact:true}).last().isDisabled(),false);await page.getByRole('button',{name:'Cancel',exact:true}).last().click();await page.getByRole('heading',{name:'Settings & privacy',exact:true}).waitFor();
-await page.getByRole('button',{name:'Sign out',exact:true}).first().click();await page.getByRole('heading',{name:'Sign out of Project Signal?',exact:true}).waitFor();await page.getByRole('button',{name:'Cancel',exact:true}).last().click();
+await page.getByRole('button',{name:'Sign out',exact:true}).first().click();await page.getByRole('heading',{name:'Sign out of Project Goke?',exact:true}).waitFor();await page.getByRole('button',{name:'Cancel',exact:true}).last().click();
 assert.deepEqual(errors,[]);await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});

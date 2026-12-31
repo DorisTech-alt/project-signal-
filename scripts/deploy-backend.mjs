@@ -703,6 +703,45 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   has_function_privilege('service_role','public.search_users(text,integer)','EXECUTE') as search_service_rpc;`))[0];
  if(!userSearchGrants||userSearchGrants.search_browser_rpc!==true||userSearchGrants.search_anon_rpc!==false||userSearchGrants.search_service_rpc!==true)throw new Error('Unexpected user search access grants. Stop and review.');
  log('User search RPC is granted to authenticated and service-role only; anonymous access is denied.');
+ const projectGokeStateSql = `select
+  exists(select 1 from public.profiles where id='5f000000-0000-4000-8000-000000000001' and display_name='Project Goke Official' and bio like 'Welcome to Project Goke.%') as official_profile,
+  exists(select 1 from public.social_posts where id='5f000000-0000-4000-8000-000000000002' and body like 'Welcome to Project Goke!%') as welcome_post,
+  exists(select 1 from public.communities where slug='signal-service-community' and description like '%Project Goke.%') as community_copy,
+  (case when to_regclass('public.social_post_feed') is null then false
+        else coalesce(pg_get_viewdef('public.social_post_feed'::regclass,true),'') like '%Project Goke member%' end) as social_view,
+  (case when to_regclass('public.official_welcome_feed') is null then false
+        else coalesce(pg_get_viewdef('public.official_welcome_feed'::regclass,true),'') like '%Project Goke Official%' end) as official_view,
+  (case when to_regclass('public.social_following_post_feed') is null then false
+        else coalesce(pg_get_viewdef('public.social_following_post_feed'::regclass,true),'') like '%social_post_feed%' end) as following_view,
+  (case when to_regclass('public.social_post_feed') is null or to_regclass('public.social_following_post_feed') is null or to_regclass('public.official_welcome_feed') is null then false
+        else not has_table_privilege('authenticated','public.social_post_feed','SELECT')
+         and not has_table_privilege('anon','public.social_post_feed','SELECT')
+         and not has_table_privilege('authenticated','public.social_following_post_feed','SELECT')
+         and not has_table_privilege('anon','public.social_following_post_feed','SELECT')
+         and not has_table_privilege('authenticated','public.official_welcome_feed','SELECT')
+         and not has_table_privilege('anon','public.official_welcome_feed','SELECT')
+         and has_table_privilege('service_role','public.social_post_feed','SELECT')
+         and has_table_privilege('service_role','public.social_following_post_feed','SELECT')
+         and has_table_privilege('service_role','public.official_welcome_feed','SELECT') end) as feed_grants;`;
+ let projectGokeState=(await query(projectGokeStateSql))[0];
+ const projectGokeRecorded=history.some(m=>m.name==='project_goke_brand');
+ const projectGokeObjects=['official_profile','welcome_post','community_copy','social_view','official_view','following_view','feed_grants'];
+ const projectGokeSchemaObjects=['official_profile','welcome_post','community_copy','social_view','official_view'];
+ if(projectGokeRecorded){
+  if(!projectGokeState||!projectGokeObjects.every(key=>projectGokeState[key]===true))throw new Error('Project Goke brand migration history exists but its copy, views or access controls are incomplete. Stop and review.');
+  log('Project Goke brand migration is already installed; skipping schema changes.');
+ }else{
+  if(projectGokeState&&projectGokeSchemaObjects.some(key=>projectGokeState[key]===true))throw new Error('Project Goke brand objects exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('Project Goke brand migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261231010000_project_goke_brand.sql');
+  const schema=sql.replace(/^(?:--[^\n]*\n)*begin;\s*/,'').replace(/commit;\s*$/,'');
+  if(schema===sql)throw new Error('Project Goke brand migration format changed; review it before deploying.');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261231010000','project_goke_brand',array[${quote(sql)}]);\ncommit;`);
+  projectGokeState=(await query(projectGokeStateSql))[0];
+  if(!projectGokeState||!projectGokeObjects.every(key=>projectGokeState[key]===true))throw new Error('Project Goke brand copy or feed view checks failed. Stop and review deployment before continuing.');
+  log('Project Goke brand copy, official profile, welcome post, shared community and feed views verified.');
+ }
  const sponsorGrants=(await query(`select
   has_table_privilege('authenticated','public.sponsor_profiles','SELECT') as browser_profiles,
   has_table_privilege('authenticated','public.sponsor_requests','SELECT') as browser_requests,

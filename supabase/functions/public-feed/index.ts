@@ -1,6 +1,6 @@
 import { authenticateRequest, configuredPublishableKeys, consumeLimit, getSupabaseClients, handleError, HttpError, isOptions, jsonResponse, parseJsonObject, requirePost, sha256 } from '../_shared/http.ts';
 
-const memberFallback = 'Project Signal member';
+const memberFallback = 'Project Goke member';
 async function signedAvatar(admin: any, row: { avatar_url?: string | null; photo_object_path?: string | null }) {
   try {
     if (row.avatar_url) {

@@ -59,7 +59,7 @@ try {
   });
   if (background[0] !== 'rgb(16, 47, 45)' || background[1] !== 'none') failures.push(`Expected solid #102f2d splash, got ${background}`);
   if (await splash.locator('[class*="orbit"], [class*="ring"]').count()) failures.push('Remove splash orbits and rings');
-  for (const text of ['WELCOME TO', 'Project Signal', 'Find your next opportunity.', 'Getting things ready']) {
+  for (const text of ['WELCOME TO', 'Project Goke', 'Find your next opportunity.', 'Getting things ready']) {
     assert.ok(await splash.getByText(text, { exact: true }).isVisible(), `Missing splash copy: ${text}`);
   }
   const bar = await splash.locator('.boot-track, progress, [role="progressbar"]').first().boundingBox();

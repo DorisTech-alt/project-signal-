@@ -466,9 +466,9 @@ function App() {
       {!isSupabaseConfigured && <div className="prototype-banner" role="status"><span className="banner-dot"/><strong>SERVICE UNAVAILABLE</strong><span>Online services are unavailable. Please try again later.</span></div>}
       <div className="app-frame">
         <header className="topbar">
-          <button type="button" className="brand" onClick={() => navTo('home')} aria-label="Project Signal home">
+          <button type="button" className="brand" onClick={() => navTo('home')} aria-label="Project Goke home">
             <span className="brandmark"><img src="/signal.svg" alt="" /></span>
-            <span className="brandtext">Project <b>Signal</b></span>
+            <span className="brandtext">Project <b>Goke</b></span>
           </button>
           {!signedOutAccount && (
             <div className="topbar-actions">
@@ -593,7 +593,7 @@ function HomeScreen({ onCreate, onExplore, onProvider, onTrust, onHelp, onArea, 
       : welcome ? <section className="official-welcome-card home-welcome-card" aria-label="Official welcome">
         <div className="official-welcome-head">
           <span className="official-welcome-avatar" aria-hidden="true"><BadgeCheck size={18} /></span>
-          <div><strong>{welcome.author_name || 'Project Signal Official'}</strong><small>{new Date(welcome.created_at).toLocaleDateString()}</small></div>
+          <div><strong>{welcome.author_name || 'Project Goke Official'}</strong><small>{new Date(welcome.created_at).toLocaleDateString()}</small></div>
           <span className="official-welcome-badge">Official</span>
         </div>
         <OfficialWelcomeArt />
@@ -602,7 +602,7 @@ function HomeScreen({ onCreate, onExplore, onProvider, onTrust, onHelp, onArea, 
           <button type="button" className="primary-button" onClick={() => onOpenWelcome(welcome.id)}>Open in Social <ArrowRight size={15} /></button>
         </div>
       </section> : null}
-    <section className="home-shortcuts" aria-label="Explore Project Signal">
+    <section className="home-shortcuts" aria-label="Explore Project Goke">
       {shortcuts.map(item => { const Icon = item.icon; return <button type="button" className="panel home-shortcut" key={item.area} onClick={() => onArea(item.area)}><span className="home-shortcut-icon"><Icon size={19}/></span><span className="home-shortcut-copy"><strong>{item.label}</strong><span>{item.text}</span></span><ArrowRight className="home-shortcut-arrow" size={15}/></button>; })}
     </section>
     {error && <div className="product-status-message error" role="alert">{error}<button type="button" className="outline-button" onClick={() => void load()} disabled={loading}>Retry</button></div>}
@@ -611,7 +611,7 @@ function HomeScreen({ onCreate, onExplore, onProvider, onTrust, onHelp, onArea, 
       {news !== null && <section className="panel product-workspace-panel home-feed-panel"><div className="section-title-line"><div><span className="eyebrow">EDITORIAL UPDATES</span><h2>Latest news</h2></div><button type="button" className="text-button" onClick={() => onArea('news')}>See all <ArrowRight size={15}/></button></div>{news.length ? news.slice(0,3).map(item => <button type="button" className="home-feed-item" key={item.id} onClick={() => onArea('news')}><strong>{item.title}</strong><span>{new Date(item.published_at).toLocaleDateString()}</span></button>) : <div className="empty-state compact-empty home-feed-empty" role="status"><div className="empty-illustration"><Newspaper size={21}/></div><h3>No reviewed stories yet</h3><p>Published community stories will appear here after editorial review.</p><button type="button" className="text-button" onClick={() => onArea('news')}>Explore news <ArrowRight size={14}/></button></div>}</section>}
     </div>}
     <section className="home-utility-links" aria-label="More destinations">
-      <span className="eyebrow">MORE ON PROJECT SIGNAL</span>
+      <span className="eyebrow">MORE ON PROJECT GOKE</span>
       <button type="button" className="home-utility-link" onClick={onProvider}>My services</button>
       <button type="button" className="home-utility-link" onClick={onSponsor}><GraduationCap size={14}/> Sponsor Portal</button>
       <button type="button" className="home-utility-link" onClick={onTrust}><ShieldCheck size={14}/> Trust & safety</button>

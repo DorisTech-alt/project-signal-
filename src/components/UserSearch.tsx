@@ -203,7 +203,7 @@ export default function UserSearch({ user, onOpenProfile, onMessageSuccess }: Us
               <span className="user-search-avatar">{row.photo_url ? <img src={row.photo_url} alt="" /> : initials(row.display_name, row.username)}</span>
               <span className="user-search-body">
                 <span className="user-search-name-row">
-                  <span className="user-search-name">{row.display_name || 'Project Signal member'}</span>
+                  <span className="user-search-name">{row.display_name || 'Project Goke member'}</span>
                   {row.verified && <BadgeCheck size={15} className="user-search-verified" aria-label="Verified" />}
                   {row.student && <GraduationCap size={15} className="user-search-student" aria-label="Student" />}
                   {row.early_supporter && <EarlySupporterBadge compact />}

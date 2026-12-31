@@ -56,7 +56,7 @@ function initials(name: string) {
 
 function threadName(thread: ChatThread) {
   const name = typeof thread.display_name === 'string' ? thread.display_name.trim() : '';
-  if (!name || looksLikeRawId(name)) return 'Project Signal member';
+  if (!name || looksLikeRawId(name)) return 'Project Goke member';
   return name;
 }
 
@@ -71,7 +71,7 @@ function threadPreview(thread: ChatThread) {
 function messageAuthor(message: ChatMessage, isSelf: boolean) {
   if (isSelf || message.author_name === 'You') return 'You';
   const name = typeof message.author_name === 'string' ? message.author_name.trim() : '';
-  if (!name || name === 'Member' || looksLikeRawId(name)) return 'Project Signal member';
+  if (!name || name === 'Member' || looksLikeRawId(name)) return 'Project Goke member';
   return name;
 }
 

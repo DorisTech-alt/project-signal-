@@ -9,7 +9,9 @@ export type AccountView =
   | 'notifications'
   | 'appearance'
   | 'privacy'
-  | 'trust';
+  | 'trust'
+  | 'about'
+  | 'privacyPolicy';
 
 export type AccountOrigin = 'settings' | 'notifications' | 'communities' | 'services';
 
@@ -36,6 +38,7 @@ export const HOME_ACCOUNT_ROUTE: AccountRoute = {
 const accountViews = new Set<AccountView>([
   'home', 'profile', 'visibility', 'password', 'verification', 'billing',
   'security', 'notifications', 'appearance', 'privacy', 'trust',
+  'about', 'privacyPolicy',
 ]);
 const accountOrigins = new Set<AccountOrigin>(['settings', 'notifications', 'communities', 'services']);
 const verificationModes = new Set<VerificationIntent['mode']>(['identity', 'work']);

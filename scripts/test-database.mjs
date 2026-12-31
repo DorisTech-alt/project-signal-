@@ -183,7 +183,16 @@ try {
   await equal(`select count(*)::int from public.user_roles where user_id='5f000000-0000-4000-8000-000000000001' and role='requester'`,1,'the official author keeps the requester role only');
   await equal(`select count(*)::int from public.user_roles where user_id='5f000000-0000-4000-8000-000000000001'`,1,'the official author holds no additional roles');
   await equal(`select jsonb_array_length(public.read_app_feed('official_welcome_feed',null,50))`,1,'guests can read the official welcome feed without a session');
-  await equal(`select author_name||' · '||author_handle from public.official_welcome_feed where id='5f000000-0000-4000-8000-000000000002'`,`Project Signal Official · project_signal_official`,'the official welcome feed exposes the fixed author identity');
+  await equal(`select author_name||' · '||author_handle from public.official_welcome_feed where id='5f000000-0000-4000-8000-000000000002'`,`Project Goke Official · project_signal_official`,'the official welcome feed exposes the fixed author identity');
+  await equal(`select display_name from public.profiles where id='5f000000-0000-4000-8000-000000000001'`,'Project Goke Official','the official profile uses the Project Goke display name');
+  await equal(`select bio like 'Welcome to Project Goke.%' from public.profiles where id='5f000000-0000-4000-8000-000000000001'`,true,'the official profile bio uses Project Goke copy');
+  await equal(`select email from auth.users where id='5f000000-0000-4000-8000-000000000001'`,'official@projectsignal.app','the official auth email remains stable');
+  await equal(`select body like 'Welcome to Project Goke!%' from public.social_posts where id='5f000000-0000-4000-8000-000000000002'`,true,'the official welcome post uses Project Goke copy');
+  await equal(`select description like '%Project Goke.%' from public.communities where slug='signal-service-community'`,true,'the shared service community description uses Project Goke copy');
+  await equal(`select position('Project Goke member' in pg_get_viewdef('public.social_post_feed'::regclass,true))>0`,true,'the social post feed keeps the Project Goke member fallback');
+  await equal(`select position('Project Goke Official' in pg_get_viewdef('public.official_welcome_feed'::regclass,true))>0`,true,'the official welcome feed keeps the Project Goke official fallback');
+  await equal(`select has_table_privilege('service_role','public.social_post_feed','SELECT')`,true,'the social post feed remains readable only through the service role');
+  await equal(`select has_table_privilege('service_role','public.social_following_post_feed','SELECT')`,true,'the following feed remains readable only through the service role');
   await equal(`select (media_id is null)::text from public.official_welcome_feed`,(await scalar(`select (media_id is null)::text from public.social_posts where id='5f000000-0000-4000-8000-000000000002'`)),'the official welcome feed never exposes a media reference for the seeded post');
   await equal(`select has_table_privilege('authenticated','public.official_welcome_feed','SELECT')::text`,'false','browser roles cannot read the official welcome view directly');
   await equal(`select has_table_privilege('anon','public.official_welcome_feed','SELECT')::text`,'false','anonymous browser roles cannot read the official welcome view directly');

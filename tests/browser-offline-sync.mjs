@@ -294,7 +294,7 @@ try {
   await navigateTo(page, 'Settings');
   await page.getByRole('heading', { name: 'Settings & privacy', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-  const signOutDialog = page.getByRole('dialog', { name: 'Sign out of Project Signal?' });
+  const signOutDialog = page.getByRole('dialog', { name: 'Sign out of Project Goke?' });
   await signOutDialog.getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.getByRole('heading', { name: 'Welcome back', exact: true }).waitFor({ timeout: 15000 });
   await waitForCache(rows => rows.length === 0, 'sign out clears cached data');

@@ -46,7 +46,7 @@ try {
  assert.equal(signupFooter.links.length,3,'Sign-up shows the help, browse and sign-in footer links');
  assert.ok(signupFooter.links.every(link=>link.hit),`Sign-up footer links must stay tappable above the navigation bar: ${JSON.stringify(signupFooter.links)}`);
  await page.evaluate(()=>document.documentElement.style.removeProperty('--safe-area-inset-bottom'));
- await page.reload();await page.locator('#boot-splash').waitFor({state:'detached'});await page.getByRole('heading',{name:'Welcome back',exact:true}).waitFor();assert.equal(await page.getByRole('main',{name:'Welcome to Project Signal'}).count(),0);
+ await page.reload();await page.locator('#boot-splash').waitFor({state:'detached'});await page.getByRole('heading',{name:'Welcome back',exact:true}).waitFor();assert.equal(await page.getByRole('main',{name:'Welcome to Project Goke'}).count(),0);
  // The login card must not advertise a permanent verification row, and the
  // unauthenticated top bar must stay free of account controls.
  assert.equal(await page.getByText('Email verification',{exact:true}).count(),0,'Login must not show a stray Email verification row');

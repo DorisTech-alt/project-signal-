@@ -42,7 +42,7 @@ export const operationGuides: OperationGuide[] = [
       "State of origin: an LGA/state-issued certificate of origin or indigeneship. Residence: a residency certificate, or suitable tenancy/utility evidence reviewed against your claim. Residence and origin are different checks; these do not establish nationality.",
       "Artisans and service providers: apprenticeship/training or trade-association evidence, plus a photo of your workspace or completed work. Traders: a stall/shop permit, market-association letter or registration evidence, plus a shop or trading-activity photo. CAC evidence is an option for registered businesses; informal businesses can use the other review routes.",
       "Upload only your own evidence or images you are authorised to share. Avoid unrelated people and bank details. Photos must be JPEG, PNG or WebP, up to 4 MB each. No OTP is sent to a contact phone number.",
-      "Project Signal uses these documents for identity, eligibility, state and business review. They are held privately in the EU and are available only through audited, time-limited staff access. Draft documents expire after 7 days; submitted documents after 30 days. Superseded and withdrawn files are queued for deletion, with a safety delay for outstanding upload links. Minimal application and audit records remain for account decisions. Use Privacy & controls to request access, correction or deletion. Do not upload NIN documents into posts, messages or public profiles.",
+      "Project Goke uses these documents for identity, eligibility, state and business review. They are held privately in the EU and are available only through audited, time-limited staff access. Draft documents expire after 7 days; submitted documents after 30 days. Superseded and withdrawn files are queued for deletion, with a safety delay for outstanding upload links. Minimal application and audit records remain for account decisions. Use Privacy & controls to request access, correction or deletion. Do not upload NIN documents into posts, messages or public profiles.",
       "Confirm your identity and your state claim. Artisans, service providers and traders also need evidence of their work or business. The same requirements apply to everyone."
     ]
   },
@@ -114,7 +114,7 @@ export const operationGuides: OperationGuide[] = [
     "key": "crypto-details",
     "title": "Crypto Earn — detailed guide",
     "paragraphs": [
-      "Crypto Earn is coming soon. Planned Send, Receive and Swap features will be non-custodial so you control your keys. Project Signal will not hold your crypto, provide a wallet or ask for your recovery phrase.",
+      "Crypto Earn is coming soon. Planned Send, Receive and Swap features will be non-custodial so you control your keys. Project Goke will not hold your crypto, provide a wallet or ask for your recovery phrase.",
       "Sponsored Learn-to-Earn lessons will explain how crypto works and how to spot scams. Any Earn yield will be variable and provided by third-party protocols, with no guaranteed APY and no custody of your assets.",
       "Crypto value can go down. Yield is variable and provided by third-party protocols. You control your keys."
     ]

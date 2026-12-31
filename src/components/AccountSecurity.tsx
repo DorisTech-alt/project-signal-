@@ -44,7 +44,7 @@ export default function AccountSecurity() {
     try {
       const { data, error } = await supabase.auth.mfa.enroll({
         factorType: 'totp',
-        friendlyName: `Project Signal ${new Date().toISOString().slice(0, 10)}`,
+        friendlyName: `Project Goke ${new Date().toISOString().slice(0, 10)}`,
       });
       if (error) throw error;
       setPending(true);

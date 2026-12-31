@@ -9,7 +9,7 @@ export function validImage(bytes:Uint8Array,mime:string){
  if(mime==='image/webp')return bytes.length>12&&new TextDecoder().decode(bytes.slice(0,4))==='RIFF'&&new TextDecoder().decode(bytes.slice(8,12))==='WEBP';return false;
 }
 async function rpc(admin:any,user:string,action:string,data:Record<string,unknown>){const result=await admin.rpc('messaging_action',{p_user:user,p_action:action,p_data:data});if(result.error){const code=result.error.code;if(result.error.message?.includes('rate_limited'))throw new HttpError(429,'Your limit has been reached. Please try again later.',60);throw new HttpError(code==='42501'?403:code==='22023'||code==='23514'?400:409,'This action is unavailable. Check permissions, membership, attachment and conversation status.');}return result.data;}
-const memberFallback='Project Signal member';
+const memberFallback='Project Goke member';
 const reportReasons=['privacy','misleading_terms','harassment','safety','spam','other'];
 async function signedAvatar(admin:any,row:{avatar_url?:string|null;photo_object_path?:string|null}){
  try{

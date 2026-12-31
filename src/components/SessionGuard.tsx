@@ -60,7 +60,7 @@ export default function SessionGuard({ userId, children }: { userId: string; chi
     <div className="session-lock-ambient" aria-hidden="true"><span/><span/><span/></div>
     <section className="panel session-lock-card" aria-labelledby="lock-title">
       <div className="session-lock-orbit" aria-hidden="true"><span className="session-lock-orbit-ring"/><span className="session-lock-orbit-core"><LockKeyhole size={34} strokeWidth={1.8}/></span><i/><b/></div>
-      <p className="session-lock-eyebrow">PROJECT SIGNAL · ACCOUNT PROTECTION</p>
+      <p className="session-lock-eyebrow">PROJECT GOKE · ACCOUNT PROTECTION</p>
       <h1 id="lock-title">Welcome back</h1>
       <p className="session-lock-copy">Your session paused while you were away. Unlock to pick up where you left off.</p>
       <div className="session-lock-actions">

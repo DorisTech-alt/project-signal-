@@ -1,4 +1,4 @@
--- Project Signal QA seed — idempotent sample content for visual testing.
+-- Project Goke QA seed — idempotent sample content for visual testing.
 --
 -- Purpose: give every major screen (Messages, News, Services, Earn, Communities,
 -- Needs, Notifications, Social, Sponsor Showcase, Payout) realistic Nigerian
@@ -50,7 +50,7 @@ values
  ('7a000000-0000-4000-8000-000000000021','grace.chapel.qa@projectsignal.invalid','!',jsonb_build_object('display_name','Grace Chapel'),now()),
  ('7a000000-0000-4000-8000-000000000022','northstar.tech.qa@projectsignal.invalid','!',jsonb_build_object('display_name','Northstar Tech'),now()),
  ('7a000000-0000-4000-8000-000000000030','bisi.alamuya.qa@projectsignal.invalid','!',jsonb_build_object('display_name','Bisi Alamuya'),now()),
- ('7a000000-0000-4000-8000-000000000031','signal.earn.ops.qa@projectsignal.invalid','!',jsonb_build_object('display_name','Signal Earn Ops'),now()),
+ ('7a000000-0000-4000-8000-000000000031','signal.earn.ops.qa@projectsignal.invalid','!',jsonb_build_object('display_name','Goke Earn Ops'),now()),
  ('7a000000-0000-4000-8000-000000000032','qa.review.desk.qa@projectsignal.invalid','!',jsonb_build_object('display_name','QA Review Desk'),now()),
  ('7a000000-0000-4000-8000-000000000040','qa.finance.desk.qa@projectsignal.invalid','!',jsonb_build_object('display_name','QA Finance Desk'),now())
 on conflict (id) do update set email=excluded.email,raw_user_meta_data=excluded.raw_user_meta_data;
@@ -72,7 +72,7 @@ from (values
  ('7a000000-0000-4000-8000-000000000004','Tunde Bakare','Campus organiser and maths tutor around Yaba.','Lagos','Lagos','student'),
  ('7a000000-0000-4000-8000-000000000005','Ngozi Eze','Small-business owner. Food, events and community work.','Abeokuta','Ogun','regular'),
  ('7a000000-0000-4000-8000-000000000006','Emeka Nwosu','Electrician and weekend coding mentor.','Lagos','Lagos','regular'),
- ('7a000000-0000-4000-8000-000000000007','Folake Ogunleye','Small trader checking out Project Signal.','Ibadan','Oyo','regular'),
+ ('7a000000-0000-4000-8000-000000000007','Folake Ogunleye','Small trader checking out Project Goke.','Ibadan','Oyo','regular'),
  ('7a000000-0000-4000-8000-000000000010','Seun Adelesin','Barber and fade specialist. Sharp lines, clean tools.','Lagos','Lagos','regular'),
  ('7a000000-0000-4000-8000-000000000011','Musa Ibrahim','Phone repair technician. Screens, batteries, software.','Lagos','Lagos','regular'),
  ('7a000000-0000-4000-8000-000000000012','Kelechi Obi','Dispatch rider and same-day delivery around Surulere.','Lagos','Lagos','regular'),
@@ -81,7 +81,7 @@ from (values
  ('7a000000-0000-4000-8000-000000000021','Grace Chapel','Community church supporting education in Lagos.','Lagos','Lagos','regular'),
  ('7a000000-0000-4000-8000-000000000022','Northstar Tech','Diaspora tech community funding engineering scholarships.','Toronto','Ontario','regular'),
  ('7a000000-0000-4000-8000-000000000030','Bisi Alamuya','Community reporter covering education and tech.','Lagos','Lagos','regular'),
- ('7a000000-0000-4000-8000-000000000031','Signal Earn Ops','QA sample sponsor for paid tasks.','Lagos','Lagos','regular'),
+ ('7a000000-0000-4000-8000-000000000031','Goke Earn Ops','QA sample sponsor for paid tasks.','Lagos','Lagos','regular'),
  ('7a000000-0000-4000-8000-000000000032','QA Review Desk','QA sample review desk.','Lagos','Lagos','regular'),
  ('7a000000-0000-4000-8000-000000000040','QA Finance Desk','QA sample finance reviewer.','Lagos','Lagos','regular')
 ) as v(id,display_name,bio,city,state_name,account_type)

@@ -235,7 +235,7 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
  const sharePost=async(post:SocialPost)=>{
   if(offline){setMessage("You're offline. Connect to the internet to share.");return;}
   const url=postShareUrl(post);
-  try{await Share.share({title:'Project Signal',text:`${post.author_name||'Project Signal member'}: ${post.body.slice(0,140)}`,url});}
+  try{await Share.share({title:'Project Goke',text:`${post.author_name||'Project Goke member'}: ${post.body.slice(0,140)}`,url});}
   catch{const copied=await copyText(url);setMessage(copied?'Link copied':"Sharing isn't available here. Try again.");}
  };
  const copyLink=async(post:SocialPost)=>{
@@ -346,8 +346,8 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
   return <article className={isOfficial?'social-post-card official-welcome-card':'social-post-card'} id={`social-post-${post.id}`} key={post.id} tabIndex={-1}>
    <div className="social-post-header">
     {isOfficial
-     ?<div className="social-author"><span className="official-welcome-avatar" aria-hidden="true"><BadgeCheck size={18}/></span><span><strong>{post.author_name||'Project Signal Official'}</strong><small>{relativeTime(post.created_at)}</small></span><span className="official-welcome-badge">Official</span></div>
-     :<button className="social-author" onClick={()=>setSelectedProfile(post.author_id)}><span className="social-avatar">{(post.author_name||'P').slice(0,1).toUpperCase()}</span><span><strong>{post.author_name||'Project Signal member'}</strong><small>{relativeTime(post.created_at)}{post.edited_at?' · Edited':''}</small></span></button>}
+     ?<div className="social-author"><span className="official-welcome-avatar" aria-hidden="true"><BadgeCheck size={18}/></span><span><strong>{post.author_name||'Project Goke Official'}</strong><small>{relativeTime(post.created_at)}</small></span><span className="official-welcome-badge">Official</span></div>
+     :<button className="social-author" onClick={()=>setSelectedProfile(post.author_id)}><span className="social-avatar">{(post.author_name||'P').slice(0,1).toUpperCase()}</span><span><strong>{post.author_name||'Project Goke member'}</strong><small>{relativeTime(post.created_at)}{post.edited_at?' · Edited':''}</small></span></button>}
     <div className="social-post-menu-wrap">
      <button type="button" className="icon-button social-post-menu-button" aria-label="Post options" aria-expanded={menuOpen===post.id} onClick={()=>setMenuOpen(menuOpen===post.id?'':post.id)}><MoreHorizontal size={18}/></button>
      {menuOpen===post.id&&<div className="social-post-menu">
@@ -392,7 +392,7 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
    :!officialPreview?<div className="social-state" role="status"><Users size={22}/><h3>No posts to show.</h3><p>The official welcome post will appear here once it is published.</p></div>
    :<article className="social-post-card official-welcome-card" id={`social-post-${officialPreview.id}`} tabIndex={-1}>
     <div className="social-post-header">
-     <div className="social-author"><span className="official-welcome-avatar" aria-hidden="true"><BadgeCheck size={18}/></span><span><strong>{officialPreview.author_name||'Project Signal Official'}</strong><small>{relativeTime(officialPreview.created_at)}</small></span><span className="official-welcome-badge">Official</span></div>
+     <div className="social-author"><span className="official-welcome-avatar" aria-hidden="true"><BadgeCheck size={18}/></span><span><strong>{officialPreview.author_name||'Project Goke Official'}</strong><small>{relativeTime(officialPreview.created_at)}</small></span><span className="official-welcome-badge">Official</span></div>
     </div>
     <p className="social-post-body">{officialPreview.body}</p>
     <OfficialWelcomeArt/>
@@ -428,7 +428,7 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
    <div className="social-profile-main">
     <div className="social-avatar">{profile.photo_url?<img src={profile.photo_url} alt=""/>:(profile.display_name||'P').slice(0,1).toUpperCase()}</div>
     <div className="social-profile-copy">
-     <div className="social-profile-name-row"><h3>{profile.display_name||'Project Signal member'}</h3>{profile.early_supporter===true&&<EarlySupporterBadge compact/>}</div>
+     <div className="social-profile-name-row"><h3>{profile.display_name||'Project Goke member'}</h3>{profile.early_supporter===true&&<EarlySupporterBadge compact/>}</div>
      {profile.username&&<p className="social-profile-username">@{profile.username}</p>}
      <p className="social-profile-member-since">{memberSince(profile.created_at)}</p>
      {profile.location_label&&<p className="social-profile-location">{profile.location_label}</p>}
@@ -454,15 +454,15 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
    {(profile.bio||profile.school_attended||profile.relationship_status)&&<dl className="social-profile-details">{profile.bio&&<div><dt>About</dt><dd><ExpandableBio text={profile.bio} moreLabel="See more" /></dd></div>}{profile.school_attended&&<div><dt>School attended</dt><dd>{profile.school_attended}</dd></div>}{profile.relationship_status&&<div><dt>Relationship status</dt><dd>{relationshipLabel(profile.relationship_status)}</dd></div>}</dl>}
    {profile.businesses?.length>0&&<section className="social-business-profile" aria-label="Approved business listings"><div className="social-business-heading"><Store size={17}/><div><h4>Business profile</h4><p>Approved services offered by this member</p></div></div><div className="social-business-listings">{profile.businesses.map(listing=><article className="social-business-listing" key={listing.id}><div className="social-business-listing-top"><h5>{listing.business_name}</h5><span>{listing.category_key}</span></div><p className="social-business-area">{listing.broad_area}</p><p>{listing.description}</p>{listing.price_note&&<small>Pricing: {listing.price_note}</small>}</article>)}</div></section>}
    <div className="social-profile-stats"><button onClick={()=>setConnectionKind('followers')}><strong>{profile.followers_count}</strong><span>Followers</span></button><button onClick={()=>setConnectionKind('following')}><strong>{profile.following_count}</strong><span>Following</span></button><div><strong>{profile.posts_count}</strong><span>Posts</span></div></div>
-   {connectionKind&&<div className="social-connections"><div className="social-section-heading"><h4>{connectionKind==='followers'?'Followers':'Following'}</h4><button className="text-button" onClick={()=>setConnectionKind('')}>Close</button></div>{connections.length?connections.map(person=><button key={person.id} className="social-connection" onClick={()=>{setConnectionKind('');setSelectedProfile(person.id);}}><span className="social-avatar small">{(person.display_name||'P').slice(0,1).toUpperCase()}</span>{person.display_name||'Project Signal member'}</button>):<p>No {connectionKind} to show yet.</p>}</div>}
+   {connectionKind&&<div className="social-connections"><div className="social-section-heading"><h4>{connectionKind==='followers'?'Followers':'Following'}</h4><button className="text-button" onClick={()=>setConnectionKind('')}>Close</button></div>{connections.length?connections.map(person=><button key={person.id} className="social-connection" onClick={()=>{setConnectionKind('');setSelectedProfile(person.id);}}><span className="social-avatar small">{(person.display_name||'P').slice(0,1).toUpperCase()}</span>{person.display_name||'Project Goke member'}</button>):<p>No {connectionKind} to show yet.</p>}</div>}
   </section>}
-  {!selectedProfile&&<details className="social-compose"><summary>Share an update</summary><form className="social-compose-form" onSubmit={submitPost}><textarea id="social-post-body" aria-label="Share an update" value={postDraft} onChange={e=>setPostDraft(e.target.value)} maxLength={2400} placeholder="Share something useful with the Project Signal community…" disabled={!adultVerified||busy}/><div className="social-compose-footer"><div className="social-compose-tools"><button type="button" className="outline-button" disabled={!adultVerified||busy} onClick={()=>photoInput.current?.click()}>Add photo</button><input ref={photoInput} id="social-post-photo" type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={!adultVerified||busy} onChange={e=>{const file=e.target.files?.[0];if(!file){setPostPhoto(null);return;}if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size<1||file.size>2097152){setError('Choose a JPEG, PNG or WebP photo up to 2 MB.');e.target.value='';setPostPhoto(null);return;}setError('');setPostPhoto(file);}}/>{postPhoto&&<span className="social-photo-ready">{postPhoto.name} <button type="button" className="text-button" onClick={()=>{setPostPhoto(null);if(photoInput.current)photoInput.current.value='';}}>Remove</button></span>}</div>{postDraft.length>=2200&&<span className="social-character-note">{postDraft.length}/2400 characters</span>}<button className="primary-button" type="submit" disabled={!adultVerified||busy||(!postDraft.trim()&&!postPhoto)}><Send size={16}/>{busy?'Publishing…':'Publish post'}</button></div></form></details>}
+  {!selectedProfile&&<details className="social-compose"><summary>Share an update</summary><form className="social-compose-form" onSubmit={submitPost}><textarea id="social-post-body" aria-label="Share an update" value={postDraft} onChange={e=>setPostDraft(e.target.value)} maxLength={2400} placeholder="Share something useful with the Project Goke community…" disabled={!adultVerified||busy}/><div className="social-compose-footer"><div className="social-compose-tools"><button type="button" className="outline-button" disabled={!adultVerified||busy} onClick={()=>photoInput.current?.click()}>Add photo</button><input ref={photoInput} id="social-post-photo" type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={!adultVerified||busy} onChange={e=>{const file=e.target.files?.[0];if(!file){setPostPhoto(null);return;}if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size<1||file.size>2097152){setError('Choose a JPEG, PNG or WebP photo up to 2 MB.');e.target.value='';setPostPhoto(null);return;}setError('');setPostPhoto(file);}}/>{postPhoto&&<span className="social-photo-ready">{postPhoto.name} <button type="button" className="text-button" onClick={()=>{setPostPhoto(null);if(photoInput.current)photoInput.current.value='';}}>Remove</button></span>}</div>{postDraft.length>=2200&&<span className="social-character-note">{postDraft.length}/2400 characters</span>}<button className="primary-button" type="submit" disabled={!adultVerified||busy||(!postDraft.trim()&&!postPhoto)}><Send size={16}/>{busy?'Publishing…':'Publish post'}</button></div></form></details>}
   {loading?<div className="social-feed" role="status" aria-label="Loading posts">{[0,1,2].map(index=><div className="social-post-card social-skeleton" key={index} aria-hidden="true"><div className="social-skeleton-avatar"/><div className="social-skeleton-lines"><span/><span/></div><div className="social-skeleton-actions"><span/><span/><span/></div></div>)}</div>:!visiblePosts.length?<div className="social-state" role="status"><Users size={22}/><h3>{selectedProfile?'No posts yet':followingFeed?'No posts from people you follow yet':'No posts to show.'}</h3>{selectedProfile?<button type="button" className="text-button" onClick={()=>setSelectedProfile('')}>Back to feed</button>:followingFeed?<button type="button" className="text-button" onClick={()=>setFollowingFeed(false)}>Explore Discover</button>:<button type="button" className="text-button" disabled={loading||busy} onClick={()=>void load()}>Refresh</button>}</div>:<div className="social-feed">{placements.map(entry=>entry.type==='item'?renderPost(entry.item):<SponsoredFeedCard key={entry.key} ad={entry.ad}/>)}</div>}
   {!loading&&visiblePosts.length>0&&<p className="social-feed-end">You’re all caught up.</p>}
   {sheetPost&&createPortal(<div className="social-sheet-backdrop" onClick={()=>setCommentOpen('')}>
    <section className="social-sheet" role="dialog" aria-modal="true" aria-label="Replies" onClick={event=>event.stopPropagation()}>
     <header className="social-sheet-header">
-     <div className="social-sheet-post"><strong>{sheetPost.author_name||'Project Signal member'}</strong><span>{sheetPost.body.slice(0,120)}{sheetPost.body.length>120?'…':''}</span></div>
+     <div className="social-sheet-post"><strong>{sheetPost.author_name||'Project Goke member'}</strong><span>{sheetPost.body.slice(0,120)}{sheetPost.body.length>120?'…':''}</span></div>
      <button type="button" className="icon-button" aria-label="Close replies" onClick={()=>setCommentOpen('')}><X size={17}/></button>
     </header>
     <div className="social-sheet-comments">
@@ -470,7 +470,7 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
       :sheetComments.some(comment=>!comment.parent_id)?sheetComments.filter(comment=>!comment.parent_id).map(comment=>{
        const replies=sheetComments.filter(reply=>reply.parent_id===comment.id);
        return <div className="social-comment" key={comment.id}>
-        <div className="social-comment-head"><strong>{comment.profiles?.display_name||'Project Signal member'}</strong><small>{relativeTime(comment.created_at)}</small></div>
+        <div className="social-comment-head"><strong>{comment.profiles?.display_name||'Project Goke member'}</strong><small>{relativeTime(comment.created_at)}</small></div>
         <p>{comment.body}</p>
         <div className="social-comment-actions">
          <button type="button" className="text-button" disabled={!adultVerified||offline||busy} onClick={()=>{setReplyTarget(replyTarget===comment.id?null:comment.id);setReplyDraft('');}}>{replyTarget===comment.id?'Close reply':'Reply'}</button>
@@ -481,7 +481,7 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
          <div><button className="primary-button" disabled={busy||offline||!replyDraft.trim()}>Reply</button><button type="button" className="text-button" onClick={()=>setReplyTarget(null)}>Cancel</button></div>
         </form>}
         {replies.map(reply=><div className="social-comment social-comment-reply-item" key={reply.id}>
-         <div className="social-comment-head"><strong>{reply.profiles?.display_name||'Project Signal member'}</strong><small>{relativeTime(reply.created_at)}</small></div>
+         <div className="social-comment-head"><strong>{reply.profiles?.display_name||'Project Goke member'}</strong><small>{relativeTime(reply.created_at)}</small></div>
          <p>{reply.body}</p>
         </div>)}
        </div>;
@@ -497,7 +497,7 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
   {reportPostId&&createPortal(<div className="social-sheet-backdrop" onClick={closeReportSheet}>
    <section className="social-sheet social-report-sheet" role="dialog" aria-modal="true" aria-label="Report post" onClick={event=>event.stopPropagation()}>
     <header className="social-sheet-header">
-     <div className="social-sheet-post"><strong>Report post</strong><span>{posts.find(post=>post.id===reportPostId)?.author_name||'Project Signal member'}</span></div>
+     <div className="social-sheet-post"><strong>Report post</strong><span>{posts.find(post=>post.id===reportPostId)?.author_name||'Project Goke member'}</span></div>
      <button type="button" className="icon-button" aria-label="Close report" disabled={reportBusy} onClick={closeReportSheet}><X size={17}/></button>
     </header>
     <form className="social-report-form" onSubmit={submitPostReport}>

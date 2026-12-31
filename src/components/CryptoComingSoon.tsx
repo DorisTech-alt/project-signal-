@@ -37,7 +37,7 @@ const features = [
   {
     icon: <Repeat2 size={18}/>,
     title: 'Non-custodial Send, Receive and Swap',
-    body: 'Planned transfers and swaps where you control your keys. Project Signal will not hold your crypto or ask for your recovery phrase.',
+    body: 'Planned transfers and swaps where you control your keys. Project Goke will not hold your crypto or ask for your recovery phrase.',
   },
   {
     icon: <GraduationCap size={18}/>,
@@ -47,7 +47,7 @@ const features = [
   {
     icon: <TrendingUp size={18}/>,
     title: 'Variable third-party Earn yield',
-    body: 'Any Earn yield will be variable and provided by third-party protocols. There is no guaranteed APY and Project Signal will not take custody of your assets.',
+    body: 'Any Earn yield will be variable and provided by third-party protocols. There is no guaranteed APY and Project Goke will not take custody of your assets.',
   },
 ];
 

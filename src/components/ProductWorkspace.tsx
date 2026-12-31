@@ -78,7 +78,7 @@ function CommunityCover({ visual, icon, className = '' }: { visual: { src: strin
     <img className={`community-cover-image${failed ? ' is-failed' : ''}`} src={visual.src} alt={visual.alt} loading="lazy" onError={() => setFailed(true)}/>
   </span>;
 }
-const memberFallback = 'Project Signal member';
+const memberFallback = 'Project Goke member';
 function memberDisplayName(name: string | null | undefined, own = false): string {
   if (own) return 'You';
   const trimmed = typeof name === 'string' ? name.trim() : '';
@@ -950,7 +950,7 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
           <h2 id="service-detail-title" tabIndex={-1}>{selectedService.business_name}</h2>
           <p className="service-detail-description">{selectedService.description}</p>
           {selectedService.price_note && <div className="service-price-note"><b>Price guide</b><span>{selectedService.price_note}</span></div>}
-          <div className="service-detail-safety"><MessageCircle size={17}/><p>Keep your first conversation in Project Signal. Don't share passwords, one-time codes or payment details with a provider.</p></div>
+          <div className="service-detail-safety"><MessageCircle size={17}/><p>Keep your first conversation in Project Goke. Don't share passwords, one-time codes or payment details with a provider.</p></div>
           <div className="service-detail-actions">
             {user && adultVerified ? <button type="button" className="primary-button" onClick={() => document.getElementById('service-inquiry-message')?.focus()}>Ask this provider <ArrowRight size={15}/></button>
             : user ? <button type="button" className="primary-button" onClick={() => onVerification({ mode: 'identity', category: 'individual' }, { origin: 'services' })}>Verify account to contact provider</button>
@@ -1121,7 +1121,7 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
           <button type="button" className="text-button news-detail-back" onClick={() => setSelectedNewsId('')}><ArrowLeft size={16}/> All stories</button>
           <article className="news-detail-shell">
             <header className="news-detail-header">
-              <div className="news-detail-kicker"><span><Newspaper size={14}/></span> PROJECT SIGNAL NEWS</div>
+              <div className="news-detail-kicker"><span><Newspaper size={14}/></span> PROJECT GOKE NEWS</div>
               <div className="news-detail-meta"><span className="product-data-pill">{selectedNews.category_key}</span><time dateTime={selectedNews.published_at}>{relativeTime(selectedNews.published_at)}</time><span className={`news-status-tag status-${selectedNews.status}`}>{selectedNews.status === 'retracted' ? 'Retracted' : selectedNews.status === 'corrected' ? 'Corrected' : 'Published'}</span></div>
               <h2 id="news-detail-title" tabIndex={-1}>{selectedNews.title}</h2>
               <div className="news-detail-rule"><span/></div>

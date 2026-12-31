@@ -38,7 +38,7 @@ public class SignalUnlockPlugin extends Plugin {
             });
             try {
                 prompt.authenticate(new BiometricPrompt.PromptInfo.Builder()
-                    .setTitle("Unlock Project Signal").setSubtitle("Verify with your device screen lock")
+                    .setTitle("Unlock Project Goke").setSubtitle("Verify with your device screen lock")
                     .setAllowedAuthenticators(authenticators).build());
             } catch (RuntimeException error) { pending = null; call.reject("Device unlock unavailable"); }
         });
