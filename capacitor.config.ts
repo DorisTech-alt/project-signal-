@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'ng.projectsignal.app',
-  appName: 'Project Signal',
+  appId: 'ng.projectgoke.app',
+  appName: 'Project Goke',
   webDir: 'dist',
   backgroundColor: '#102f2d',
   server: { hostname: 'localhost', androidScheme: 'https' },

@@ -81,10 +81,10 @@ assertDisabled(development['apk-button'], 'Direct APK must remain disabled in de
 const released = await runWithRelease({
   status: 'released', version: '0.6.1', releaseDate: '2026-10-14',
   minimumAndroid: 'Android version confirmed by QA',
-  apkUrl: 'https://downloads.example.org/project-signal-0.6.1.apk',
+  apkUrl: 'https://downloads.example.org/project-goke-0.6.1.apk',
   apkBytes: 12345678,
   sha256: 'a'.repeat(64),
-  playStoreUrl: 'https://play.google.com/store/apps/details?id=ng.projectsignal.app',
+  playStoreUrl: 'https://play.google.com/store/apps/details?id=ng.projectgoke.app',
   supportEmail: 'support@example.org',
 });
 for (const id of ['play-button', 'apk-button']) {

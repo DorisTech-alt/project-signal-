@@ -6,7 +6,7 @@ Status: authoritative implementation guardrail for the current Android package. 
 
 - Android packaging: Capacitor Android 8.5.3.
 - Native host language: Java (not Kotlin).
-- Main host: `android/app/src/main/java/ng/projectsignal/app/MainActivity.java`.
+- Main host: `android/app/src/main/java/ng/projectgoke/app/MainActivity.java`.
 - UI architecture: the product UI is the existing React 18 + TypeScript + Vite web application rendered inside the Capacitor WebView. It is not a Jetpack Compose app.
 - Native resources: XML resources exist under `android/app/src/main/res`, including `layout/activity_main.xml` and `values/styles.xml`.
 - No Compose dependency, Compose source, `Theme.kt`, `themes.xml`, or `typography.xml` was found in the inspected paths.

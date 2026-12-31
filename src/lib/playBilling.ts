@@ -7,7 +7,7 @@ export type PlayBillingAdapter = {
   restorePurchases(): Promise<void>;
 };
 
-export const PLAY_STORE_SUBSCRIPTIONS_URL = 'https://play.google.com/store/account/subscriptions?package=ng.projectsignal.app';
+export const PLAY_STORE_SUBSCRIPTIONS_URL = 'https://play.google.com/store/account/subscriptions?package=ng.projectgoke.app';
 
 export function getPlayBillingAdapter(): PlayBillingAdapter | null {
   // No Google Play Billing plugin, product IDs, or server-side purchase

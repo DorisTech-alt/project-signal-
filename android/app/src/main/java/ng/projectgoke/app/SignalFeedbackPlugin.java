@@ -1,4 +1,4 @@
-package ng.projectsignal.app;
+package ng.projectgoke.app;
 
 import android.os.Build;
 import android.view.HapticFeedbackConstants;

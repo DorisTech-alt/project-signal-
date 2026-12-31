@@ -197,7 +197,7 @@ jobs:
         run: find android/app/build/outputs -type f \( -name '*.apk' -o -name '*.aab' \) -exec sha256sum {} + > android/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: project-signal-android-${{ github.run_number }}
+          name: project-goke-android-${{ github.run_number }}
           if-no-files-found: error
           path: |
             android/app/build/outputs/apk/**/*.apk

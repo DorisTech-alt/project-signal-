@@ -18,7 +18,7 @@ Official installation flow: https://capacitorjs.com/docs/getting-started
 
 ## First Android project generation
 
-From `project-signal-app/` on a machine with internet and prerequisites:
+From `project-goke-app/` on a machine with internet and prerequisites:
 
 ```bash
 deno install --node-modules-dir=auto --allow-scripts=npm:esbuild
@@ -61,7 +61,7 @@ On Windows use `gradlew.bat assembleDebug`. Output is typically under `android/a
 
 Edit `website/release.json` only after a signed build exists. Set status to `released` and supply official HTTPS `apkUrl`, exact version, byte size, SHA-256, release date and changelog URL. Set `playStoreUrl` only after the live Google Play listing exists. Test both links in a mobile browser, verify checksum, check HTTP content type, and download the APK from an unrelated network before announcement.
 
-Android may ask users to allow installation from their browser/file manager. Explain this clearly and advise users to install only from the official Project Signal website. Do not instruct users to disable Play Protect or bypass security warnings.
+Android may ask users to allow installation from their browser/file manager. Explain this clearly and advise users to install only from the official Project Goke website. Do not instruct users to disable Play Protect or bypass security warnings.
 
 ## Rollback and incident response
 

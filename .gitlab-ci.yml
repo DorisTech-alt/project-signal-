@@ -18,7 +18,7 @@ variables:
   DENO_NO_UPDATE_CHECK: "1"
   NO_COLOR: "1"
 
-project-signal-verification:
+project-goke-verification:
   stage: verify
   timeout: 40m
   script:

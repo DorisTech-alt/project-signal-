@@ -4,7 +4,7 @@ This is the reviewed source package. It does not contain a compiled APK. GitHub 
 
 ## 1. Push to GitHub
 
-For a phone-based setup, follow [TERMUX-GITHUB-GUIDE.md](TERMUX-GITHUB-GUIDE.md). Push the contents of `project-signal-app` as the repository root. The root must contain `deno.json`, `android/`, `supabase/`, `src/` and `.github/workflows/`.
+For a phone-based setup, follow [TERMUX-GITHUB-GUIDE.md](TERMUX-GITHUB-GUIDE.md). Push the contents of `project-goke-app` as the repository root. The root must contain `deno.json`, `android/`, `supabase/`, `src/` and `.github/workflows/`.
 
 ## 2. Configure GitHub Actions
 
@@ -33,7 +33,7 @@ Run **Actions → Android verification and APK → Run workflow** with:
 - `release`: `false`
 - `live_login`: `false`
 
-Wait for a successful run, then download the `project-signal-android-<run number>` artifact from the workflow's **Artifacts** section. Extract `app-debug.apk` and install it on Android. This is a debug-signed test build, not a store release.
+Wait for a successful run, then download the `project-goke-android-<run number>` artifact from the workflow's **Artifacts** section. Extract `app-debug.apk` and install it on Android. This is a debug-signed test build, not a store release.
 
 ## 5. Signed release
 

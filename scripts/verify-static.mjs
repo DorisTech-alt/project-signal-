@@ -20,6 +20,10 @@ const main = await readFile(new URL('src/main.tsx', root), 'utf8');
 const indexHtml = await readFile(new URL('index.html', root), 'utf8');
 const capacitorConfig = await readFile(new URL('capacitor.config.ts', root), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
+const packageLock = JSON.parse(await readFile(new URL('package-lock.json', root), 'utf8'));
+const landingPackageJson = JSON.parse(await readFile(new URL('web/landing/package.json', root), 'utf8'));
+const sponsorPackageJson = JSON.parse(await readFile(new URL('web/sponsor/package.json', root), 'utf8'));
+const adminPackageJson = JSON.parse(await readFile(new URL('web/admin/package.json', root), 'utf8'));
 const migration = await readFile(new URL('supabase/migrations/20261018221340_secure_foundation.sql', root), 'utf8');
 const hardeningMigration = await readFile(new URL('supabase/migrations/20261018221342_default_privilege_hardening.sql', root), 'utf8');
 const hardeningTests = await readFile(new URL('supabase/tests/rls_hardening_test.sql', root), 'utf8');
@@ -51,6 +55,7 @@ const websiteJs = await readFile(new URL('website/assets/site.js', root), 'utf8'
 const websiteHtml = await readFile(new URL('website/index.html', root), 'utf8');
 const websitePrivacy = await readFile(new URL('website/privacy.html', root), 'utf8');
 const websiteReleaseNotes = await readFile(new URL('website/release-notes.html', root), 'utf8');
+const websiteReleaseTest = await readFile(new URL('scripts/test-website-release.mjs', root), 'utf8');
 const sponsorHtml = await readFile(new URL('web/sponsor/index.html', root), 'utf8');
 const sponsorMain = await readFile(new URL('web/sponsor/src/main.tsx', root), 'utf8');
 const adminHtml = await readFile(new URL('web/admin/index.html', root), 'utf8');
@@ -80,7 +85,12 @@ const androidCi = await readFile(new URL('.github/workflows/android.yml', root),
 const settingsToggle = await readFile(new URL('src/components/SettingsToggle.tsx', root), 'utf8');
 const onboarding = await readFile(new URL('src/components/Onboarding.tsx', root), 'utf8');
 const sessionGuard = await readFile(new URL('src/components/SessionGuard.tsx', root), 'utf8');
-const mainActivity = await readFile(new URL('android/app/src/main/java/ng/projectsignal/app/MainActivity.java', root), 'utf8');
+const mainActivity = await readFile(new URL('android/app/src/main/java/ng/projectgoke/app/MainActivity.java', root), 'utf8');
+const androidAppGradle = await readFile(new URL('android/app/build.gradle', root), 'utf8');
+const androidStrings = await readFile(new URL('android/app/src/main/res/values/strings.xml', root), 'utf8');
+const androidJavaFiles = (await readdir(new URL('android/app/src/main/java/ng/projectgoke/app', root))).filter((name) => name.endsWith('.java')).sort();
+const androidJavaSources = await Promise.all(androidJavaFiles.map((name) => readFile(new URL(`android/app/src/main/java/ng/projectgoke/app/${name}`, root), 'utf8')));
+const legacyJavaPathExists = await stat(new URL('android/app/src/main/java/ng/projectsignal/app', root)).then(() => true, () => false);
 const apkThemeStyles = await readFile(new URL('android/app/src/main/res/values/styles.xml', root), 'utf8');
 const signalColors = await readFile(new URL('android/app/src/main/res/values/signal_colors.xml', root), 'utf8');
 const androidManifest = await readFile(new URL('android/app/src/main/AndroidManifest.xml', root), 'utf8');
@@ -187,7 +197,13 @@ assert.ok(privacyRequestFunction.includes('authenticateRequest(req)') && privacy
 assert.ok(providerListFunction.includes('authenticateRequest(req)') && providerListFunction.includes("admin.rpc('get_provider_proposals'"), 'Provider proposals must be selected through authenticated server-side ownership filtering.');
 assert.ok(packageJson.dependencies['@capacitor/core']?.startsWith('8.'), 'Capacitor 8 runtime should be configured.');
 assert.ok(packageJson.devDependencies['@capacitor/cli']?.startsWith('8.') && packageJson.dependencies['@capacitor/android']?.startsWith('8.'), 'Capacitor CLI and Android platform should be configured.');
-assert.ok(capacitorConfig.includes("appId: 'ng.projectsignal.app'") && capacitorConfig.includes("webDir: 'dist'"), 'Native Android app ID and build output must be configured.');
+assert.ok(capacitorConfig.includes("appId: 'ng.projectgoke.app'") && capacitorConfig.includes("appName: 'Project Goke'") && capacitorConfig.includes("webDir: 'dist'"), 'Native Android app ID, name and build output must be configured.');
+assert.ok(androidAppGradle.includes('namespace = "ng.projectgoke.app"') && androidAppGradle.includes('applicationId "ng.projectgoke.app"') && !androidAppGradle.includes('ng.projectsignal.app'), 'Android namespace and applicationId must use ng.projectgoke.app.');
+assert.ok(androidStrings.includes('<string name="app_name">Project Goke</string>') && androidStrings.includes('<string name="title_activity_main">Project Goke</string>') && androidStrings.includes('<string name="package_name">ng.projectgoke.app</string>') && androidStrings.includes('<string name="custom_url_scheme">ng.projectgoke.app</string>') && !androidStrings.includes('ng.projectsignal.app'), 'Android strings must use Project Goke, ng.projectgoke.app and the updated deep-link scheme.');
+assert.deepEqual(androidJavaFiles, ['MainActivity.java', 'NotificationSettingsPlugin.java', 'ScreenshotPlugin.java', 'SignalFeedbackPlugin.java', 'SignalUnlockPlugin.java'], 'Android Java sources must live under the ng.projectgoke.app package.');
+assert.ok(!legacyJavaPathExists && androidJavaSources.every((source) => source.startsWith('package ng.projectgoke.app;')), 'Every Android Java source must declare package ng.projectgoke.app and the legacy package directory must be removed.');
+assert.ok(packageJson.name === 'project-goke-app' && packageLock.name === 'project-goke-app' && packageLock.packages[''].name === 'project-goke-app' && landingPackageJson.name === 'project-goke-landing' && sponsorPackageJson.name === 'project-goke-sponsor' && adminPackageJson.name === 'project-goke-admin', 'Root and portal package names must use the Project Goke package names.');
+assert.ok(websiteReleaseTest.includes('https://play.google.com/store/apps/details?id=ng.projectgoke.app') && !websiteReleaseTest.includes('details?id=ng.projectsignal.app'), 'Website release tests must use the updated Play Store package.');
 assert.ok(!main.includes('serviceWorker.register') && !indexHtml.includes('rel="manifest"'), 'The app must not register a PWA service worker or link a web app manifest.');
 assert.equal(releaseMeta.status, 'development', 'Public release status must stay in development until verified.');
 assert.equal(releaseMeta.apkUrl, null, 'No APK link should exist before a signed release.');
@@ -619,7 +635,8 @@ assert.ok(socialInteractionsBrowser.includes('official-welcome-card') && socialI
 // Plan & Billing: server-backed entitlements with an honest pending payment state.
 assert.ok(productFunction.includes("'get_billing_status'") && /from\('ad_reduction_entitlements'\)/.test(productFunction) && productFunction.includes(".eq('user_id', user.id)") && productFunction.includes("'Your plan could not be loaded.'"), 'Billing status must be read server-side from the signed-in user entitlement.');
 for (const marker of ['BillingTier', 'BillingStatus', 'normalizeBillingStatus', 'fetchBillingStatus', "'get_billing_status'"]) assert.ok(productService.includes(marker), `Missing billing client contract marker: ${marker}`);
-assert.ok(playBilling.includes('PlayBillingAdapter') && playBilling.includes('PLAY_STORE_SUBSCRIPTIONS_URL') && playBilling.includes('package=ng.projectsignal.app') && /getPlayBillingAdapter\(\): PlayBillingAdapter \| null[\s\S]*return null;/.test(playBilling), 'Billing must stay in a pending state until a real Google Play adapter is configured.');
+assert.ok(playBilling.includes('PlayBillingAdapter') && playBilling.includes('PLAY_STORE_SUBSCRIPTIONS_URL') && playBilling.includes('package=ng.projectgoke.app') && !playBilling.includes('package=ng.projectsignal.app') && /getPlayBillingAdapter\(\): PlayBillingAdapter \| null[\s\S]*return null;/.test(playBilling), 'Billing must stay in a pending state until a real Google Play adapter is configured.');
+assert.ok(billingBrowser.includes('package=ng.projectgoke.app') && !billingBrowser.includes('package=ng.projectsignal.app'), 'Billing browser coverage must assert the updated Play Store package.');
 assert.ok(!/localStorage\.setItem\([^)]*(purchase|entitlement|tier)/i.test(billingScreen) && !/mock|fake|simulate/i.test(billingScreen), 'Billing must never fake a purchase or local unlock.');
 for (const marker of [
   'Payment setup in progress. Purchases are not active yet.', 'Your plan', 'Manage on Google Play', 'Restore purchases',
@@ -732,6 +749,7 @@ const capacitorSource = await readFile(new URL('capacitor.config.ts', root), 'ut
 const gitignoreSource = await readFile(new URL('.gitignore', root), 'utf8');
 const gitlabCi = await readFile(new URL('.gitlab-ci.yml', root), 'utf8');
 
+assert.ok(androidCi.includes('name: project-goke-android-${{ github.run_number }}') && !androidCi.includes('project-signal-android') && gitlabCi.includes('project-goke-verification:') && !gitlabCi.includes('project-signal-verification'), 'CI artifact and job names must use Project Goke names.');
 assert.ok(landingHtml.includes('<div id="landing-root"></div>') && landingHtml.includes('src="./src/main.tsx"') && landingHtml.includes('href="#main-content"') && landingHtml.includes('href="./signal.svg"') && landingHtml.includes('<noscript>'), 'The landing page HTML must be a separate accessible entry with root, script, skip link, favicon and noscript fallback.');
 assert.ok(landingMain.includes("import './styles/landing.css'") && landingMain.includes("document.getElementById('landing-root')"), 'The landing entry must mount into its own root and stylesheet.');
 assert.ok(landingVite.includes("root: 'web/landing'") && landingVite.includes("base: './'") && landingVite.includes("envDir: '../..'") && landingVite.includes("outDir: '../../dist-landing'"), 'The landing page must use its own Vite config and dist-landing output.');

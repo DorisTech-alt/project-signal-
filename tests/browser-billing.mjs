@@ -65,7 +65,7 @@ try {
   assert.ok(tierText[1].includes('Plus') && tierText[1].includes('₦ —') && tierText[1].includes('Price pending'));
   assert.ok(tierText[2].includes('Premium') && tierText[2].includes('₦ —') && tierText[2].includes('Price pending'));
   assert.equal(await page.locator('.billing-current-tier').textContent(), 'Basic Free');
-  assert.equal(await page.getByRole('link', { name: 'Manage on Google Play', exact: true }).getAttribute('href'), 'https://play.google.com/store/account/subscriptions?package=ng.projectsignal.app');
+  assert.equal(await page.getByRole('link', { name: 'Manage on Google Play', exact: true }).getAttribute('href'), 'https://play.google.com/store/account/subscriptions?package=ng.projectgoke.app');
   assert.equal(await page.getByRole('button', { name: 'Restore purchases', exact: true }).isDisabled(), true);
   assert.deepEqual((await page.locator('.billing-tier-cta').allTextContents()).map(value => value.trim()), ['Current plan', 'Upgrade to Plus', 'Upgrade to Premium']);
   for (const cta of await page.locator('.billing-tier-cta').all()) {

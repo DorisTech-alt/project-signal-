@@ -1,4 +1,4 @@
-package ng.projectsignal.app;
+package ng.projectgoke.app;
 
 import androidx.annotation.NonNull;
 import androidx.biometric.BiometricManager;

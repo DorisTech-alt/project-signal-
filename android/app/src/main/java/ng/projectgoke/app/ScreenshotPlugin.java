@@ -1,4 +1,4 @@
-package ng.projectsignal.app;
+package ng.projectgoke.app;
 
 import android.app.Activity;
 import android.content.Context;
