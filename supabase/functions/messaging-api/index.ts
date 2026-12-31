@@ -226,13 +226,14 @@ Deno.serve(async req=>{
   if(action==='messages'){
    if(body.after){
     if(body.before)throw new HttpError(400,'Invalid page cursor.');
-    const hasThread=Boolean(body.threadId),hasCommunity=Boolean(body.communityId);
-    if((hasThread?1:0)+(hasCommunity?1:0)!==1)throw new HttpError(400,'Invalid reference.');
-    const allowed=hasThread?await canReadThread(admin,user.id,body.threadId):await canReadCommunity(admin,user.id,body.communityId);
+    const threadId=typeof body.threadId==='string'&&body.threadId?body.threadId:null;
+    const communityId=typeof body.communityId==='string'&&body.communityId?body.communityId:null;
+    if((threadId?1:0)+(communityId?1:0)!==1)throw new HttpError(400,'Invalid reference.');
+    const allowed=threadId?await canReadThread(admin,user.id,threadId):await canReadCommunity(admin,user.id,communityId!);
     if(!allowed)throw new HttpError(403,'This action is unavailable. Check permissions, membership, attachment and conversation status.');
     const blocked=new Set(await blockedPeerIds(admin,user.id));
     let query=admin.from('chat_messages').select('id,sender_id,body,media_id,created_at').is('hidden_at',null);
-    if(hasThread)query=query.eq('thread_id',body.threadId);else query=query.eq('community_id',body.communityId);
+    if(threadId)query=query.eq('thread_id',threadId);else query=query.eq('community_id',communityId);
     if(body.afterId)query=query.or(`created_at.gt.${body.after},and(created_at.eq.${body.after},id.gt.${body.afterId})`);else query=query.gt('created_at',body.after);
     const result=await query.order('created_at',{ascending:false}).order('id',{ascending:false}).limit(200);
     if(result.error)throw new HttpError(503,'Messages could not be loaded.');

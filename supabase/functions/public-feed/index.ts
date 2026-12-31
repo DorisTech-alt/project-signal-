@@ -83,6 +83,7 @@ Deno.serve(async (req: Request) => {
     const body = await parseJsonObject(req);
     if (typeof body.feed !== 'string' || body.feed.length > 60) throw new HttpError(400, 'Choose a valid feed.');
     if (body.limit != null && (!Number.isInteger(body.limit) || Number(body.limit)<1 || Number(body.limit)>100)) throw new HttpError(400, 'Limit must be from 1 to 100.');
+    const limit = body.limit == null ? 50 : Number(body.limit);
     const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     const rawAfter = body.after;
     if (rawAfter != null && rawAfter !== '' && (typeof rawAfter !== 'string' || !Number.isFinite(Date.parse(rawAfter)))) throw new HttpError(400, 'Invalid page cursor.');
@@ -113,7 +114,7 @@ Deno.serve(async (req: Request) => {
       let postQuery = admin.from('community_posts').select('id,community_id,author_id,body,created_at').in('community_id', Array.from(communitySlugs.keys())).eq('status', 'published');
       if (afterId && after) postQuery = postQuery.or(`created_at.gt.${after},and(created_at.eq.${after},id.gt.${afterId})`);
       else if (after) postQuery = postQuery.gt('created_at', after);
-      const posts = await postQuery.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(body.limit ?? 50);
+      const posts = await postQuery.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(limit);
       if (posts.error) throw new HttpError(503, 'This feed could not be loaded.');
       const rows = (Array.isArray(posts.data) ? posts.data : []).filter((row: any) => !blocked.has(row.author_id)).map((row: any) => ({
         id: row.id,
@@ -126,7 +127,7 @@ Deno.serve(async (req: Request) => {
       }));
       return jsonResponse({ data: await enrichCommunityPosts(admin, rows) }, 200, req);
     }
-    const { data, error } = await admin.rpc('read_app_feed', { p_feed:body.feed,p_user_id:userId,p_limit:body.limit ?? 50 });
+    const { data, error } = await admin.rpc('read_app_feed', { p_feed:body.feed,p_user_id:userId,p_limit:limit });
     if (error) throw new HttpError(error.code === '42501' ? 403 : 400, 'This feed is unavailable or requires sign-in.');
     const enriched = body.feed === 'community_post_feed' && Array.isArray(data) ? await enrichCommunityPosts(admin, data) : data;
     return jsonResponse({ data:enriched },200,req);
