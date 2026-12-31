@@ -108,6 +108,7 @@ function App() {
   const mobileMenuOpenRef = useRef(false);
   const menuHistoryOpenRef = useRef(false);
   const closingDrawerRef = useRef(false);
+  const menuNavigatingRef = useRef(false);
   const menuScrollY = useRef(0);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const navigationRef = useRef<HTMLElement>(null);
@@ -148,6 +149,7 @@ function App() {
   };
   const openMobileMenu = () => {
     if (mobileMenuOpenRef.current) return;
+    menuNavigatingRef.current = false;
     // Keep the drawer on its own history entry so Android/system Back closes it.
     // The current query (for example a shared ?post= target) must survive.
     const state = {
@@ -173,7 +175,7 @@ function App() {
     if (mobileMenuOpenRef.current) closeMobileMenu();
     else openMobileMenu();
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!mobileMenuOpen) {
       if (wasMenuOpen.current) menuButtonRef.current?.focus({ preventScroll: true });
       wasMenuOpen.current = false;
@@ -195,7 +197,12 @@ function App() {
       window.removeEventListener('keydown', closeOnEscape);
       body.classList.remove('mobile-menu-lock');
       Object.assign(body.style, previous);
-      window.scrollTo({ top: menuScrollY.current, behavior: 'instant' });
+      if (menuNavigatingRef.current) {
+        menuNavigatingRef.current = false;
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      } else {
+        window.scrollTo({ top: menuScrollY.current, behavior: 'instant' });
+      }
     };
   }, [mobileMenuOpen]);
   useEffect(()=>setHelpTopic(undefined),[screen]);
@@ -282,7 +289,10 @@ function App() {
       // keeps pointing at the same post after a Back navigation.
       const sharedPost = new URLSearchParams(window.location.search).get('post');
       setSocialTarget(next === 'social' && sharedPost ? { type: 'post', id: sharedPost } : null);
-      updateMobileMenu(false); setNotice(''); window.setTimeout(() => window.scrollTo({top:0,behavior:'instant'}), 0);
+      const drawerOpen = mobileMenuOpenRef.current;
+      if (drawerOpen) menuNavigatingRef.current = true;
+      updateMobileMenu(false); setNotice('');
+      if (!drawerOpen) window.scrollTo({top:0,behavior:'instant'});
     };
     window.addEventListener('popstate', onBack);
     return () => window.removeEventListener('popstate', onBack);
@@ -319,9 +329,9 @@ function App() {
     setScreen(next);
     setNotice('');
     if (drawerOpen) {
+      menuNavigatingRef.current = true;
       if (routeChanged) updateMobileMenu(false);
       else closeMobileMenu();
-      window.setTimeout(() => window.scrollTo({ top: 0, behavior: 'instant' }), 0);
     } else {
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
@@ -352,8 +362,12 @@ function App() {
     setAccountRoute(nextRoute);
     setScreen('account');
     setNotice('');
-    if (drawerOpen) updateMobileMenu(false);
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (drawerOpen) {
+      menuNavigatingRef.current = true;
+      updateMobileMenu(false);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
   };
   const toast = (message: string) => {
     setNotice(message);
