@@ -676,6 +676,33 @@ export async function prepareBackend({token,projectRef,apply=false,queryFn,readF
   has_function_privilege('service_role','public.register_crypto_interest(uuid)','EXECUTE') as crypto_service_register;`))[0];
  if(!cryptoInterestGrants||cryptoInterestGrants.crypto_browser_table!==false||cryptoInterestGrants.crypto_browser_register!==false||cryptoInterestGrants.crypto_browser_status!==false||cryptoInterestGrants.crypto_anon_register!==false||cryptoInterestGrants.crypto_service_register!==true)throw new Error('Unexpected browser access to crypto interest requests. Stop and review.');
  log('Crypto interest requests stay service-role only; browser roles have no table or RPC access.');
+ const userSearchStateSql = `select
+  to_regprocedure('public.search_users(text,integer)') is not null as search_rpc,
+  exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='consume_api_limit' and pg_get_functiondef(p.oid) like '%product:search_users%') as search_rate_limit;`;
+ let userSearchState=(await query(userSearchStateSql))[0];
+ const userSearchRecorded=history.some(m=>m.name==='user_search');
+ const userSearchObjects=['search_rpc','search_rate_limit'];
+ if(userSearchRecorded){
+  if(!userSearchState||!userSearchObjects.every(key=>userSearchState[key]===true))throw new Error('User search migration history exists but its schema or access controls are incomplete. Stop and review.');
+  log('User search migration is already installed; skipping schema changes.');
+ }else{
+  if(userSearchState&&userSearchObjects.some(key=>userSearchState[key]===true))throw new Error('User search objects exist without a matching migration record. Automatic replay is blocked.');
+  if(!apply)throw new Error('User search migration is pending. Rerun Backend update with apply_migration enabled after reviewing the packaged SQL.');
+  const sql=await readFile('supabase/migrations/20261230010000_user_search.sql');
+  const schema=sql.replace(/^begin;\s*/,'').replace(/commit;\s*$/,'');
+  if(schema===sql)throw new Error('User search migration format changed; review it before deploying.');
+  const quote=value=>"'"+value.replace(/'/g,"''")+"'";
+  await query('begin;\n'+schema+`\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('20261230010000','user_search',array[${quote(sql)}]);\ncommit;`);
+  userSearchState=(await query(userSearchStateSql))[0];
+  if(!userSearchState||!userSearchObjects.every(key=>userSearchState[key]===true))throw new Error('User search schema checks failed. Stop and review deployment before continuing.');
+  log('User search RPC, privacy filters, badges and rate limiting verified.');
+ }
+ const userSearchGrants=(await query(`select
+  has_function_privilege('authenticated','public.search_users(text,integer)','EXECUTE') as search_browser_rpc,
+  has_function_privilege('anon','public.search_users(text,integer)','EXECUTE') as search_anon_rpc,
+  has_function_privilege('service_role','public.search_users(text,integer)','EXECUTE') as search_service_rpc;`))[0];
+ if(!userSearchGrants||userSearchGrants.search_browser_rpc!==true||userSearchGrants.search_anon_rpc!==false||userSearchGrants.search_service_rpc!==true)throw new Error('Unexpected user search access grants. Stop and review.');
+ log('User search RPC is granted to authenticated and service-role only; anonymous access is denied.');
  const sponsorGrants=(await query(`select
   has_table_privilege('authenticated','public.sponsor_profiles','SELECT') as browser_profiles,
   has_table_privilege('authenticated','public.sponsor_requests','SELECT') as browser_requests,

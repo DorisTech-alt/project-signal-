@@ -54,14 +54,15 @@ async function handleProductRequest(req: Request): Promise<Response> {
   if (isOptions(req)) return jsonResponse({ ok: true }, 200, req);
   try {
     requirePost(req);
-    const { user, admin, roles, aal } = await authenticateRequest(req);
+    const { user, admin, caller: scopedCaller, roles, aal } = await authenticateRequest(req);
     const body = await parseJsonObject(req);
     const action = text(body.action, 2, 60, 'Action');
     const caller = admin as any;
-    const supportedActions = new Set(["get_account_access", "get_billing_status", "get_operations_queue", "review_privacy_request", "manage_account_access", "record_account_verification", "create_service_listing", "manage_owned_service_listing", "create_service_inquiry", "get_my_service_inquiries", "send_service_message", "update_service_inquiry_status", "submit_service_review", "review_service_review", "review_service_listing", "create_community", "publish_community", "join_community", "leave_community", "request_community_occupation_access", "get_my_community_occupation_access", "review_community_occupation_request", "moderate_community_post", "moderate_community_member", "create_community_post", "submit_news", "resubmit_news_submission", "review_news_submission", "revise_news_article", "create_campaign", "review_earning_campaign", "get_my_age_status", "apply_campaign", "submit_campaign_evidence", "submit_campaign_appeal", "review_campaign_appeal", "review_campaign_application", "review_campaign_evidence", "confirm_campaign_funding", "get_reward_balance", "request_payout", "review_payout", "create_crypto_campaign", "set_crypto_campaign_status", "get_product_review_queue", "unblock_user", "block_user_from_post", "block_user", "create_social_post", "set_social_post_like", "create_social_comment", "set_user_follow", "get_social_profile", "get_social_comments", "get_social_connections", "set_social_post_save", "set_social_post_hide", "set_social_author_mute", "update_social_post", "delete_social_post", "get_feed_ads", "get_student_verification", "start_student_verification", "reserve_student_verification_document", "complete_student_verification_document", "submit_student_verification", "withdraw_student_verification", "get_student_verification_queue", "read_student_verification_document", "review_student_verification", "get_sponsor_workspace", "save_sponsor_profile", "create_sponsor_request", "get_sponsor_review_queue", "review_sponsor_request", "get_news_reporter_status", "apply_news_reporter", "get_news_reporter_queue", "review_news_reporter", "get_profile_details", "save_profile_details", "save_profile_photo", "save_profile_avatar", "get_profile_photo", "register_crypto_interest", "get_crypto_interest_status", "get_waitlist_signups", "update_waitlist_signup", "get_early_access_grants", "generate_early_access_grants", "get_my_blocked_users", "report_profile"]);
+    const supportedActions = new Set(["get_account_access", "get_billing_status", "get_operations_queue", "review_privacy_request", "manage_account_access", "record_account_verification", "create_service_listing", "manage_owned_service_listing", "create_service_inquiry", "get_my_service_inquiries", "send_service_message", "update_service_inquiry_status", "submit_service_review", "review_service_review", "review_service_listing", "create_community", "publish_community", "join_community", "leave_community", "request_community_occupation_access", "get_my_community_occupation_access", "review_community_occupation_request", "moderate_community_post", "moderate_community_member", "create_community_post", "submit_news", "resubmit_news_submission", "review_news_submission", "revise_news_article", "create_campaign", "review_earning_campaign", "get_my_age_status", "apply_campaign", "submit_campaign_evidence", "submit_campaign_appeal", "review_campaign_appeal", "review_campaign_application", "review_campaign_evidence", "confirm_campaign_funding", "get_reward_balance", "request_payout", "review_payout", "create_crypto_campaign", "set_crypto_campaign_status", "get_product_review_queue", "unblock_user", "block_user_from_post", "block_user", "create_social_post", "set_social_post_like", "create_social_comment", "set_user_follow", "get_social_profile", "get_social_comments", "get_social_connections", "set_social_post_save", "set_social_post_hide", "set_social_author_mute", "update_social_post", "delete_social_post", "get_feed_ads", "get_student_verification", "start_student_verification", "reserve_student_verification_document", "complete_student_verification_document", "submit_student_verification", "withdraw_student_verification", "get_student_verification_queue", "read_student_verification_document", "review_student_verification", "get_sponsor_workspace", "save_sponsor_profile", "create_sponsor_request", "get_sponsor_review_queue", "review_sponsor_request", "get_news_reporter_status", "apply_news_reporter", "get_news_reporter_queue", "review_news_reporter", "get_profile_details", "save_profile_details", "save_profile_photo", "save_profile_avatar", "get_profile_photo", "register_crypto_interest", "get_crypto_interest_status", "get_waitlist_signups", "update_waitlist_signup", "get_early_access_grants", "generate_early_access_grants", "get_my_blocked_users", "report_profile", "search_users"]);
     if (!supportedActions.has(action)) throw new HttpError(400, 'We could not complete that request.');
     const staffActions = new Set(['get_product_review_queue','get_operations_queue','record_account_verification','review_privacy_request','manage_account_access','review_service_review','review_service_listing','create_community','publish_community','review_community_occupation_request','moderate_community_post','moderate_community_member','review_news_submission','revise_news_article','review_earning_campaign','review_campaign_appeal','review_campaign_application','review_campaign_evidence','confirm_campaign_funding','review_payout','create_crypto_campaign','set_crypto_campaign_status','get_student_verification_queue','read_student_verification_document','review_student_verification','get_sponsor_review_queue','review_sponsor_request','get_news_reporter_queue','review_news_reporter','get_waitlist_signups','update_waitlist_signup','get_early_access_grants','generate_early_access_grants']);
     if (staffActions.has(action)) { requireStaffSession(roles, aal); await consumeLimit(admin, `user:${user.id}`, 'api:admin'); }
+    else if (action === 'search_users') { await consumeLimit(admin, `user:${user.id}`, 'product:search_users'); }
     else if (!action.startsWith('get_')) { await consumeLimit(admin, `user:${user.id}`, 'api:write'); await consumeLimit(admin, `user:${user.id}`, `product:${action}`); }
 
     if (action === 'record_account_verification') {
@@ -866,6 +867,42 @@ async function handleProductRequest(req: Request): Promise<Response> {
       const { data, error } = await caller.rpc('set_user_follow', { p_user_id: user.id, p_target_id: targetId, p_following: body.following });
       if (error) throw new HttpError(error.code === '42501' ? 403 : 409, 'This account cannot be followed.');
       return jsonResponse({ data }, 200, req);
+    }
+
+    if (action === 'search_users') {
+      const query = text(body.query, 2, 80, 'Search');
+      const limit = body.limit == null ? 20 : Number(body.limit);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new HttpError(400, 'Choose a valid result limit.');
+      // The JWT-scoped client forwards the caller's token so the RPC can derive
+      // and verify the active account; the service-role admin client has no JWT.
+      const { data, error } = await scopedCaller.rpc('search_users', { p_query: query, p_limit: limit });
+      if (error) {
+        if (error.code === '42501') throw new HttpError(403, 'Search is unavailable for this account.');
+        if (error.code === 'P0001') throw new HttpError(429, 'Too many searches. Please wait and try again.');
+        if (error.code === '22023') throw new HttpError(400, 'Enter at least 2 characters to search.');
+        throw new HttpError(409, 'Search could not be completed. Please try again.');
+      }
+      const rows = Array.isArray(data) ? data : [];
+      // Avatars are signed server-side only for results the caller may see; the
+      // RPC itself never returns raw storage paths.
+      const enriched = await Promise.all(rows.map(async (row: any) => {
+        if (!row || typeof row !== 'object' || row.has_photo !== true || row.photo_visible !== true) return { ...(row && typeof row === 'object' ? row : {}), photo_url: null };
+        let photoUrl: string | null = null;
+        try {
+          const profile = await admin.from('profiles').select('avatar_url,photo_object_path').eq('id', row.id).maybeSingle();
+          if (!profile.error && profile.data) {
+            if (profile.data.avatar_url) {
+              const signed = await admin.storage.from('profile-photos').createSignedUrl(profile.data.avatar_url, 120);
+              if (!signed.error && signed.data?.signedUrl) photoUrl = signed.data.signedUrl;
+            } else if (profile.data.photo_object_path) {
+              const signed = await admin.storage.from('app-photos').createSignedUrl(profile.data.photo_object_path, 120);
+              if (!signed.error && signed.data?.signedUrl) photoUrl = signed.data.signedUrl;
+            }
+          }
+        } catch { /* Avatar enrichment is optional. */ }
+        return { ...row, photo_url: photoUrl };
+      }));
+      return jsonResponse({ data: enriched }, 200, req);
     }
 
     if (action === 'get_waitlist_signups') {

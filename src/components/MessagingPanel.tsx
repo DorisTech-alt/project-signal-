@@ -10,6 +10,7 @@ import { messagingAction, uploadAppPhoto, MessagingError, type ChatMessage, type
 import { cacheGet, cacheSet, cacheDelete, cacheDeleteScope, cacheList, getSyncMeta, patchSyncMeta, mergeNewestFirst, mergeThreads, MESSAGE_CACHE_LIMIT } from '../lib/offlineCache';
 import { submitReport, type ReportReasonCode } from '../services/reportApi';
 import PrivatePhoto from './PrivatePhoto';
+import UserSearch from './UserSearch';
 import { feedback } from '../lib/feedback';
 import { clockTime, dayDividerLabel, dayKey, relativeTime } from '../lib/relativeTime';
 import '../styles/messaging.css';
@@ -493,14 +494,6 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
 
   const respondToRequest = async (thread: ChatThread, decision: 'accepted' | 'declined') => {
     await run({ action: 'respond_chat', threadId: thread.id, decision }, decision === 'accepted' ? 'Request accepted.' : 'Request declined.');
-  };
-
-  const request = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (lock.current) return;
-    const form = e.currentTarget;
-    const id = String(new FormData(form).get('userId') ?? '').trim();
-    void run({ action: 'request_chat', userId: id }, 'Chat request sent. The recipient must accept before you can message.').then(ok => { if (ok) form.reset(); });
   };
 
   const deliver = async (t: Target, content: { body: string; mediaId: string | null; clientId: string }) => {
@@ -1048,15 +1041,10 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
           <div><b>No association chats yet</b><p>Join a community to chat here.</p></div>
         </div>}
       </section>
-      <details className="mp-start-chat">
-        <summary>Start a private conversation</summary>
-        <p>Use a member’s account ID. They must accept your request.</p>
-        <form className="mp-request-form" onSubmit={request}>
-          <label>Member account ID<input name="userId" required pattern="[a-fA-F0-9-]{36}" maxLength={36}/></label>
-          <button type="submit" className="primary-button" disabled={busy}>Request private chat</button>
-        </form>
-        <p className="mp-share-id">Your account ID: <span className="account-share-id">{user.id}</span></p>
-      </details>
+      <section className="mp-section">
+        <h3 className="mp-section-title"><UserRound size={16} aria-hidden="true"/> Find members</h3>
+        <UserSearch user={user} onOpenProfile={onOpenProfile} onMessageSuccess={() => void refreshInbox(undefined, { forceFull: true })} />
+      </section>
     </>}
     {dialogNode}
   </section>;

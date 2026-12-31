@@ -9,7 +9,7 @@ posts, applications, purchases or payouts.
 - Apply script: `scripts/qa-seed.mjs` (owner-run, Management API, `--apply`
   guard required).
 - Regression test: `scripts/test-qa-seed.mjs` (`deno task test:qa-seed`, also
-  part of `deno task test` and CI). It runs all 34 migrations in embedded
+  part of `deno task test` and CI). It runs all 35 migrations in embedded
   PostgreSQL, applies the seed twice against a fixture QA account and asserts
   idempotency plus per-screen content.
 

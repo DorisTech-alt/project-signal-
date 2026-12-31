@@ -22,7 +22,8 @@ let installed=false,recorded=false,writes=0,granted=false,
  earlyAccessInstalled=false,earlyAccessRecorded=false,earlyAccessPartial=false,badEarlyAccessGrants=false,
  avatarInstalled=false,avatarRecorded=false,avatarPartial=false,
  officialWelcomeInstalled=false,officialWelcomeRecorded=false,officialWelcomePartial=false,
- cryptoInterestInstalled=false,cryptoInterestRecorded=false,cryptoInterestPartial=false,badCryptoInterestGrants=false;
+ cryptoInterestInstalled=false,cryptoInterestRecorded=false,cryptoInterestPartial=false,badCryptoInterestGrants=false,
+ userSearchInstalled=false,userSearchRecorded=false,userSearchPartial=false,badUserSearchGrants=false;
 const appliedVersions=[];
 const queryFn=async sql=>{
  if(sql.startsWith('select version'))return [
@@ -47,7 +48,8 @@ const queryFn=async sql=>{
   ...(earlyAccessRecorded?[{version:'20261225010000',name:'early_access_waitlist'}]:[]),
   ...(avatarRecorded?[{version:'20261226020000',name:'profile_avatar_storage'}]:[]),
   ...(officialWelcomeRecorded?[{version:'20261227010000',name:'official_welcome_post'}]:[]),
-  ...(cryptoInterestRecorded?[{version:'20261228010000',name:'crypto_interest_requests'}]:[])
+  ...(cryptoInterestRecorded?[{version:'20261228010000',name:'crypto_interest_requests'}]:[]),
+  ...(userSearchRecorded?[{version:'20261230010000',name:'user_search'}]:[])
  ];
  if(sql.includes(' as device_installed'))return [{device_installed:deviceInstalled,device_action:deviceInstalled,device_policy:deviceInstalled}];
  if(sql.includes(' as trust_read'))return [{trust_read:false,trust_write:false,ungated_tables:0}];
@@ -115,6 +117,8 @@ const queryFn=async sql=>{
  }
  if(sql.includes(' as interest_table'))return [{interest_table:cryptoInterestInstalled||cryptoInterestPartial,register_action:cryptoInterestInstalled,status_action:cryptoInterestInstalled,device_gate:cryptoInterestInstalled}];
  if(sql.includes(' as crypto_browser_table'))return [{crypto_browser_table:badCryptoInterestGrants,crypto_browser_register:false,crypto_browser_status:false,crypto_anon_register:false,crypto_service_register:true}];
+ if(sql.includes(' as search_rpc'))return [{search_rpc:userSearchInstalled||userSearchPartial,search_rate_limit:userSearchInstalled}];
+ if(sql.includes(' as search_browser_rpc'))return [{search_browser_rpc:true,search_anon_rpc:badUserSearchGrants,search_service_rpc:true}];
  if(sql.includes(' as browser_location'))return [{browser_location:badProfileGrants,browser_save:false,browser_save_expanded:false,browser_avatar:false,browser_photo_path:false,browser_avatar_path:false}];
  if(sql.startsWith('select has_table'))return [{browser_chat:granted,browser_notices:false,browser_tokens:false,browser_rpc:false}];
  assert.ok(sql.startsWith('begin;'));
@@ -143,6 +147,7 @@ const queryFn=async sql=>{
  else if(sql.includes("values('20261226020000'")){assert.ok(sql.includes("'profile_avatar_storage'")&&sql.includes('profile-photos')&&sql.includes('save_profile_avatar')&&sql.includes('avatar_url'));avatarInstalled=true;avatarRecorded=true;}
  else if(sql.includes("values('20261227010000'")){assert.ok(sql.includes("'official_welcome_post'")&&sql.includes('official_welcome_feed')&&sql.includes('5f000000-0000-4000-8000-000000000002')&&sql.includes('5f000000-0000-4000-8000-000000000001'));officialWelcomeInstalled=true;officialWelcomeRecorded=true;}
  else if(sql.includes("values('20261228010000'")){assert.ok(sql.includes("'crypto_interest_requests'")&&sql.includes('create table public.crypto_interest_requests')&&sql.includes('register_crypto_interest')&&sql.includes('get_crypto_interest_status'));cryptoInterestInstalled=true;cryptoInterestRecorded=true;}
+ else if(sql.includes("values('20261230010000'")){assert.ok(sql.includes("'user_search'")&&sql.includes('search_users')&&sql.includes('product:search_users'));userSearchInstalled=true;userSearchRecorded=true;}
  else{installed=true;recorded=true;}
  return [];
 };
@@ -150,7 +155,7 @@ const args={token:'fixture-token',projectRef:'gnzjjlwkzouppyrmxtoq',queryFn,read
 await assert.rejects(prepareBackend(args),/pending/);
 assert.equal(writes,0);
 assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
-assert.equal(writes,21);
+assert.equal(writes,22);
 assert.deepEqual(appliedVersions,[
  '20261019032619','20261019090623',
  '20261104040507','20261104040517',
@@ -158,21 +163,21 @@ assert.deepEqual(appliedVersions,[
  '20261221010000','20261222010000',
  '20261222170000','20261222190000',
  '20261223010000',
- '20261224010000','20261224020000','20261224030000','20261224040000','20261224050000','20261225010000','20261226010000','20261226020000','20261227010000','20261228010000'
-],'Pending migrations must be applied in filename version order, with profile expansion before social interactions, benefactor types, profile avatar storage, the official welcome post and crypto interest requests last.');
+ '20261224010000','20261224020000','20261224030000','20261224040000','20261224050000','20261225010000','20261226010000','20261226020000','20261227010000','20261228010000','20261230010000'
+],'Pending migrations must be applied in filename version order, with profile expansion before social interactions, benefactor types, profile avatar storage, the official welcome post, crypto interest requests and user search last.');
 await prepareBackend({...args,apply:true});
-assert.equal(writes,21);
+assert.equal(writes,22);
 timestampedSocialHistory=true;
 await prepareBackend(args);
-assert.equal(writes,21);
+assert.equal(writes,22);
 timestampedSocialHistory=false;
 timestampedStudentHistory=true;
 await prepareBackend(args);
-assert.equal(writes,21);
+assert.equal(writes,22);
 timestampedStudentHistory=false;
 socialRecorded=false;
 await assert.rejects(prepareBackend({...args,apply:true}),/Social objects exist without a matching migration record.*posts=true.*device_gate=true.*Related migration history: 20261219120000:social_post_photos/);
-assert.equal(writes,21);
+assert.equal(writes,22);
 socialRecorded=true;
 badStudentGrants=true;await assert.rejects(prepareBackend(args),/Unexpected institution directory/);badStudentGrants=false;
 badSponsorGrants=true;await assert.rejects(prepareBackend(args),/Unexpected browser access to sponsor/);badSponsorGrants=false;
@@ -185,7 +190,7 @@ sponsorExpansionRecorded=false;sponsorExpansionPartial=true;await assert.rejects
 earlyAccessPartial=true;earlyAccessRecorded=false;await assert.rejects(prepareBackend({...args,apply:true}),/Early access waitlist objects exist without a matching migration record/);earlyAccessPartial=false;earlyAccessRecorded=true;
 kycCorrectionPartial=true;kycCorrectionRecorded=false;await assert.rejects(prepareBackend({...args,apply:true}),/KYC correction objects exist without a matching migration record/);kycCorrectionPartial=false;kycCorrectionRecorded=true;
 notificationPartial=true;notificationRecorded=false;await assert.rejects(prepareBackend({...args,apply:true}),/Notification category objects exist without a matching migration record/);notificationPartial=false;notificationRecorded=true;
-assert.equal(writes,21);
+assert.equal(writes,22);
 kycCorrectionInstalled=false;await assert.rejects(prepareBackend(args),/KYC document correction migration history exists/);kycCorrectionInstalled=true;
 notificationInstalled=false;await assert.rejects(prepareBackend(args),/Notification category migration history exists/);notificationInstalled=true;
 badProfileGrants=true;await assert.rejects(prepareBackend(args),/Unexpected browser access to private profile/);badProfileGrants=false;
@@ -194,64 +199,75 @@ badKycGrants=true;await assert.rejects(prepareBackend(args),/Unexpected KYC corr
 badNotificationGrants=true;await assert.rejects(prepareBackend(args),/Unexpected notification category grants/);badNotificationGrants=false;
 sponsorExpansionInstalled=false;sponsorExpansionRecorded=false;
 await assert.rejects(prepareBackend(args),/Sponsor Portal expansion migration is pending/);
-assert.equal(writes,21);
-assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
 assert.equal(writes,22);
+assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
+assert.equal(writes,23);
 assert.equal(appliedVersions.at(-1),'20261224050000');
 await prepareBackend(args);
-assert.equal(writes,22);
+assert.equal(writes,23);
 earlyAccessInstalled=false;earlyAccessRecorded=false;
 await assert.rejects(prepareBackend(args),/Early access waitlist migration is pending/);
-assert.equal(writes,22);
-assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
 assert.equal(writes,23);
+assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
+assert.equal(writes,24);
 assert.equal(appliedVersions.at(-1),'20261225010000');
 await prepareBackend(args);
-assert.equal(writes,23);
+assert.equal(writes,24);
 typesInstalled=typesRecorded=false;
 await assert.rejects(prepareBackend(args),/Sponsor benefactor types migration is pending/);
 typesPartial=true;
 await assert.rejects(prepareBackend({...args,apply:true}),/Unrecorded sponsor benefactor/);
 typesPartial=false;
-assert.equal(writes,23);
-await prepareBackend({...args,apply:true});
 assert.equal(writes,24);
+await prepareBackend({...args,apply:true});
+assert.equal(writes,25);
 avatarInstalled=false;avatarRecorded=false;
 await assert.rejects(prepareBackend(args),/Profile avatar storage migration is pending/);
-assert.equal(writes,24);
+assert.equal(writes,25);
 avatarPartial=true;
 await assert.rejects(prepareBackend({...args,apply:true}),/Profile avatar storage objects exist without a matching migration record/);
 avatarPartial=false;
-assert.equal(writes,24);
-assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
 assert.equal(writes,25);
+assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
+assert.equal(writes,26);
 assert.equal(appliedVersions.at(-1),'20261226020000');
 await prepareBackend(args);
-assert.equal(writes,25);
+assert.equal(writes,26);
 officialWelcomeInstalled=false;officialWelcomeRecorded=false;
 await assert.rejects(prepareBackend(args),/Official welcome post migration is pending/);
-assert.equal(writes,25);
+assert.equal(writes,26);
 officialWelcomePartial=true;
 await assert.rejects(prepareBackend({...args,apply:true}),/Official welcome post objects exist without a matching migration record/);
 officialWelcomePartial=false;
-assert.equal(writes,25);
-assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
 assert.equal(writes,26);
+assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
+assert.equal(writes,27);
 assert.equal(appliedVersions.at(-1),'20261227010000');
 await prepareBackend(args);
-assert.equal(writes,26);
+assert.equal(writes,27);
 cryptoInterestInstalled=false;cryptoInterestRecorded=false;
 await assert.rejects(prepareBackend(args),/Crypto interest migration is pending/);
-assert.equal(writes,26);
+assert.equal(writes,27);
 cryptoInterestPartial=true;
 await assert.rejects(prepareBackend({...args,apply:true}),/Crypto interest objects exist without a matching migration record/);
 cryptoInterestPartial=false;
-assert.equal(writes,26);
-assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
 assert.equal(writes,27);
+assert.deepEqual(await prepareBackend({...args,apply:true}),{ready:true});
+assert.equal(writes,28);
 assert.equal(appliedVersions.at(-1),'20261228010000');
 await prepareBackend(args);
-assert.equal(writes,27);
+assert.equal(writes,28);
+userSearchInstalled=false;userSearchRecorded=false;
+await assert.rejects(prepareBackend(args),/User search migration is pending/);
+assert.equal(writes,28);
+userSearchPartial=true;
+await assert.rejects(prepareBackend({...args,apply:true}),/User search objects exist without a matching migration record/);
+userSearchPartial=false;
+userSearchInstalled=true;userSearchRecorded=true;
+badUserSearchGrants=true;
+await assert.rejects(prepareBackend(args),/Unexpected user search access grants/);
+badUserSearchGrants=false;
+assert.equal(writes,28);
 badTypes=true;
 await assert.rejects(prepareBackend(args),/Unsafe sponsor profile grants/);
 badTypes=false;
@@ -262,4 +278,4 @@ recorded=true;granted=true;await assert.rejects(prepareBackend(args),/Unexpected
 await assert.rejects(prepareBackend({...args,queryFn:async()=>[]}),/foundation migrations/);
 granted=false;
 assert.deepEqual(await prepareBackend({...args,projectRef:'https://gnzjjlwkzouppyrmxtoq.supabase.co'}),{ready:true});
-console.log('Backend deployment guard checks passed: KYC document correction, notification category channels, sponsor portal, sponsor expansion, early access waitlist, profile avatar storage, official welcome post and crypto interest request migrations apply transactionally once in version order, reruns skip schema, partial schemas and unsafe directory/student/KYC/notification/profile/social/sponsor/early-access/avatar/official-welcome/crypto-interest grants are rejected, and existing backend guards remain enforced. API responses are fixtures.');
+console.log('Backend deployment guard checks passed: KYC document correction, notification category channels, sponsor portal, sponsor expansion, early access waitlist, profile avatar storage, official welcome post, crypto interest request and user search migrations apply transactionally once in version order, reruns skip schema, partial schemas and unsafe directory/student/KYC/notification/profile/social/sponsor/early-access/avatar/official-welcome/crypto-interest/user-search grants are rejected, and existing backend guards remain enforced. API responses are fixtures.');

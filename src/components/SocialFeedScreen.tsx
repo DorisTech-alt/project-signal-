@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { User } from '@supabase/supabase-js';
 import { Share } from '@capacitor/share';
-import { ArrowLeft, BadgeCheck, Ban, Bookmark, Flag, Heart, MessageCircle, MoreHorizontal, RefreshCw, Send, Share2, Store, UserCheck, UserPlus, Users, X } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Ban, Bookmark, Flag, Heart, MessageCircle, MoreHorizontal, RefreshCw, Search, Send, Share2, Store, UserCheck, UserPlus, Users, X } from 'lucide-react';
 import '../styles/social.css';
 import ExpandableBio from './ExpandableBio';
 import { submitReport, type ReportReasonCode } from '../services/reportApi';
@@ -11,6 +11,7 @@ import { supabase } from '../lib/supabase';
 import PrivatePhoto from './PrivatePhoto';
 import SponsoredFeedCard from './SponsoredFeedCard';
 import EarlySupporterBadge from './EarlySupporterBadge';
+import UserSearch from './UserSearch';
 import OfficialWelcomeArt from './OfficialWelcomeArt';
 import { isOfficialWelcomePost } from '../lib/officialWelcome';
 import { memberSince } from '../lib/relativeTime';
@@ -45,8 +46,8 @@ const postReportChoices: { value: PostReportChoice; label: string }[] = [
 const postReportCodes: Record<PostReportChoice, ReportReasonCode> = {
  spam: 'spam', harassment: 'harassment', impersonation: 'privacy', scam: 'safety', misleading: 'misleading_terms', inappropriate: 'other', other: 'other',
 };
-type SocialFeedScreenProps = { user: User | null; noticeTarget?: { type: 'profile' | 'post'; id: string } | null; onAccount: () => void };
-export default function SocialFeedScreen({ user, noticeTarget = null, onAccount }: SocialFeedScreenProps) {
+type SocialFeedScreenProps = { user: User | null; noticeTarget?: { type: 'profile' | 'post'; id: string } | null; onAccount: () => void; onOpenProfile?: (userId: string) => void };
+export default function SocialFeedScreen({ user, noticeTarget = null, onAccount, onOpenProfile }: SocialFeedScreenProps) {
  const [posts,setPosts]=useState<SocialPost[]>([]);
  const [profile,setProfile]=useState<SocialProfile|null>(null);
  const [selectedProfile,setSelectedProfile]=useState('');
@@ -72,6 +73,7 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
  const [followingFeed,setFollowingFeed]=useState(false);
  const [offline,setOffline]=useState(!navigator.onLine);
  const [menuOpen,setMenuOpen]=useState('');
+ const [searchOpen,setSearchOpen]=useState(false);
  const [postError,setPostError]=useState<{postId:string;text:string}|null>(null);
  const [reportPostId,setReportPostId]=useState('');
  const [reportReason,setReportReason]=useState<PostReportChoice>('other');
@@ -411,10 +413,12 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount 
   {!selectedProfile&&<div className="social-toolbar">
    <div className="social-feed-tabs"><button type="button" className={!followingFeed?'active':''} onClick={()=>setFollowingFeed(false)}>Discover</button><button type="button" className={followingFeed?'active':''} onClick={()=>setFollowingFeed(true)}>Following</button></div>
    <div className="social-toolbar-actions">
+    <button type="button" className="icon-button" aria-label="Search members" title="Search members" aria-expanded={searchOpen} onClick={()=>setSearchOpen(open=>!open)}><Search size={17}/></button>
     <button type="button" className="icon-button" aria-label="Refresh social feed" title="Refresh social feed" disabled={loading||busy} onClick={()=>void load()}><RefreshCw size={17}/></button>
     <button type="button" className="outline-button" onClick={()=>setSelectedProfile(user.id)}>My profile</button>
    </div>
   </div>}
+  {searchOpen&&!selectedProfile&&<UserSearch user={user} onOpenProfile={userId=>{setSearchOpen(false);setSelectedProfile(userId);setConnectionKind('');onOpenProfile?.(userId);}}/>}
   {offline&&<div className="product-status-message error social-feedback" role="status">You're offline. Check your connection.<button type="button" className="text-button" disabled={loading||busy} onClick={()=>void load()}>Retry</button></div>}
   {error&&<div className="product-status-message error social-feedback" role="alert">{error}{!loading&&<button type="button" className="text-button" onClick={()=>void load()}>Retry</button>}</div>}
   {message&&<div className="product-status-message" role="status">{message}</div>}

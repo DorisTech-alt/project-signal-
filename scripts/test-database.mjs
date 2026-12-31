@@ -686,5 +686,95 @@ try {
   await equal(`select has_table_privilege('service_role','public.crypto_interest_requests','SELECT')::text`,'true','service role can read crypto interest requests');
   await equal(`select has_function_privilege('service_role','public.register_crypto_interest(uuid)','EXECUTE')::text`,'true','service role can register crypto interest');
   await equal(`select has_function_privilege('service_role','public.get_crypto_interest_status(uuid)','EXECUTE')::text`,'true','service role can read crypto interest status');
+  // Member search (Phase 2): privacy gating, blocks, badges, exclusions,
+  // active-caller enforcement, deterministic ordering and rate limiting.
+  const searchCaller='10000000-0000-4000-8000-000000000020';
+  const candA='10000000-0000-4000-8000-000000000021';
+  const candB='10000000-0000-4000-8000-000000000022';
+  const candBlocked='10000000-0000-4000-8000-000000000023';
+  const candSuspended='10000000-0000-4000-8000-000000000024';
+  const candBanned='10000000-0000-4000-8000-000000000025';
+  const candDeleted='10000000-0000-4000-8000-000000000026';
+  const candUnconfirmed='10000000-0000-4000-8000-000000000027';
+  const candAnon='10000000-0000-4000-8000-000000000028';
+  const candExact='10000000-0000-4000-8000-000000000029';
+  const candPartial='10000000-0000-4000-8000-000000000030';
+  const candPct='10000000-0000-4000-8000-000000000031';
+  const candCtrl='10000000-0000-4000-8000-000000000032';
+  await db.exec(`insert into auth.users(id,email,email_confirmed_at,deleted_at,banned_until,is_anonymous) values
+    ('${searchCaller}','search.caller@projectsignal.invalid',now(),null,null,false),
+    ('${candA}','cand.a@projectsignal.invalid',now(),null,null,false),
+    ('${candB}','cand.b@projectsignal.invalid',now(),null,null,false),
+    ('${candBlocked}','cand.blocked@projectsignal.invalid',now(),null,null,false),
+    ('${candSuspended}','cand.suspended@projectsignal.invalid',now(),null,null,false),
+    ('${candBanned}','cand.banned@projectsignal.invalid',now(),null,now()+interval '1 day',false),
+    ('${candDeleted}','cand.deleted@projectsignal.invalid',now(),now(),null,false),
+    ('${candUnconfirmed}','cand.unconfirmed@projectsignal.invalid',null,null,null,false),
+    ('${candAnon}','cand.anon@projectsignal.invalid',now(),null,null,true),
+    ('${candExact}','cand.exact@projectsignal.invalid',now(),null,null,false),
+    ('${candPartial}','cand.partial@projectsignal.invalid',now(),null,null,false),
+    ('${candPct}','cand.pct@projectsignal.invalid',now(),null,null,false),
+    ('${candCtrl}','cand.ctrl@projectsignal.invalid',now(),null,null,false);`);
+  await db.exec(`update public.profiles set display_name='Tunde Bakare',username='tunde_b',city='Ikeja',state_name='Lagos',visibility='{"city":"public","state_name":"public","photo":"community"}'::jsonb,adult_verified_at=now(),photo_object_path='${candA}/avatar.png' where id='${candA}';
+    update public.profiles set display_name='Amaka Obi',username='z_obe',city='Lekki',state_name='Lagos',visibility='{"city":"only_me","state_name":"only_me","photo":"only_me"}' where id='${candB}';
+    update public.profiles set display_name='Hidden Blocked',username='hidden_blocked' where id='${candBlocked}';
+    update public.profiles set display_name='Hidden Suspended',username='hidden_suspended' where id='${candSuspended}';
+    update public.profiles set display_name='Hidden Banned',username='hidden_banned' where id='${candBanned}';
+    update public.profiles set display_name='Hidden Deleted',username='hidden_deleted' where id='${candDeleted}';
+    update public.profiles set display_name='Hidden Unconfirmed',username='hidden_unconfirmed' where id='${candUnconfirmed}';
+    update public.profiles set display_name='Hidden Anonymous',username='hidden_anon' where id='${candAnon}';
+    update public.profiles set display_name='Exact Match Person',username='ada' where id='${candExact}';
+    update public.profiles set display_name='Partial Match Person',username='ada_extra' where id='${candPartial}';
+    update public.profiles set display_name='50% Deals Plaza',username='pct_deals' where id='${candPct}';
+    update public.profiles set display_name='50 Deals Plaza',username='ctrl_deals' where id='${candCtrl}';
+    update public.profiles set display_name='Self Test Caller',username='self_caller' where id='${searchCaller}';`);
+  await db.exec(`insert into public.profile_badges(user_id,badge_key) values('${candA}','early_supporter');
+    insert into public.student_profiles(user_id,institution_choice,student_verification_status) values('${candB}','none','approved');
+    insert into public.social_follows(follower_id,followed_id) values('${searchCaller}','${candA}'),('${candA}','${searchCaller}');
+    insert into public.user_blocks(blocker_id,blocked_id) values('${candBlocked}','${searchCaller}');
+    insert into public.account_restrictions(user_id,suspended,reason,reviewed_by) values('${candSuspended}',true,'Suspicious activity under review','${moderator}');`);
+  await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub','${searchCaller}',false);`);
+  await equal(`select (public.search_users('@TUNDE_B',20)->0->>'username')`,'tunde_b','@handle search matches case-insensitively after stripping the leading @');
+  await equal(`select (public.search_users('amaka',20)->0->>'display_name')`,'Amaka Obi','display-name search finds candidates without a username hit');
+  await equal(`select (public.search_users('tunde',20)->0->>'city')`,'Ikeja','public city is returned in search results');
+  await equal(`select (public.search_users('tunde',20)->0->>'state_name')`,'Lagos','public state is returned in search results');
+  await equal(`select ((public.search_users('amaka',20)->0->>'city') is null)::text`,'true','private city is hidden in search results');
+  await equal(`select ((public.search_users('amaka',20)->0->>'state_name') is null)::text`,'true','private state is hidden in search results');
+  await equal(`select (public.search_users('tunde',20)->0->>'verified')`,'true','adult-verified candidates report the verified badge');
+  await equal(`select (public.search_users('tunde',20)->0->>'early_supporter')`,'true','Early Supporter badge is reported from profile badges');
+  await equal(`select (public.search_users('tunde',20)->0->>'has_photo')::text`,'true','profile photo presence is reported without exposing a path');
+  await equal(`select (public.search_users('tunde',20)->0->>'photo_visible')::text`,'true','community-visible photo is marked visible');
+  await equal(`select (public.search_users('amaka',20)->0->>'verified')`,'false','candidates without adult verification report verified false');
+  await equal(`select (public.search_users('amaka',20)->0->>'student')`,'true','approved student verification is reported');
+  await equal(`select (public.search_users('amaka',20)->0->>'photo_visible')::text`,'false','private photo is not visible to other members');
+  await equal(`select (public.search_users('tunde',20)->0->>'is_following')`,'true','search reports whether the caller already follows the candidate');
+  await equal(`select (public.search_users('tunde',20)->0->>'follows_you')`,'true','search reports whether the candidate follows the caller');
+  await equal(`select jsonb_array_length(public.search_users('hidden',20))`,0,'blocked, suspended, banned, deleted, unconfirmed and anonymous candidates are all excluded');
+  await equal(`select jsonb_array_length(public.search_users('self_caller',20))`,0,'a member never appears in their own search results');
+  await equal(`select bool_or(jsonb_exists(r,'avatar_url') or jsonb_exists(r,'photo_object_path'))::text from jsonb_array_elements(public.search_users('tunde',20)) r`,'false','search results never expose raw avatar storage paths');
+  await equal(`select (public.search_users('ada',20)->0->>'username')`,'ada','exact username matches rank ahead of partial matches');
+  const adaOrder=await scalar(`select public.search_users('ada',20)::text`);
+  await equal(`select public.search_users('ada',20)::text`,adaOrder,'repeated searches return identical deterministic results');
+  await equal(`select jsonb_array_length(public.search_users('ada',1))`,1,'search honours a small result limit');
+  await equal(`select jsonb_array_length(public.search_users('ada',50))`,2,'search returns every match within the limit');
+  await equal(`select jsonb_array_length(public.search_users('50%',20))`,1,'LIKE wildcards in the query are escaped and matched literally');
+  await rejects(`select public.search_users('a',20)`,'22023','single-character searches are rejected');
+  await rejects(`select public.search_users('   ',20)`,'22023','blank searches are rejected');
+  await rejects(`select public.search_users('@',20)`,'22023','a lone @ is rejected after normalization');
+  await db.exec(`set role anon;`);
+  await rejects(`select public.search_users('tunde',20)`,'42501','anonymous callers cannot search members');
+  await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub','',false);`);
+  await rejects(`select public.search_users('tunde',20)`,'42501','callers without a verified identity cannot search members');
+  await db.exec(`select set_config('request.jwt.claim.sub','${candSuspended}',false);`);
+  await rejects(`select public.search_users('tunde',20)`,'42501','suspended callers cannot search members');
+  await db.exec(`select set_config('request.jwt.claim.sub','${candUnconfirmed}',false);`);
+  await rejects(`select public.search_users('tunde',20)`,'42501','unconfirmed callers cannot search members');
+  await db.exec(`select set_config('request.jwt.claim.sub','${searchCaller}',false);`);
+  await db.exec('reset role;');
+  await equal(`select count(*)::int from (select public.consume_api_limit('search-rate-fixture','product:search_users') as res from generate_series(1,121)) bucket where (bucket.res->>'allowed')::boolean`,120,'the dedicated search bucket allows its capacity then denies excess');
+  await equal(`select (public.consume_api_limit('search-rate-other','product:search_users')->>'allowed')::boolean`,true,'search rate buckets are isolated per subject');
+  await equal(`select has_function_privilege('authenticated','public.search_users(text,integer)','EXECUTE')::text`,'true','signed-in members can call the search RPC through the product API');
+  await equal(`select has_function_privilege('anon','public.search_users(text,integer)','EXECUTE')::text`,'false','anonymous callers have no search RPC grant');
+  await equal(`select has_function_privilege('service_role','public.search_users(text,integer)','EXECUTE')::text`,'true','service role can call the search RPC');
   console.log(`Database regression checks passed: ${checks}. Embedded PostgreSQL; Supabase Auth contract stubbed. Hosted integration and concurrent sessions require staging.`);
 } finally { await db.close(); }

@@ -26,7 +26,7 @@ try {
   for (const file of (await readdir(migrations)).filter(f => f.endsWith('.sql')).sort()) {
     await db.exec(await readFile(new URL(file, migrations), 'utf8'));
   }
-  console.log('Applied 34 migrations before QA seed.');
+  console.log('Applied 35 migrations before QA seed.');
 
   // The fixture QA account stands in for the email the seed script attaches to.
   await db.exec(`insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at) values('${qa}','qa.tester@projectsignal.invalid',jsonb_build_object('display_name','QA Tester'),now());
@@ -135,7 +135,7 @@ try {
   await equal(`select status from public.need_groups where id='7a000000-0000-4000-8000-000000000160'`, 'published', 'need groups stay published across re-runs');
   await equal(`select count(*)::int from public.app_notifications where user_id='${qa}' and read_at is null`, 2, 'unread state is stable across re-runs');
 
-  console.log(`QA seed checks passed: ${checks}. Embedded PostgreSQL; all 34 migrations and the idempotent QA seed ran unchanged. No hosted project or user data was touched.`);
+  console.log(`QA seed checks passed: ${checks}. Embedded PostgreSQL; all 35 migrations and the idempotent QA seed ran unchanged. No hosted project or user data was touched.`);
 } finally {
   await db.close();
 }

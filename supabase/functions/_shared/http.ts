@@ -65,7 +65,7 @@ export function getSupabaseClients(authorization: string) {
   return { caller, admin };
 }
 
-export async function authenticateRequest(req: Request): Promise<{ user: User; admin: SupabaseClient; roles: string[]; aal: string }> {
+export async function authenticateRequest(req: Request): Promise<{ user: User; admin: SupabaseClient; caller: SupabaseClient; roles: string[]; aal: string }> {
   const authorization = req.headers.get('Authorization');
   if (!authorization?.startsWith('Bearer ')) throw new HttpError(401, 'Sign in to continue.');
   const { caller, admin } = getSupabaseClients(authorization);
@@ -90,7 +90,7 @@ export async function authenticateRequest(req: Request): Promise<{ user: User; a
   } else if (!endpoint.startsWith('get-') && endpoint !== 'public-feed' && endpoint !== 'product-api') {
     await consumeLimit(admin, `user:${data.user.id}`, 'api:write');
   }
-  return { user: data.user, admin, roles, aal };
+  return { user: data.user, admin, caller, roles, aal };
 }
 
 export class HttpError extends Error {
