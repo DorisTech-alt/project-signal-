@@ -18,7 +18,42 @@
 .social-profile-main{justify-content:flex-start;flex-wrap:wrap;gap:10px}.social-profile-main>div:nth-child(2){flex:1}.social-profile-main h3{margin:0}.social-profile-main p{margin:3px 0;color:var(--muted);font-size:.82rem}
 /* The profile view stays compact: tighter card padding and stats divider. */
 .social-profile-card{padding:14px}.social-profile-details{margin:10px 0 0;padding:12px}.social-profile-stats{justify-content:flex-start;margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}.social-profile-stats button,.social-profile-stats>div{display:grid;text-align:left;gap:2px}.social-profile-stats strong{font-size:1.15rem}.social-profile-stats span{font-size:.78rem;color:var(--muted)}
-.social-connections{margin-top:14px;padding-top:14px;border-top:1px solid var(--border)}.social-connection{display:flex;align-items:center;gap:10px;width:100%;padding:9px 0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
+/* Dedicated Followers and Following destination. */
+.social-connections-page{display:grid;gap:calc(var(--radius) * 0.75);min-width:0;padding:calc(var(--radius) * 1);border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+.social-connections-header{display:grid;gap:calc(var(--radius) * 0.625);min-width:0}
+.social-connections-back{justify-self:start;min-height:calc(var(--radius) * 2.25);padding:0}
+.social-connections-heading{display:flex;align-items:baseline;justify-content:space-between;gap:calc(var(--radius) * 0.5);min-width:0}
+.social-connections-heading h2{margin:0;min-width:0;color:var(--ink);font-size:calc(var(--radius) * 1.125);line-height:1.25;font-weight:800;letter-spacing:-0.02em}
+.social-connections-heading span{flex:0 0 auto;color:var(--muted);font-size:calc(var(--radius) * 0.75);font-weight:700;white-space:nowrap}
+.social-connections-search{display:flex;align-items:center;gap:calc(var(--radius) * 0.375);min-width:0;padding:calc(var(--radius) * 0.3125) calc(var(--radius) * 0.625);border:1px solid var(--border);border-radius:calc(var(--radius) * 0.75);background:var(--bg);color:var(--muted)}
+.social-connections-search:focus-within{border-color:var(--teal)}
+.social-connections-search input{flex:1;min-width:0;min-height:calc(var(--radius) * 2);border:0;background:transparent;color:var(--ink);font:inherit;font-size:calc(var(--radius) * 0.8125);outline:none}
+.social-connections-search input::placeholder{color:var(--muted)}
+.social-connections-search .social-connections-search-clear{flex:0 0 auto;width:calc(var(--radius) * 1.75);height:calc(var(--radius) * 1.75);min-width:calc(var(--radius) * 1.75);min-height:calc(var(--radius) * 1.75);padding:0;border-radius:calc(var(--radius) * 0.5)}
+.social-connection-list{list-style:none;margin:0;padding:0;display:grid;gap:calc(var(--radius) * 0.5)}
+.social-connection-row{display:flex;align-items:center;gap:calc(var(--radius) * 0.5);min-width:0;padding:calc(var(--radius) * 0.625);border:1px solid var(--border);border-radius:calc(var(--radius) * 0.75);background:var(--surface)}
+.social-connection-main{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:calc(var(--radius) * 0.625);flex:1 1 auto;min-width:0;border:0;background:transparent;padding:0;color:inherit;text-align:left;cursor:pointer}
+.social-connection-avatar{width:calc(var(--radius) * 2.5);height:calc(var(--radius) * 2.5);border-radius:50%;display:grid;place-items:center;overflow:hidden;flex:none;background:var(--teal-soft);color:var(--teal-dark);font-size:calc(var(--radius) * 0.8125);font-weight:800;line-height:1}
+.social-connection-avatar img{display:block;width:100%;height:100%;object-fit:cover}
+.social-connection-copy{display:grid;gap:calc(var(--radius) * 0.125);min-width:0}
+.social-connection-name-row{display:flex;align-items:center;gap:calc(var(--radius) * 0.375);flex-wrap:wrap;min-width:0}
+.social-connection-name-row strong{min-width:0;color:var(--ink);font-size:calc(var(--radius) * 0.875);font-weight:750;overflow-wrap:anywhere}
+.social-connection-username,.social-connection-location{color:var(--muted);font-size:calc(var(--radius) * 0.72);overflow-wrap:anywhere}
+.social-connection-self{padding:calc(var(--radius) * 0.125) calc(var(--radius) * 0.375);border-radius:999px;background:var(--bg);color:var(--muted);font-size:calc(var(--radius) * 0.66);font-weight:700}
+.social-connection-follow{display:inline-flex;align-items:center;gap:calc(var(--radius) * 0.25);flex:0 0 auto;min-height:calc(var(--radius) * 2.25);padding:calc(var(--radius) * 0.375) calc(var(--radius) * 0.625);border:1px solid var(--teal);border-radius:calc(var(--radius) * 0.625);background:var(--surface);color:var(--teal-dark);font:inherit;font-size:calc(var(--radius) * 0.72);font-weight:750;white-space:nowrap;cursor:pointer}
+.social-connection-follow.is-following{border-color:var(--border);background:var(--bg);color:var(--muted)}
+.social-connection-follow:disabled{opacity:.55;cursor:not-allowed}
+.social-connection-follow:focus-visible,.social-connection-main:focus-visible,.social-connections-back:focus-visible,.social-connections-search .social-connections-search-clear:focus-visible{outline:2px solid var(--ux-focus);outline-offset:2px}
+.social-connections-state{display:grid;gap:calc(var(--radius) * 0.5);justify-items:start;padding:calc(var(--radius) * 0.75);border:1px dashed var(--border);border-radius:calc(var(--radius) * 0.75);background:var(--bg);color:var(--muted);font-size:calc(var(--radius) * 0.8125)}
+.social-connections-state p{margin:0}
+.social-connections-skeletons{display:grid;gap:calc(var(--radius) * 0.5)}
+.social-connection-skeleton{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:calc(var(--radius) * 0.625);padding:calc(var(--radius) * 0.625);border:1px solid var(--border);border-radius:calc(var(--radius) * 0.75);background:var(--surface)}
+.social-connection-skeleton-avatar{width:calc(var(--radius) * 2.5);height:calc(var(--radius) * 2.5);border-radius:50%;background:color-mix(in srgb,var(--ink) 8%,transparent);animation:social-state-pulse .8s ease-in-out infinite alternate}
+.social-connection-skeleton-lines{display:grid;gap:calc(var(--radius) * 0.375)}
+.social-connection-skeleton-lines span{display:block;height:calc(var(--radius) * 0.625);border-radius:999px;background:color-mix(in srgb,var(--ink) 8%,transparent);animation:social-state-pulse .8s ease-in-out infinite alternate}
+.social-connection-skeleton-lines span:last-child{width:60%}
+@media(max-width:600px){.social-connections-page{padding:calc(var(--radius) * 0.875)}.social-connection-row{align-items:flex-start;gap:calc(var(--radius) * 0.375);padding:calc(var(--radius) * 0.5)}.social-connection-follow{min-height:calc(var(--radius) * 2.125);padding:calc(var(--radius) * 0.3125) calc(var(--radius) * 0.5)}}
+@media(prefers-reduced-motion:reduce){.social-connection-skeleton-avatar,.social-connection-skeleton-lines span{animation:none!important}}
 @media(max-width:600px){.social-shell{gap:12px;padding-bottom:8px}.social-compose,.social-post-card,.social-profile-card{padding:14px}.social-compose-footer{align-items:stretch;flex-direction:column}.social-compose-tools{width:100%}.social-compose-footer .primary-button{width:100%;justify-content:center}.social-post-actions{flex-wrap:wrap}.social-comments form{flex-wrap:wrap}}
 
 /* One compact tab + actions row that still fits at 320px. */
@@ -36,7 +71,7 @@
 .social-post-card{position:relative;transition:border-color .2s ease;animation:social-card-enter .38s ease both}
 .social-post-card:nth-child(2){animation-delay:45ms}.social-post-card:nth-child(3){animation-delay:90ms}.social-post-card:nth-child(4){animation-delay:135ms}.social-post-card:nth-child(5){animation-delay:180ms}
 .social-post-card:hover{border-color:color-mix(in srgb,var(--teal) 32%,var(--border))}
-.social-author:focus-visible,.social-post-actions button:focus-visible,.social-profile-stats button:focus-visible,.social-feed-tabs button:focus-visible,.social-connection:focus-visible,.social-toolbar-actions button:focus-visible{outline:2px solid var(--ux-focus);outline-offset:2px}
+.social-author:focus-visible,.social-post-actions button:focus-visible,.social-profile-stats button:focus-visible,.social-feed-tabs button:focus-visible,.social-toolbar-actions button:focus-visible{outline:2px solid var(--ux-focus);outline-offset:2px}
 .social-compose{transition:border-color .2s ease}
 .social-compose:focus-within{border-color:color-mix(in srgb,var(--teal) 48%,var(--border))}
 .social-compose textarea:focus-visible,.social-comments input:focus-visible,.social-report-form select:focus-visible,.social-report-form textarea:focus-visible{outline:2px solid var(--ux-focus);outline-offset:2px}

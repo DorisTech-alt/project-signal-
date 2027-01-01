@@ -16,11 +16,10 @@ import OfficialWelcomeArt from './OfficialWelcomeArt';
 import { isOfficialWelcomePost } from '../lib/officialWelcome';
 import { memberSince } from '../lib/relativeTime';
 import { placeFeedAds, useFeedAds } from '../lib/feedAds';
-import { createSocialComment, deleteSocialPost, fetchOfficialWelcomePosts, fetchSocialComments, fetchSocialConnections, fetchSocialPosts, fetchSocialProfile, productAction, setSocialAuthorMute, setSocialPostHide, setSocialPostSave, updateSocialPost, type SocialComment, type SocialPost, type SocialProfile } from '../services/productApi';
-
-type Connection = { id:string; display_name:string };
+import { createSocialComment, deleteSocialPost, fetchOfficialWelcomePosts, fetchSocialComments, fetchSocialConnections, fetchSocialPosts, fetchSocialProfile, productAction, setSocialAuthorMute, setSocialPostHide, setSocialPostSave, updateSocialPost, type SocialComment, type SocialConnection, type SocialPost, type SocialProfile } from '../services/productApi';
 function relationshipLabel(value:string){return ({single:'Single',in_a_relationship:'In a relationship',engaged:'Engaged',married:'Married',prefer_not_to_say:'Prefer not to say'} as Record<string,string>)[value]??value;}
 function formatCount(value:number){return value<1000?String(value):`${(value/1000).toFixed(1)}k`;}
+function connectionLocation(person:SocialConnection){return person.location_label||[person.city,person.state_name].filter(Boolean).join(', ')||null;}
 function relativeTime(value:string){
  const date=new Date(value);
  if(Number.isNaN(date.getTime()))return '';
@@ -34,6 +33,13 @@ function relativeTime(value:string){
 }
 const reasonOptions=<><option value="privacy">Privacy concern</option><option value="misleading_terms">Misleading information</option><option value="harassment">Harassment</option><option value="safety">Safety concern</option><option value="spam">Spam</option><option value="other">Other</option></>;
 type PostReportChoice = 'spam' | 'harassment' | 'impersonation' | 'scam' | 'misleading' | 'inappropriate' | 'other';
+type ConnectionHistory = { profileId: string; kind: 'followers' | 'following' };
+function readConnectionHistory(): ConnectionHistory | null {
+ const state = window.history.state && typeof window.history.state === 'object' ? (window.history.state as { socialConnections?: unknown }).socialConnections : null;
+ if (!state || typeof state !== 'object') return null;
+ const { profileId, kind } = state as { profileId?: unknown; kind?: unknown };
+ return typeof profileId === 'string' && profileId && (kind === 'followers' || kind === 'following') ? { profileId, kind } : null;
+}
 const postReportChoices: { value: PostReportChoice; label: string }[] = [
  { value: 'spam', label: 'Spam' },
  { value: 'harassment', label: 'Harassment' },
@@ -51,8 +57,18 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
  const [posts,setPosts]=useState<SocialPost[]>([]);
  const [profile,setProfile]=useState<SocialProfile|null>(null);
  const [selectedProfile,setSelectedProfile]=useState('');
- const [connections,setConnections]=useState<Connection[]>([]);
+ const [connections,setConnections]=useState<SocialConnection[]>([]);
  const [connectionKind,setConnectionKind]=useState<'followers'|'following'|''>('');
+ const [connectionsState,setConnectionsState]=useState<'idle'|'loading'|'ready'|'error'>('idle');
+ const [connectionsError,setConnectionsError]=useState('');
+ const [connectionsRetry,setConnectionsRetry]=useState(0);
+ const [connectionSearch,setConnectionSearch]=useState('');
+ const [connectionBusyId,setConnectionBusyId]=useState('');
+ const [connectionActionError,setConnectionActionError]=useState('');
+ const connectionHistoryRef=useRef(false);
+ const connectionBackPendingRef=useRef(false);
+ const pendingConnectionProfileRef=useRef('');
+ const restoredConnectionRef=useRef<ConnectionHistory|null>(readConnectionHistory());
  const [comments,setComments]=useState<Record<string,SocialComment[]>>({});
  const [commentsLoading,setCommentsLoading]=useState(false);
  const [commentOpen,setCommentOpen]=useState('');
@@ -104,7 +120,13 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
   }catch{setError(!navigator.onLine?"You're offline. Check your connection.":"Couldn't load posts. Try again.");}
   finally{setLoading(false);}
  };
- useEffect(()=>{setPosts([]);setProfile(null);setSelectedProfile('');setComments({});setConnectionKind('');if(user)void load();else setLoading(false);},[user?.id,followingFeed]);
+ useEffect(()=>{setPosts([]);setProfile(null);setSelectedProfile('');setComments({});setConnectionKind('');setConnections([]);setConnectionsState('idle');setConnectionsError('');setConnectionSearch('');setConnectionActionError('');connectionHistoryRef.current=false;connectionBackPendingRef.current=false;pendingConnectionProfileRef.current='';if(user)void load();else setLoading(false);},[user?.id,followingFeed]);
+ useEffect(()=>{
+  const restored=restoredConnectionRef.current;
+  if(!user||!restored)return;
+  restoredConnectionRef.current=null;
+  setSelectedProfile(restored.profileId);setConnectionKind(restored.kind);connectionHistoryRef.current=true;
+ },[user?.id]);
  useEffect(()=>{if(!user)return;const online=()=>{if(!document.hidden)void load();};window.addEventListener('online',online);return()=>window.removeEventListener('online',online);},[user?.id,followingFeed]);
  useEffect(()=>{const update=()=>setOffline(!navigator.onLine);window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update);};},[]);
  // Guest read-only preview: the official welcome post is public, so it loads
@@ -175,13 +197,74 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
   return()=>{active=false;};
  },[selectedProfile]);
  useEffect(()=>{
-  if(!selectedProfile||!connectionKind){setConnections([]);return;}
+  if(!selectedProfile||!connectionKind){setConnections([]);setConnectionsState('idle');setConnectionsError('');setConnectionSearch('');setConnectionActionError('');return;}
   let active=true;
-  fetchSocialConnections(selectedProfile,connectionKind).then(value=>{if(active)setConnections(value);}).catch(e=>{if(active)setError(e instanceof Error?e.message:"Couldn't load connections. Try again.");});
+  setConnectionsState('loading');setConnectionsError('');
+  fetchSocialConnections(selectedProfile,connectionKind).then(value=>{
+   if(!active)return;
+   setConnections(Array.isArray(value)?value:[]);setConnectionsState('ready');
+  }).catch(e=>{
+   if(!active)return;
+   setConnections([]);setConnectionsState('error');
+   setConnectionsError(!navigator.onLine?"You're offline. Check your connection.":(e instanceof Error&&e.message?e.message:"Couldn't load connections. Try again."));
+  });
   return()=>{active=false;};
- },[selectedProfile,connectionKind]);
+ },[selectedProfile,connectionKind,connectionsRetry]);
+ // Followers and Following are history destinations so Android/system Back
+ // returns to the profile that opened them.
+ useEffect(()=>{
+  const onBack=(event:PopStateEvent)=>{
+   const state=event.state&&typeof event.state==='object'?(event.state as {socialConnections?:{profileId?:unknown;kind?:unknown}}).socialConnections:null;
+   if(state&&typeof state.profileId==='string'&&(state.kind==='followers'||state.kind==='following')){
+    setSelectedProfile(state.profileId);setConnectionKind(state.kind);
+    connectionHistoryRef.current=true;
+    connectionBackPendingRef.current=false;
+    pendingConnectionProfileRef.current='';
+   }else if(connectionKind||connectionBackPendingRef.current){
+    const target=pendingConnectionProfileRef.current;
+    pendingConnectionProfileRef.current='';
+    connectionBackPendingRef.current=false;
+    connectionHistoryRef.current=false;
+    setConnectionKind('');setConnectionSearch('');setConnectionActionError('');
+    if(target)setSelectedProfile(target);
+   }
+  };
+  window.addEventListener('popstate',onBack);
+  return()=>window.removeEventListener('popstate',onBack);
+ },[connectionKind]);
  const visiblePosts=useMemo(()=>posts.filter(post=>!selectedProfile||post.author_id===selectedProfile),[posts,selectedProfile]);
  const placements=useMemo(()=>placeFeedAds(visiblePosts,discoverAds),[visiblePosts,discoverAds]);
+ const openConnections=(kind:'followers'|'following')=>{
+  if(!selectedProfile)return;
+  setConnectionKind(kind);setConnectionSearch('');setConnectionActionError('');
+  const current:Record<string,unknown>=window.history.state&&typeof window.history.state==='object'?{...(window.history.state as Record<string,unknown>)}:{screen:'social'};
+  const next={...current,screen:'social',socialConnections:{profileId:selectedProfile,kind}};
+  const url=`${window.location.pathname}${window.location.search}#social`;
+  if(connectionHistoryRef.current&&current.socialConnections){window.history.replaceState(next,'',url);}
+  else{window.history.pushState(next,'',url);connectionHistoryRef.current=true;}
+  connectionBackPendingRef.current=false;
+  pendingConnectionProfileRef.current='';
+ };
+ const closeConnections=()=>{
+  if(connectionHistoryRef.current){
+   if(connectionBackPendingRef.current)return;
+   connectionBackPendingRef.current=true;
+   window.history.back();
+   return;
+  }
+  setConnectionKind('');setConnectionSearch('');setConnectionActionError('');
+ };
+ const openProfile=(userId:string)=>{
+  if(connectionHistoryRef.current){
+   pendingConnectionProfileRef.current=userId;
+   if(!connectionBackPendingRef.current){
+    connectionBackPendingRef.current=true;
+    window.history.back();
+   }
+   return;
+  }
+  setSelectedProfile(userId);setConnectionKind('');setConnectionSearch('');setConnectionActionError('');
+ };
  const submitPost=async(e:FormEvent)=>{
   e.preventDefault();if((!postDraft.trim()&&!postPhoto)||busy)return;
   setBusy(true);setError('');setMessage('');
@@ -338,6 +421,21 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
   catch(err){setError(err instanceof Error?err.message:"Couldn't update the follow. Try again.");}
   finally{setBusy(false);}
  };
+ const toggleConnectionFollow=async(person:SocialConnection)=>{
+  if(!user||connectionBusyId||offline)return;
+  const previous=Boolean(person.is_following);
+  setConnectionBusyId(person.id);setConnectionActionError('');
+  setConnections(rows=>rows.map(row=>row.id===person.id?{...row,is_following:!previous}:row));
+  try{
+   const result=await productAction<{data:{following:boolean}}>({action:'set_user_follow',userId:person.id,following:!previous});
+   const following=Boolean(result.data.following);
+   setConnections(rows=>rows.map(row=>row.id===person.id?{...row,is_following:following}:row));
+   if(selectedProfile===user.id&&following!==previous)setProfile(current=>current?{...current,following_count:Math.max(0,current.following_count+(following?1:-1))}:current);
+  }catch(err){
+   setConnections(rows=>rows.map(row=>row.id===person.id?{...row,is_following:previous}:row));
+   setConnectionActionError(err instanceof Error?err.message:"Couldn't update the follow. Try again.");
+  }finally{setConnectionBusyId('');}
+ };
  const renderPost=(post:SocialPost)=>{
   // The seeded official post is never owned by a signed-in member, so it must
   // never expose own-edit/delete controls; it keeps like/reply/share/save/report.
@@ -347,7 +445,7 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
    <div className="social-post-header">
     {isOfficial
      ?<div className="social-author"><span className="official-welcome-avatar" aria-hidden="true"><BadgeCheck size={18}/></span><span><strong>{post.author_name||'Project Goke Official'}</strong><small>{relativeTime(post.created_at)}</small></span><span className="official-welcome-badge">Official</span></div>
-     :<button className="social-author" onClick={()=>setSelectedProfile(post.author_id)}><span className="social-avatar">{(post.author_name||'P').slice(0,1).toUpperCase()}</span><span><strong>{post.author_name||'Project Goke member'}</strong><small>{relativeTime(post.created_at)}{post.edited_at?' · Edited':''}</small></span></button>}
+     :<button className="social-author" onClick={()=>openProfile(post.author_id)}><span className="social-avatar">{(post.author_name||'P').slice(0,1).toUpperCase()}</span><span><strong>{post.author_name||'Project Goke member'}</strong><small>{relativeTime(post.created_at)}{post.edited_at?' · Edited':''}</small></span></button>}
     <div className="social-post-menu-wrap">
      <button type="button" className="icon-button social-post-menu-button" aria-label="Post options" aria-expanded={menuOpen===post.id} onClick={()=>setMenuOpen(menuOpen===post.id?'':post.id)}><MoreHorizontal size={18}/></button>
      {menuOpen===post.id&&<div className="social-post-menu">
@@ -409,22 +507,63 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
  </section>;
  const sheetPost=commentOpen?posts.find(post=>post.id===commentOpen)??null:null;
  const sheetComments=sheetPost?comments[sheetPost.id]??[]:[];
+ const connectionTitle=connectionKind==='followers'?'Followers':'Following';
+ const connectionCount=connectionKind==='followers'?(profile?.followers_count??connections.length):(profile?.following_count??connections.length);
+ const connectionQuery=connectionSearch.trim().replace(/^@/,'').toLowerCase();
+ const filteredConnections=connections.filter(person=>{
+  if(!connectionQuery)return true;
+  return [person.display_name,person.username,connectionLocation(person)].filter(Boolean).join(' ').toLowerCase().includes(connectionQuery);
+ });
+ const connectionsView=connectionKind&&selectedProfile&&profile?<section className="social-connections-page" aria-label={connectionTitle}>
+  <header className="social-connections-header">
+   <button type="button" className="text-button social-connections-back" onClick={closeConnections}><ArrowLeft size={16} aria-hidden="true"/> Back to profile</button>
+   <div className="social-connections-heading">
+    <h2>{connectionTitle}</h2>
+    <span>{connectionCount} {connectionKind==='followers'?(connectionCount===1?'follower':'followers'):'following'}</span>
+   </div>
+   <div className="social-connections-search">
+    <Search size={16} aria-hidden="true"/>
+    <input type="search" aria-label={`Search ${connectionKind}`} placeholder="Search by name or @username" value={connectionSearch} maxLength={80} autoComplete="off" onChange={e=>setConnectionSearch(e.target.value)}/>
+    {connectionSearch&&<button type="button" className="icon-button social-connections-search-clear" aria-label="Clear search" onClick={()=>setConnectionSearch('')}><X size={14} aria-hidden="true"/></button>}
+   </div>
+  </header>
+  {offline&&connectionsState!=='error'&&<div className="product-status-message error social-feedback" role="status">You're offline. Check your connection.<button type="button" className="text-button" onClick={()=>setConnectionsRetry(value=>value+1)}>Retry</button></div>}
+  {connectionActionError&&<p className="social-post-inline-error" role="alert">{connectionActionError}</p>}
+  {connectionsState==='loading'&&<div className="social-connections-skeletons" role="status" aria-label={`Loading ${connectionKind}`}>{[0,1,2].map(index=><div className="social-connection-skeleton" key={index} aria-hidden="true"><span className="social-connection-skeleton-avatar"/><span className="social-connection-skeleton-lines"><span/><span/></span></div>)}</div>}
+  {connectionsState==='error'&&<div className="social-connections-state" role="alert"><p>{connectionsError}</p><button type="button" className="text-button" onClick={()=>setConnectionsRetry(value=>value+1)}>Try again</button></div>}
+  {connectionsState==='ready'&&(filteredConnections.length?<ul className="social-connection-list">{filteredConnections.map(person=>{
+   const location=connectionLocation(person);
+   return <li className="social-connection-row" key={person.id}>
+    <button type="button" className="social-connection-main" onClick={()=>openProfile(person.id)}>
+     <span className="social-connection-avatar">{person.photo_url?<img src={person.photo_url} alt=""/>:(person.display_name||'P').slice(0,1).toUpperCase()}</span>
+     <span className="social-connection-copy">
+      <span className="social-connection-name-row"><strong>{person.display_name||'Project Goke member'}</strong>{person.early_supporter===true&&<EarlySupporterBadge compact/>}{person.id===user.id&&<span className="social-connection-self">You</span>}</span>
+      {person.username&&<span className="social-connection-username">@{person.username}</span>}
+      {location&&<span className="social-connection-location">{location}</span>}
+     </span>
+    </button>
+    {person.id!==user.id&&<button type="button" className={person.is_following?'social-connection-follow is-following':'social-connection-follow'} disabled={connectionBusyId===person.id||offline} onClick={()=>void toggleConnectionFollow(person)}>{person.is_following?<><UserCheck size={15} aria-hidden="true"/> Following</>:<><UserPlus size={15} aria-hidden="true"/> Follow</>}</button>}
+   </li>;
+  })}</ul>
+   :<div className="social-connections-state" role="status"><p>{connectionQuery?'No people match your search.':connectionKind==='followers'?'No followers to show yet.':'Not following anyone yet.'}</p>{connectionQuery&&<button type="button" className="text-button" onClick={()=>setConnectionSearch('')}>Show all</button>}</div>)}
+ </section>:null;
  return <section className="social-shell">
   {!selectedProfile&&<div className="social-toolbar">
    <div className="social-feed-tabs"><button type="button" className={!followingFeed?'active':''} onClick={()=>setFollowingFeed(false)}>Discover</button><button type="button" className={followingFeed?'active':''} onClick={()=>setFollowingFeed(true)}>Following</button></div>
    <div className="social-toolbar-actions">
     <button type="button" className="icon-button" aria-label="Search members" title="Search members" aria-expanded={searchOpen} onClick={()=>setSearchOpen(open=>!open)}><Search size={17}/></button>
     <button type="button" className="icon-button" aria-label="Refresh social feed" title="Refresh social feed" disabled={loading||busy} onClick={()=>void load()}><RefreshCw size={17}/></button>
-    <button type="button" className="outline-button" onClick={()=>setSelectedProfile(user.id)}>My profile</button>
+    <button type="button" className="outline-button" onClick={()=>openProfile(user.id)}>My profile</button>
    </div>
   </div>}
-  {searchOpen&&!selectedProfile&&<UserSearch user={user} onOpenProfile={userId=>{setSearchOpen(false);setSelectedProfile(userId);setConnectionKind('');onOpenProfile?.(userId);}}/>}
-  {offline&&<div className="product-status-message error social-feedback" role="status">You're offline. Check your connection.<button type="button" className="text-button" disabled={loading||busy} onClick={()=>void load()}>Retry</button></div>}
+  {searchOpen&&!selectedProfile&&<UserSearch user={user} onOpenProfile={userId=>{setSearchOpen(false);openProfile(userId);onOpenProfile?.(userId);}}/>}
+  {offline&&!connectionKind&&<div className="product-status-message error social-feedback" role="status">You're offline. Check your connection.<button type="button" className="text-button" disabled={loading||busy} onClick={()=>void load()}>Retry</button></div>}
   {error&&<div className="product-status-message error social-feedback" role="alert">{error}{!loading&&<button type="button" className="text-button" onClick={()=>void load()}>Retry</button>}</div>}
   {message&&<div className="product-status-message" role="status">{message}</div>}
-  {!adultVerified&&<div className="social-notice">Verify your account to post, like, reply or follow.</div>}
+  {!adultVerified&&!connectionKind&&<div className="social-notice">Verify your account to post, like, reply or follow.</div>}
+  {connectionsView??<>
   {selectedProfile&&profile&&<section className="social-profile-card">
-   <button className="text-button" onClick={()=>{setSelectedProfile('');setConnectionKind('');}}><ArrowLeft size={16}/> Back to feed</button>
+   <button className="text-button" onClick={()=>{setSelectedProfile('');setConnectionKind('');setConnectionSearch('');setConnectionActionError('');}}><ArrowLeft size={16}/> Back to feed</button>
    <div className="social-profile-main">
     <div className="social-avatar">{profile.photo_url?<img src={profile.photo_url} alt=""/>:(profile.display_name||'P').slice(0,1).toUpperCase()}</div>
     <div className="social-profile-copy">
@@ -453,12 +592,12 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
    </form>}
    {(profile.bio||profile.school_attended||profile.relationship_status)&&<dl className="social-profile-details">{profile.bio&&<div><dt>About</dt><dd><ExpandableBio text={profile.bio} moreLabel="See more" /></dd></div>}{profile.school_attended&&<div><dt>School attended</dt><dd>{profile.school_attended}</dd></div>}{profile.relationship_status&&<div><dt>Relationship status</dt><dd>{relationshipLabel(profile.relationship_status)}</dd></div>}</dl>}
    {profile.businesses?.length>0&&<section className="social-business-profile" aria-label="Approved business listings"><div className="social-business-heading"><Store size={17}/><div><h4>Business profile</h4><p>Approved services offered by this member</p></div></div><div className="social-business-listings">{profile.businesses.map(listing=><article className="social-business-listing" key={listing.id}><div className="social-business-listing-top"><h5>{listing.business_name}</h5><span>{listing.category_key}</span></div><p className="social-business-area">{listing.broad_area}</p><p>{listing.description}</p>{listing.price_note&&<small>Pricing: {listing.price_note}</small>}</article>)}</div></section>}
-   <div className="social-profile-stats"><button onClick={()=>setConnectionKind('followers')}><strong>{profile.followers_count}</strong><span>Followers</span></button><button onClick={()=>setConnectionKind('following')}><strong>{profile.following_count}</strong><span>Following</span></button><div><strong>{profile.posts_count}</strong><span>Posts</span></div></div>
-   {connectionKind&&<div className="social-connections"><div className="social-section-heading"><h4>{connectionKind==='followers'?'Followers':'Following'}</h4><button className="text-button" onClick={()=>setConnectionKind('')}>Close</button></div>{connections.length?connections.map(person=><button key={person.id} className="social-connection" onClick={()=>{setConnectionKind('');setSelectedProfile(person.id);}}><span className="social-avatar small">{(person.display_name||'P').slice(0,1).toUpperCase()}</span>{person.display_name||'Project Goke member'}</button>):<p>No {connectionKind} to show yet.</p>}</div>}
+   <div className="social-profile-stats"><button type="button" onClick={()=>openConnections('followers')}><strong>{profile.followers_count}</strong><span>Followers</span></button><button type="button" onClick={()=>openConnections('following')}><strong>{profile.following_count}</strong><span>Following</span></button><div><strong>{profile.posts_count}</strong><span>Posts</span></div></div>
   </section>}
   {!selectedProfile&&<details className="social-compose"><summary>Share an update</summary><form className="social-compose-form" onSubmit={submitPost}><textarea id="social-post-body" aria-label="Share an update" value={postDraft} onChange={e=>setPostDraft(e.target.value)} maxLength={2400} placeholder="Share something useful with the Project Goke community…" disabled={!adultVerified||busy}/><div className="social-compose-footer"><div className="social-compose-tools"><button type="button" className="outline-button" disabled={!adultVerified||busy} onClick={()=>photoInput.current?.click()}>Add photo</button><input ref={photoInput} id="social-post-photo" type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={!adultVerified||busy} onChange={e=>{const file=e.target.files?.[0];if(!file){setPostPhoto(null);return;}if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size<1||file.size>2097152){setError('Choose a JPEG, PNG or WebP photo up to 2 MB.');e.target.value='';setPostPhoto(null);return;}setError('');setPostPhoto(file);}}/>{postPhoto&&<span className="social-photo-ready">{postPhoto.name} <button type="button" className="text-button" onClick={()=>{setPostPhoto(null);if(photoInput.current)photoInput.current.value='';}}>Remove</button></span>}</div>{postDraft.length>=2200&&<span className="social-character-note">{postDraft.length}/2400 characters</span>}<button className="primary-button" type="submit" disabled={!adultVerified||busy||(!postDraft.trim()&&!postPhoto)}><Send size={16}/>{busy?'Publishing…':'Publish post'}</button></div></form></details>}
   {loading?<div className="social-feed" role="status" aria-label="Loading posts">{[0,1,2].map(index=><div className="social-post-card social-skeleton" key={index} aria-hidden="true"><div className="social-skeleton-avatar"/><div className="social-skeleton-lines"><span/><span/></div><div className="social-skeleton-actions"><span/><span/><span/></div></div>)}</div>:!visiblePosts.length?<div className="social-state" role="status"><Users size={22}/><h3>{selectedProfile?'No posts yet':followingFeed?'No posts from people you follow yet':'No posts to show.'}</h3>{!selectedProfile&&(followingFeed?<button type="button" className="text-button" onClick={()=>setFollowingFeed(false)}>Explore Discover</button>:<button type="button" className="text-button" disabled={loading||busy} onClick={()=>void load()}>Refresh</button>)}</div>:<div className="social-feed">{placements.map(entry=>entry.type==='item'?renderPost(entry.item):<SponsoredFeedCard key={entry.key} ad={entry.ad}/>)}</div>}
   {!loading&&visiblePosts.length>0&&<p className="social-feed-end">You’re all caught up.</p>}
+  </>}
   {sheetPost&&createPortal(<div className="social-sheet-backdrop" onClick={()=>setCommentOpen('')}>
    <section className="social-sheet" role="dialog" aria-modal="true" aria-label="Replies" onClick={event=>event.stopPropagation()}>
     <header className="social-sheet-header">

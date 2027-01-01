@@ -16,7 +16,8 @@ export const fetchSocialPosts = (followingOnly=false) => list<SocialPost>(follow
 export const fetchOfficialWelcomePosts = () => list<SocialPost>('official_welcome_feed','id,author_id,author_name,author_handle,body,media_id,created_at,edited_at,like_count,comment_count,liked_by_me,saved_by_me',10);
 export async function fetchSocialProfile(userId:string):Promise<SocialProfile>{const result=await productAction<{data:SocialProfile}>({action:'get_social_profile',userId});return result.data;}
 export async function fetchSocialComments(postId:string):Promise<SocialComment[]>{const result=await productAction<{data:SocialComment[]}>({action:'get_social_comments',postId});return Array.isArray(result?.data)?result.data:[];}
-export async function fetchSocialConnections(userId:string,kind:'followers'|'following'){const result=await productAction<{data:{id:string;display_name:string}[]}>({action:'get_social_connections',userId,kind});return result.data??[];}
+export type SocialConnection = { id:string; display_name:string|null; username?:string|null; city?:string|null; state_name?:string|null; location_label?:string|null; photo_url?:string|null; early_supporter?:boolean; is_following:boolean };
+export async function fetchSocialConnections(userId:string,kind:'followers'|'following'):Promise<SocialConnection[]> { const result=await productAction<{data:SocialConnection[]}>({action:'get_social_connections',userId,kind}); return Array.isArray(result?.data)?result.data:[]; }
 export type UserSearchResult = { id:string; display_name:string|null; username:string|null; city:string|null; state_name:string|null; verified:boolean; student:boolean; early_supporter:boolean; has_photo:boolean; photo_visible:boolean; is_following:boolean; follows_you:boolean; photo_url?:string|null };
 export async function searchUsers(query:string,limit=20):Promise<UserSearchResult[]> {
  const result=await productAction<{data?:UserSearchResult[]}>({action:'search_users',query,limit});

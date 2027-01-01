@@ -1035,10 +1035,47 @@ async function handleProductRequest(req: Request): Promise<Response> {
       if (blocks.error) throw new Error('Connection visibility could not be checked.');
       const hidden = new Set((blocks.data ?? []).map((x: any) => x.blocker_id === user.id ? x.blocked_id : x.blocker_id));
       const visibleIds = ids.filter((id: string) => !hidden.has(id));
-      const profileRows = visibleIds.length ? await caller.from('profiles').select('id,display_name').in('id', visibleIds) : { data: [], error: null };
-      if (profileRows.error) throw new Error('Connection profiles could not be loaded.');
-      const names = new Map((profileRows.data ?? []).map((x: any) => [x.id, x.display_name]));
-      return jsonResponse({ data: visibleIds.map((id: string) => ({ id, display_name: names.get(id) ?? 'Project Goke member' })) }, 200, req);
+      if (!visibleIds.length) return jsonResponse({ data: [] }, 200, req);
+      const [{ data: profileRows, error: profileRowsError }, { data: badgeRows, error: badgeError }, { data: followRows, error: followError }] = await Promise.all([
+        admin.from('profiles').select('id,display_name,username,city,state_name,visibility,photo_object_path,avatar_url').in('id', visibleIds),
+        admin.from('profile_badges').select('user_id').in('user_id', visibleIds).eq('badge_key', 'early_supporter'),
+        caller.from('social_follows').select('followed_id').eq('follower_id', user.id).in('followed_id', visibleIds),
+      ]);
+      if (profileRowsError) throw new Error('Connection profiles could not be loaded.');
+      if (badgeError) throw new Error('Connection badges could not be loaded.');
+      if (followError) throw new Error('Connection follow state could not be loaded.');
+      const profilesById = new Map((profileRows ?? []).map((row: any) => [row.id, row]));
+      const earlySupporters = new Set((badgeRows ?? []).map((row: any) => row.user_id));
+      const following = new Set((followRows ?? []).map((row: any) => row.followed_id));
+      const connections = await Promise.all(visibleIds.map(async (id: string) => {
+        const profile = profilesById.get(id);
+        const visibility = profile?.visibility && typeof profile.visibility === 'object' ? profile.visibility as Record<string, string> : {};
+        const canSee = (key: string) => Boolean(profile) && (id === user.id || visibility[key] === 'public' || visibility[key] === 'community');
+        const city = canSee('city') ? profile?.city : null;
+        const stateName = canSee('state_name') ? profile?.state_name : null;
+        let photoUrl: string | null = null;
+        if (canSee('photo')) {
+          if (profile?.avatar_url) {
+            const signed = await admin.storage.from('profile-photos').createSignedUrl(profile.avatar_url, 120);
+            if (!signed.error) photoUrl = signed.data.signedUrl;
+          } else if (profile?.photo_object_path) {
+            const signed = await admin.storage.from('app-photos').createSignedUrl(profile.photo_object_path, 120);
+            if (!signed.error) photoUrl = signed.data.signedUrl;
+          }
+        }
+        return {
+          id,
+          display_name: profile?.display_name || 'Project Goke member',
+          username: profile?.username ?? null,
+          city,
+          state_name: stateName,
+          location_label: city || stateName ? [city, stateName].filter(Boolean).join(', ') : null,
+          photo_url: photoUrl,
+          early_supporter: earlySupporters.has(id),
+          is_following: following.has(id),
+        };
+      }));
+      return jsonResponse({ data: connections }, 200, req);
     }
 
     if (action === 'get_sponsor_workspace') {
