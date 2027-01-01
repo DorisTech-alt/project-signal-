@@ -63,6 +63,8 @@ try {
   // ---- Services -----------------------------------------------------------
   await equal(`select count(*)::int from public.service_listing_feed where id::text like '7a000000%'`, 4, 'four approved sample listings are feed-readable');
   await equal(`select count(distinct category_key)::int from public.service_listings where id::text like '7a000000%'`, 3, 'sample listings span distinct categories');
+  await equal(`select count(*)::int from public.service_listings where id::text like '7a000000%' and description like 'QA sample listing.%'`, 0, 'service listings never expose QA sample copy');
+  await equal(`select count(*)::int from public.service_listing_feed where id::text like '7a000000%' and description like 'QA sample listing.%'`, 0, 'feed listings never expose QA sample copy');
 
   // ---- Earn ----------------------------------------------------------------
   await equal(`select count(*)::int from public.funded_campaign_feed where id::text like '7a000000%'`, 3, 'three published funded tasks are feed-readable');

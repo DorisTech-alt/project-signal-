@@ -152,19 +152,19 @@ insert into public.service_listings(id,owner_id,business_name,category_key,descr
 values
  ('7a000000-0000-4000-8000-000000000110',
   '7a000000-0000-4000-8000-000000000010','SharpFade Barbering','Personal services',
-  'QA sample listing. Clean, sharp fades and haircut appointments seven days a week at Ikeja. Sanitised tools, flexible evening slots and student discounts on weekdays.',
+  'Clean, sharp fades and haircut appointments seven days a week at Ikeja. Sanitised tools, flexible evening slots and student discounts on weekdays.',
   'Ikeja, Lagos','From ₦3,500 per cut','approved','7a000000-0000-4000-8000-000000000032',now()-interval '12 days',now()-interval '14 days',now()-interval '12 days'),
  ('7a000000-0000-4000-8000-000000000111',
   '7a000000-0000-4000-8000-000000000011','Ikeja Quick Fixes Phone Repair','Technology',
-  'QA sample listing. Screen replacement, battery service and software repairs with honest pricing. Most screens fixed within the hour at the Allen Avenue workshop, with a 30-day workmanship warranty.',
+  'Screen replacement, battery service and software repairs with honest pricing. Most screens fixed within the hour at the Allen Avenue workshop, with a 30-day workmanship warranty.',
   'Allen Avenue, Ikeja','From ₦15,000 screen replacement','approved','7a000000-0000-4000-8000-000000000032',now()-interval '10 days',now()-interval '12 days',now()-interval '10 days'),
  ('7a000000-0000-4000-8000-000000000112',
   '7a000000-0000-4000-8000-000000000012','SpeedyRide Dispatch & Deliveries','Transport',
-  'QA sample listing. Same-day dispatch riders and parcel delivery around Surulere, Yaba and Ebute Metta. Careful handling, phone updates at pickup and delivery, and event-day bulk support.',
+  'Same-day dispatch riders and parcel delivery around Surulere, Yaba and Ebute Metta. Careful handling, phone updates at pickup and delivery, and event-day bulk support.',
   'Surulere, Lagos','From ₦1,200 within Surulere','approved','7a000000-0000-4000-8000-000000000032',now()-interval '8 days',now()-interval '9 days',now()-interval '8 days'),
  ('7a000000-0000-4000-8000-000000000113',
   '7a000000-0000-4000-8000-000000000013','Amaka''s Wig Boutique','Personal services',
-  'QA sample listing. Quality wigs, wig installation and hair styling at Bodija, Ibadan. Honest care instructions, lace fronts, glueless options and ready-to-wear units for events and everyday style.',
+  'Quality wigs, wig installation and hair styling at Bodija, Ibadan. Honest care instructions, lace fronts, glueless options and ready-to-wear units for events and everyday style.',
   'Bodija, Ibadan','From ₦8,000 ready-to-wear','approved','7a000000-0000-4000-8000-000000000032',now()-interval '6 days',now()-interval '7 days',now()-interval '6 days')
 on conflict (id) do update set description=excluded.description,price_note=excluded.price_note,status=excluded.status,created_at=excluded.created_at,updated_at=excluded.updated_at;
 
