@@ -125,7 +125,7 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
   const restored=restoredConnectionRef.current;
   if(!user||!restored)return;
   restoredConnectionRef.current=null;
-  setSelectedProfile(restored.profileId);setConnectionKind(restored.kind);connectionHistoryRef.current=true;
+  setSelectedProfile(restored.profileId);setConnectionKind(restored.kind);setConnectionsState('loading');connectionHistoryRef.current=true;
  },[user?.id]);
  useEffect(()=>{if(!user)return;const online=()=>{if(!document.hidden)void load();};window.addEventListener('online',online);return()=>window.removeEventListener('online',online);},[user?.id,followingFeed]);
  useEffect(()=>{const update=()=>setOffline(!navigator.onLine);window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update);};},[]);
@@ -237,6 +237,7 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
  const openConnections=(kind:'followers'|'following')=>{
   if(!selectedProfile)return;
   setConnectionKind(kind);setConnectionSearch('');setConnectionActionError('');
+  setConnections([]);setConnectionsState('loading');setConnectionsError('');
   const current:Record<string,unknown>=window.history.state&&typeof window.history.state==='object'?{...(window.history.state as Record<string,unknown>)}:{screen:'social'};
   const next={...current,screen:'social',socialConnections:{profileId:selectedProfile,kind}};
   const url=`${window.location.pathname}${window.location.search}#social`;
@@ -529,7 +530,7 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
   </header>
   {offline&&connectionsState!=='error'&&<div className="product-status-message error social-feedback" role="status">You're offline. Check your connection.<button type="button" className="text-button" onClick={()=>setConnectionsRetry(value=>value+1)}>Retry</button></div>}
   {connectionActionError&&<p className="social-post-inline-error" role="alert">{connectionActionError}</p>}
-  {connectionsState==='loading'&&<div className="social-connections-skeletons" role="status" aria-label={`Loading ${connectionKind}`}>{[0,1,2].map(index=><div className="social-connection-skeleton" key={index} aria-hidden="true"><span className="social-connection-skeleton-avatar"/><span className="social-connection-skeleton-lines"><span/><span/></span></div>)}</div>}
+  {(connectionsState==='loading'||connectionsState==='idle')&&<div className="social-connections-skeletons" role="status" aria-label={`Loading ${connectionKind}`}>{[0,1,2].map(index=><div className="social-connection-skeleton" key={index} aria-hidden="true"><span className="social-connection-skeleton-avatar"/><span className="social-connection-skeleton-lines"><span/><span/></span></div>)}</div>}
   {connectionsState==='error'&&<div className="social-connections-state" role="alert"><p>{connectionsError}</p><button type="button" className="text-button" onClick={()=>setConnectionsRetry(value=>value+1)}>Try again</button></div>}
   {connectionsState==='ready'&&(filteredConnections.length?<ul className="social-connection-list">{filteredConnections.map(person=>{
    const location=connectionLocation(person);
