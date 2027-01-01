@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import type { User } from '@supabase/supabase-js';
 import { createPortal } from 'react-dom';
 import {
-  ArrowLeft, Ban, Bell, BellOff, BookOpen, ChevronRight, Flag, ImagePlus, Info, LogOut,
+  ArrowLeft, Ban, Bell, BellOff, BookOpen, ChevronRight, Flag, ImagePlus, Info, LoaderCircle, LogOut,
   MessageCircle, MoreVertical, RefreshCw, Send, UserRound, UsersRound, WifiOff, X,
 } from 'lucide-react';
 import { fetchCommunities, fetchMyMemberships, productAction, type Community, type CommunityMembership } from '../services/productApi';
@@ -136,6 +136,8 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [body, setBody] = useState('');
   const [mediaId, setMediaId] = useState('');
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoPreview, setPhotoPreview] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -174,10 +176,17 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
   const menuRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const photoPreviewRef = useRef('');
 
   const readStorageKey = user ? `signal:chat-read:${user.id}` : '';
   const targetKey = target ? (target.threadId ?? target.communityId ?? '') : '';
   const isMuted = Boolean(targetKey && mutedIds.has(targetKey));
+
+  const clearPhotoSelection = () => {
+    if (photoPreviewRef.current) { URL.revokeObjectURL(photoPreviewRef.current); photoPreviewRef.current = ''; }
+    setPhotoPreview('');
+    setMediaId('');
+  };
 
   const refreshInbox = async (cursor?: ChatThread, options: { forceFull?: boolean; background?: boolean } = {}) => {
     const uid = user?.id;
@@ -425,6 +434,8 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
     targetRef.current = null;
     setTarget(null);
     setOutgoing(null);
+    clearPhotoSelection();
+    setPhotoBusy(false);
     setMessages([]);
     threadCache.current = [];
     setConversationReady(false);
@@ -460,7 +471,8 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
     olderAvailableRef.current = false;
     setTarget(next); setMessages([]); setConversationReady(false);
     setOlderAvailable(false); setOlderBusy(false);
-    setBody(''); setMediaId(''); setError(''); setErrorRetry(null); setNote('');
+    setBody(''); clearPhotoSelection(); setError(''); setErrorRetry(null); setNote('');
+    setPhotoBusy(false);
     setOutgoing(null); setMenuOpen(false); setDialog(null); setDialogError('');
     draft.current = null;
     void hydrateAndSyncTarget(next, identity);
@@ -518,7 +530,7 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
       return;
     }
     setOutgoing(null);
-    setBody(''); setMediaId(''); draft.current = null;
+    setBody(''); clearPhotoSelection(); draft.current = null;
     feedback('success');
     const active = targetRef.current;
     if (active && active.threadId === t.threadId && active.communityId === t.communityId) {
@@ -553,16 +565,21 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
 
   const photo = async (file?: File) => {
     if (!file || !target || lock.current) return;
-    lock.current = true; setBusy(true); setError(''); setErrorRetry(null); setNote('Preparing photo…');
+    lock.current = true; setBusy(true); setPhotoBusy(true); setError(''); setErrorRetry(null); setNote('');
+    if (photoPreviewRef.current) URL.revokeObjectURL(photoPreviewRef.current);
+    const preview = URL.createObjectURL(file);
+    photoPreviewRef.current = preview; setPhotoPreview(preview);
     try {
       const destination = target.threadId ? { threadId: target.threadId } : { communityId: target.communityId };
       setMediaId(await uploadAppPhoto(file, { purpose: 'chat', ...destination }));
       setNote('Photo ready. Send it with your message.');
     } catch (e) {
+      clearPhotoSelection();
       setNote('');
       setError(e instanceof Error ? e.message : 'Photo upload failed.');
       setErrorRetry(null);
     } finally {
+      setPhotoBusy(false);
       lock.current = false; setBusy(false);
     }
   };
@@ -806,6 +823,10 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
     return () => { document.body.style.overflow = previousOverflow; window.removeEventListener('keydown', onKey); };
   }, [dialog, dialogBusy]);
 
+  useEffect(() => () => {
+    if (photoPreviewRef.current) URL.revokeObjectURL(photoPreviewRef.current);
+  }, []);
+
   useEffect(() => {
     const element = textareaRef.current;
     if (!element) return;
@@ -957,7 +978,7 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
           {target.kind === 'private' ? <>
             <button type="button" role="menuitem" onClick={openProfile}><UserRound size={16}/> View profile</button>
             <button type="button" role="menuitem" onClick={toggleMute}>{isMuted ? <Bell size={16}/> : <BellOff size={16}/>} {isMuted ? 'Unmute' : 'Mute'}</button>
-            <button type="button" role="menuitem" onClick={() => openDialog({ kind: 'confirm', action: 'block', title: 'Block this member?', message: 'They will no longer be able to message you, and this chat will close.', confirmLabel: 'Block member' })}><Ban size={16}/> Block</button>
+            <button type="button" role="menuitem" onClick={() => openDialog({ kind: 'confirm', action: 'block', title: 'Block this member?', message: 'They will no longer be able to message you, and this chat will close.', confirmLabel: 'Block member' })}><Ban size={16}/> Block member</button>
             <button type="button" role="menuitem" onClick={() => openReportDialog('chat')}><Flag size={16}/> Report</button>
             <button type="button" role="menuitem" onClick={() => openDialog({ kind: 'confirm', action: 'close', title: 'Close this chat?', message: 'You will no longer be able to send messages in this conversation.', confirmLabel: 'Close chat' })}><LogOut size={16}/> Close chat</button>
           </> : <>
@@ -998,12 +1019,14 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
       {target.writable ? <form className="mp-composer" onSubmit={e => void send(e)}>
         <textarea ref={textareaRef} className="mp-composer-input" aria-label="Message" value={body} onChange={e => setBody(e.target.value)} maxLength={2000} rows={1} disabled={busy} placeholder="Write a message"/>
         <div className="mp-composer-actions">
-          <label className="mp-photo-picker" title={mediaId ? 'Replace photo' : 'Attach photo'}>
-            <ImagePlus size={19} aria-hidden="true"/>
-            <span className="mp-sr-only">{mediaId ? 'Replace photo' : 'Attach photo'}</span>
+          <label className={`mp-photo-picker${photoBusy ? ' mp-photo-picker-busy' : ''}`} title={photoBusy ? 'Uploading photo' : mediaId ? 'Replace photo' : 'Attach photo'}>
+            {photoBusy ? <LoaderCircle size={19} className="mp-spinner" aria-hidden="true"/> : <ImagePlus size={19} aria-hidden="true"/>}
+            <span className="mp-sr-only">{photoBusy ? 'Uploading photo' : mediaId ? 'Replace photo' : 'Attach photo'}</span>
             <input aria-label="Attach chat photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; void photo(file); }}/>
           </label>
-          {mediaId && <button type="button" className="text-button mp-remove-photo" disabled={busy} onClick={() => setMediaId('')}>Remove photo</button>}
+          {photoBusy && <span className="mp-sr-only" role="status">Uploading photo…</span>}
+          {photoPreview && !photoBusy && <span className="mp-photo-preview" aria-hidden="true"><img src={photoPreview} alt=""/></span>}
+          {mediaId && <button type="button" className="text-button mp-remove-photo" disabled={busy} onClick={() => { clearPhotoSelection(); setNote(''); }}>Remove photo</button>}
           <button type="submit" className="mp-send" disabled={busy || (!body.trim() && !mediaId)}><Send size={16} aria-hidden="true"/><span>Send message</span></button>
         </div>
       </form> : <p className="mp-readonly" role="note">You can read this chat but can't post.</p>}
@@ -1043,7 +1066,7 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
       </section>
       <section className="mp-section">
         <h3 className="mp-section-title"><UserRound size={16} aria-hidden="true"/> Find members</h3>
-        <UserSearch user={user} onOpenProfile={onOpenProfile} onMessageSuccess={() => void refreshInbox(undefined, { forceFull: true })} />
+        <UserSearch user={user} onOpenProfile={onOpenProfile} onOpenThread={thread => { openThread(thread); void refreshInbox(undefined, { forceFull: true }); }} onMessageSuccess={() => void refreshInbox(undefined, { forceFull: true })} />
       </section>
     </>}
     {dialogNode}

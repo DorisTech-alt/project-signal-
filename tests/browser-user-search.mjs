@@ -26,6 +26,7 @@ try {
   ];
   let offline = false;
   let searchMode = 'results';
+  let requestStatus = 'requested';
   const searchCalls = [];
   const productCalls = [];
   const requestCalls = [];
@@ -68,7 +69,8 @@ try {
     else if (url.pathname.includes('/rest/v1/')) data = [];
     else if (url.pathname.endsWith('/messaging-api')) {
       if (body.action === 'inbox') data = { data: { threads: [], blockedPeerIds: [], syncedAt: new Date().toISOString(), delta: false } };
-      else if (body.action === 'request_chat') { requestCalls.push(body); data = { data: { id: '60000000-0000-4000-8000-000000000009', requester_id: user.id, recipient_id: body.userId, status: 'requested', updated_at: new Date().toISOString() } }; }
+      else if (body.action === 'request_chat') { requestCalls.push(body); data = { data: { id: '60000000-0000-4000-8000-000000000009', requester_id: user.id, recipient_id: body.userId, status: requestStatus, updated_at: new Date().toISOString() } }; }
+      else if (body.action === 'messages') data = { data: [] };
       else data = { data: { saved: true } };
     }
     await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
@@ -81,9 +83,10 @@ try {
   await page.getByRole('heading', { name: 'Settings & privacy', exact: true }).waitFor();
   await page.locator('#boot-splash').waitFor({ state: 'detached', timeout: 10000 });
   await navigateTo(page, 'Messages');
-  const input = page.getByPlaceholder('Search by name or @username');
+  const input = page.getByPlaceholder('Search people by name or @username');
   await input.waitFor();
-  assert.equal(await input.getAttribute('aria-label'), 'Search by name or @username', 'The member search input is labelled for assistive technology');
+  assert.equal(await input.getAttribute('aria-label'), 'Search people by name or @username', 'The member search input is labelled for assistive technology');
+  assert.equal(await page.getByText('Your account ID:', { exact: false }).count(), 0, 'Messages never shows a raw account-ID form');
 
   const searchFor = async query => {
     await input.fill('');
@@ -145,7 +148,22 @@ try {
   offline = false;
   await page.evaluate(() => { window.__searchOffline = false; window.dispatchEvent(new Event('online')); });
 
+  // Message opens an existing accepted conversation instead of sending another request.
+  requestStatus = 'accepted';
+  await page.locator('.user-search-row').filter({ hasText: 'Ada Okafor' }).getByRole('button', { name: 'Message', exact: true }).click();
+  await page.getByRole('heading', { name: 'Ada Okafor', exact: true }).waitFor();
+  assert.equal(requestCalls.length, 2, 'Message reuses the chat request endpoint');
+  assert.equal(requestCalls[1].userId, peerA, 'the accepted chat opens for the selected member');
+  assert.equal(await page.getByRole('button', { name: 'Back to conversations', exact: true }).count(), 1, 'An accepted thread opens the chat with a back control');
+  await page.getByRole('button', { name: 'Chat options', exact: true }).click();
+  assert.equal(await page.getByRole('menuitem', { name: 'Block member', exact: true }).count(), 1, 'The private chat menu labels the block action for people');
+  await page.getByRole('button', { name: 'Chat options', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to conversations', exact: true }).click();
+  requestStatus = 'requested';
+
   // View profile opens the member's public Social profile.
+  await input.waitFor();
+  await searchFor('ada');
   await page.locator('.user-search-row').filter({ hasText: 'Ada Okafor' }).getByRole('button', { name: 'View profile', exact: true }).click();
   await page.getByRole('button', { name: 'Back to feed', exact: true }).waitFor();
   assert.equal(await page.getByRole('heading', { name: 'Ada Okafor', exact: true }).count() >= 1, true, 'View profile opens the public profile');

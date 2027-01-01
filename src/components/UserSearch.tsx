@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { BadgeCheck, GraduationCap, MessageCircle, Search, UserCheck, UserPlus, X } from 'lucide-react';
 import { productAction, searchUsers, type UserSearchResult } from '../services/productApi';
-import { messagingAction } from '../services/messagingApi';
+import { messagingAction, type ChatThread } from '../services/messagingApi';
 import { cacheDelete, cacheGet, cacheList, cacheSet, SEARCH_CACHE_TTL_MS } from '../lib/offlineCache';
 import EarlySupporterBadge from './EarlySupporterBadge';
 import { feedback } from '../lib/feedback';
@@ -17,6 +17,7 @@ type UserSearchProps = {
   user: User | null;
   onOpenProfile?: (userId: string) => void;
   onMessageSuccess?: (userId: string) => void;
+  onOpenThread?: (thread: ChatThread) => void;
 };
 
 function normalize(value: string): string {
@@ -32,7 +33,7 @@ function initials(displayName: string | null | undefined, username: string | nul
   return (first + second).toUpperCase() || first.toUpperCase() || 'M';
 }
 
-export default function UserSearch({ user, onOpenProfile, onMessageSuccess }: UserSearchProps) {
+export default function UserSearch({ user, onOpenProfile, onMessageSuccess, onOpenThread }: UserSearchProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<UserSearchResult[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
@@ -134,9 +135,13 @@ export default function UserSearch({ user, onOpenProfile, onMessageSuccess }: Us
     if (!user || busyId) return;
     setBusyId(row.id); setActionError(''); setActionNote('');
     try {
-      await messagingAction({ action: 'request_chat', userId: row.id });
-      setActionNote('Chat request sent. They must accept before you can message.');
+      const thread = await messagingAction<ChatThread>({ action: 'request_chat', userId: row.id });
       feedback('success');
+      if (thread?.id && thread.status === 'accepted' && onOpenThread) {
+        onOpenThread({ ...thread, peer_id: row.id, display_name: row.display_name || 'Project Goke member', avatar_url: row.photo_url ?? null });
+        return;
+      }
+      setActionNote('Chat request sent. They must accept before you can message.');
       onMessageSuccess?.(row.id);
     } catch (e) {
       setActionError(e instanceof Error ? e.message : "Couldn't send the request. Try again.");
@@ -155,8 +160,8 @@ export default function UserSearch({ user, onOpenProfile, onMessageSuccess }: Us
         <input
           type="search"
           className="user-search-input"
-          placeholder="Search by name or @username"
-          aria-label="Search by name or @username"
+          placeholder="Search people by name or @username"
+          aria-label="Search people by name or @username"
           value={query}
           maxLength={80}
           autoComplete="off"
