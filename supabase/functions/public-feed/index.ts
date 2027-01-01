@@ -49,6 +49,28 @@ async function enrichCommunityPosts(admin: any, rows: unknown) {
   });
 }
 
+
+async function enrichCommunityDirectory(admin: any, rows: unknown) {
+  const communities = Array.isArray(rows) ? rows : [];
+  if (!communities.length) return communities;
+  const ids = communities.map((community: any) => community?.id).filter((id: unknown): id is string => typeof id === 'string');
+  const counts = new Map<string, number>();
+  if (ids.length) {
+    try {
+      const result = await admin.from('community_memberships').select('community_id').in('community_id', ids).eq('status', 'active');
+      if (!result?.error) {
+        for (const row of Array.isArray(result?.data) ? result.data : []) {
+          if (typeof row?.community_id === 'string') counts.set(row.community_id, (counts.get(row.community_id) ?? 0) + 1);
+        }
+      }
+    } catch { /* Member counts are optional enrichment. */ }
+  }
+  return communities.map((community: any) => ({
+    ...community,
+    member_count: typeof community?.id === 'string' && counts.has(community.id) ? counts.get(community.id)! : null,
+  }));
+}
+
 async function blockedPeerIds(admin: any, userId: string) {
   const ids = new Set<string>();
   try {
@@ -129,7 +151,9 @@ Deno.serve(async (req: Request) => {
     }
     const { data, error } = await admin.rpc('read_app_feed', { p_feed:body.feed,p_user_id:userId,p_limit:limit });
     if (error) throw new HttpError(error.code === '42501' ? 403 : 400, 'This feed is unavailable or requires sign-in.');
-    const enriched = body.feed === 'community_post_feed' && Array.isArray(data) ? await enrichCommunityPosts(admin, data) : data;
+    let enriched = data;
+    if (body.feed === 'community_post_feed' && Array.isArray(data)) enriched = await enrichCommunityPosts(admin, data);
+    else if (body.feed === 'community_directory' && Array.isArray(data)) enriched = await enrichCommunityDirectory(admin, data);
     return jsonResponse({ data:enriched },200,req);
   } catch(error) { return handleError(error,req); }
 });

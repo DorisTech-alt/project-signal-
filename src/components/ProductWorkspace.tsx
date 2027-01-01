@@ -931,7 +931,7 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
     <CryptoComingSoon user={user} onBackToEarn={() => onArea('earn')} onAccount={onAccount} />
   </div>;
 
-  return <div className="product-area-layout">
+  return <div className="product-area-layout" data-area={area}>
     <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} topic={area}/>
     {area === 'services' || area === 'communities'
       ? <div className="product-area-compact-help"><button type="button" className="text-button" onClick={() => setHelpOpen(true)}><CircleHelp size={16}/> Help</button></div>
@@ -997,6 +997,7 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
                   <span className="cg-badge">{selectedCommunity.category_key}</span>
                   <span className="cg-badge">{selectedCommunity.access_type === 'open' ? 'Open community' : 'Work-verified group'}</span>
                   <span className="cg-badge">{activeCommunityMembership?.status === 'muted' ? 'Posting restricted' : 'Member'}</span>
+                  {typeof selectedCommunity.member_count === 'number' && <span className="cg-badge">{selectedCommunity.member_count.toLocaleString()} {selectedCommunity.member_count === 1 ? 'member' : 'members'}</span>}
                 </div>
               </div>
               <div className="cg-menu-wrap" data-community-menu-root>
@@ -1058,7 +1059,7 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
                 <div className="cg-info-copy"><b>{selectedCommunity.name}</b><span className="cg-badge">{selectedCommunity.category_key}</span></div>
               </div>
               <p className="cg-dialog-copy">{selectedCommunity.description}</p>
-              <div className="cg-badges"><span className="cg-badge">{selectedCommunity.access_type === 'open' ? 'Open community' : 'Work-verified group'}</span><span className="cg-badge">{activeCommunityMembership?.status === 'muted' ? 'Posting restricted' : 'Member'}</span></div>
+              <div className="cg-badges"><span className="cg-badge">{selectedCommunity.access_type === 'open' ? 'Open community' : 'Work-verified group'}</span><span className="cg-badge">{activeCommunityMembership?.status === 'muted' ? 'Posting restricted' : 'Member'}</span>{typeof selectedCommunity.member_count === 'number' && <span className="cg-badge">{selectedCommunity.member_count.toLocaleString()} {selectedCommunity.member_count === 1 ? 'member' : 'members'}</span>}</div>
               <div className="cg-dialog-actions"><button type="button" onClick={() => setCommunityDialog(null)}>Close</button></div>
             </> : communityDialog === 'rules' ? <>
               <p className="cg-dialog-copy cg-dialog-rules">{selectedCommunity.rules}</p>
@@ -1090,7 +1091,7 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
                   <p className="community-directory-description">{c.description}</p>
                 </div>
               </div>
-              <div className="product-data-meta community-directory-badges"><span className="product-data-pill">{c.category_key}</span><span className="product-data-pill">{isReportersGroup ? 'Approved reporters' : isProfessional ? 'Work verification required' : 'Open community'}</span></div>
+              <div className="product-data-meta community-directory-badges"><span className="product-data-pill">{c.category_key}</span><span className="product-data-pill">{isReportersGroup ? 'Approved reporters' : isProfessional ? 'Work verification required' : 'Open community'}</span>{typeof c.member_count === 'number' && <span className="product-data-pill">{c.member_count.toLocaleString()} {c.member_count === 1 ? 'member' : 'members'}</span>}</div>
               <details className="community-directory-rules"><summary>Group rules</summary><p>{c.rules}</p></details>
               {user ? <div className="community-directory-actions">
                 <span className="product-data-pill">{membership?.status === 'active' ? 'Member' : membership?.status === 'muted' ? 'Posting restricted' : membership?.status === 'banned' ? 'Removed from group' : membership?.status === 'removed' ? 'Access removed' : request?.status === 'pending' ? 'Waiting for review' : request?.status === 'rejected' ? 'Request declined' : request?.status === 'revoked' ? 'Work verification expired' : request?.status === 'approved' ? 'Approved to join' : 'Not joined'}</span>
@@ -1111,7 +1112,6 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
             </article>;
           })}</div> : <div className="empty-state compact-empty" role="status"><div className="empty-illustration"><UsersRound size={23}/></div><h4>{communities.length ? 'No groups match your search' : 'No communities available yet'}</h4><p>{communities.length ? 'Try another name or choose a different category.' : 'Community groups will appear here when they are published. Check back for new groups.'}</p>{(communitySearch || communityCategory !== 'all') && <button type="button" className="text-button" onClick={() => { setCommunitySearch(''); setCommunityCategory('all'); }}>Clear filters</button>}</div>}
         </section>
-        {user && !adultVerified && <div className="product-empty">Complete account verification in Profile before joining a group or posting. You can still read the rules and report harmful content.</div>}
         {user && blockedUsers.length > 0 && <section className="panel product-workspace-panel"><h3>Blocked members</h3><p>Blocked members are hidden from the feeds covered by this setting. Unblocking allows their content to appear again.</p><div className="community-blocked-list">{blockedUsers.map(blocked => { const blockedName = memberDisplayName(blocked.display_name); return <article className="community-blocked-row" key={blocked.blocked_id}><MemberAvatar name={blockedName} src={blocked.avatar_url}/><div><h4>{blockedName}</h4><p>Blocked {new Date(blocked.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</p></div><button type="button" className="text-button" disabled={busy || offline} onClick={() => void runAction({action:'unblock_user',userId:blocked.blocked_id},'Member unblocked.')}>Unblock</button></article>; })}</div></section>}
       </>}
     </div>}

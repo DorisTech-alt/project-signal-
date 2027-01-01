@@ -1,4 +1,7 @@
 /* Communities and group discussions: native Facebook/WhatsApp-style mobile UX. Token-driven only. */
+.page-heading:has(+ .product-area-layout[data-area='communities']){margin-bottom:calc(var(--radius) * 0.375)}
+.product-area-layout[data-area='communities']{gap:calc(var(--radius) * 0.625)}
+.product-area-layout[data-area='communities'] .product-area-compact-help .text-button{min-height:calc(var(--radius) * 2);padding:0}
 .product-workspace.community-workspace{gap:calc(var(--radius) * 0.75);padding-bottom:calc(var(--radius) * 0.75 + var(--ux-mobile-safe-bottom,0px))}
 .community-workspace .community-page{display:grid;gap:calc(var(--radius) * 0.75);min-width:0;padding:calc(var(--radius) * 0.75);border:1px solid var(--border);border-radius:calc(var(--radius) * 1.125);background:var(--surface)}
 .community-workspace .cg-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
@@ -100,10 +103,13 @@
  .community-workspace .community-blocked-row{align-items:flex-start}
 }
 @media (max-width:360px){
- .community-workspace .community-feed-toolbar{grid-template-columns:minmax(0,1fr) auto}
- .community-workspace .cg-search{grid-column:1 / -1}
+ .community-workspace .community-feed-toolbar{grid-template-columns:minmax(0,1fr) auto auto;gap:calc(var(--radius) * 0.375)}
+ .community-workspace .cg-search{padding:0 calc(var(--radius) * 0.4375);gap:calc(var(--radius) * 0.25)}
+ .community-workspace .cg-search svg{flex:0 0 auto;width:calc(var(--radius) * 0.875);height:calc(var(--radius) * 0.875)}
+ .community-workspace .cg-search input{font-size:calc(var(--radius) * 0.6875)}
  .community-workspace .cg-sort{min-width:0}
- .community-workspace .cg-sort select{padding-right:calc(var(--radius) * 1.125);padding-left:calc(var(--radius) * 0.5);font-size:calc(var(--radius) * 0.6875)}
+ .community-workspace .cg-sort select{padding-right:calc(var(--radius) * 1.125);padding-left:calc(var(--radius) * 0.5);font-size:calc(var(--radius) * 0.625)}
+ .community-workspace .cg-refresh{width:calc(var(--radius) * 2.25);height:calc(var(--radius) * 2.25)}
  .community-workspace .community-composer-submit{padding:calc(var(--radius) * 0.4375) calc(var(--radius) * 0.5625)}
 }
 @media (prefers-reduced-motion:reduce){
