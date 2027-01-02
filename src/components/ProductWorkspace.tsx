@@ -288,6 +288,7 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
   const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
   const [selectedCommunityId, setSelectedCommunityId] = useState('');
   const [selectedCampaignId, setSelectedCampaignId] = useState('');
+  const [earnTab, setEarnTab] = useState<'campaigns' | 'rewards' | 'activity'>('campaigns');
   const [adultVerified, setAdultVerified] = useState(false);
   const [selectedReport, setSelectedReport] = useState<{ targetType: ReportTargetType; targetId: string; title: string } | null>(null);
   const [reportBusy, setReportBusy] = useState(false);
@@ -812,6 +813,17 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
     } finally { setBusy(false); }
   };
   const naira = (kobo: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 2 }).format(kobo / 100);
+  const earnTabs = [
+    { id: 'campaigns', label: 'Campaigns' },
+    { id: 'rewards', label: 'Rewards & Withdrawal' },
+    { id: 'activity', label: 'History / Activity' },
+  ] as const;
+  const moveEarnTab = (current: typeof earnTabs[number]['id'], offset: number) => {
+    const index = earnTabs.findIndex(tab => tab.id === current);
+    const next = earnTabs[(index + offset + earnTabs.length) % earnTabs.length];
+    setEarnTab(next.id);
+    document.getElementById(`earn-tab-${next.id}`)?.focus();
+  };
   const selectedCommunity = communities.find(community => community.id === selectedCommunityId) ?? null;
   const activeCommunityMembership = selectedCommunity ? memberships.find(membership => membership.community_id === selectedCommunity.id) : null;
   const canPostInCommunity = Boolean(user && adultVerified && activeCommunityMembership?.status === 'active');
@@ -1176,50 +1188,95 @@ export default function ProductAreaScreen({ area, user, communityFocusId = null,
         <section className="compact-section-head earn-compact-head"><div className="compact-section-head-copy"><span className="eyebrow">EARN</span><h2>Your dashboard</h2><p>Campaigns, applications and approved rewards.</p></div><span className="compact-section-head-icon"><WalletCards size={20}/></span></section>
         <div className="earn-stat-grid earn-compact-stats"><article className="earn-stat-card"><span>Open campaigns</span><strong>{campaigns.length}</strong></article><article className="earn-stat-card"><span>Active applications</span><strong>{applications.length}</strong></article><article className="earn-stat-card"><span>Approved rewards</span><strong>{balance ? naira(balance.available_kobo) : '—'}</strong></article></div>
         {!adultVerified && <div className="product-status-message">Verify your account to apply or withdraw.</div>}
-        <section className="panel product-workspace-panel earn-panel earn-campaigns">
-          {selectedCampaign ? <>
-            <button type="button" className="text-button earn-detail-back" onClick={() => setSelectedCampaignId('')}><ArrowLeft size={16}/> All campaigns</button>
-            <div className="earn-detail-shell">
-              <div className="earn-detail-ambient" aria-hidden="true"><span/><span/><span/></div>
-              <header className="earn-detail-hero">
-                <div className="earn-detail-hero-copy">
-                  <div className="earn-detail-kicker"><span><Sparkles size={14}/></span> FUNDED OPPORTUNITY <i/></div>
-                  <span className="earn-detail-type">{selectedCampaign.campaign_type.replaceAll('_',' ')}</span>
-                  <h3 id="earn-campaign-detail-title" tabIndex={-1}>{selectedCampaign.title}</h3>
-                  <p>{selectedCampaign.description}</p>
-                  <div className="earn-detail-chips"><span><Clock3 size={14}/> Closes {new Date(selectedCampaign.ends_at).toLocaleDateString()}</span><span><ClipboardCheck size={14}/> Review required</span></div>
+        <div className="workspace-tabs earn-tabs" role="tablist" aria-label="Earn sections">
+          {earnTabs.map(tab => <button key={tab.id} id={`earn-tab-${tab.id}`} type="button" role="tab" aria-selected={earnTab === tab.id} aria-controls={`earn-panel-${tab.id}`} tabIndex={earnTab === tab.id ? 0 : -1} onClick={() => setEarnTab(tab.id)} onKeyDown={event => {
+            if (event.key === 'ArrowRight' || event.key === 'ArrowDown') { event.preventDefault(); moveEarnTab(tab.id, 1); }
+            else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') { event.preventDefault(); moveEarnTab(tab.id, -1); }
+          }}>{tab.label}</button>)}
+        </div>
+        {earnTab === 'campaigns' && <div className="earn-tab-panel" role="tabpanel" id="earn-panel-campaigns" aria-labelledby="earn-tab-campaigns">
+          <section className="panel product-workspace-panel earn-panel earn-campaigns">
+            {selectedCampaign ? <>
+              <button type="button" className="text-button earn-detail-back" onClick={() => setSelectedCampaignId('')}><ArrowLeft size={16}/> All campaigns</button>
+              <div className="earn-detail-shell">
+                <div className="earn-detail-ambient" aria-hidden="true"><span/><span/><span/></div>
+                <header className="earn-detail-hero">
+                  <div className="earn-detail-hero-copy">
+                    <div className="earn-detail-kicker"><span><Sparkles size={14}/></span> FUNDED OPPORTUNITY <i/></div>
+                    <span className="earn-detail-type">{selectedCampaign.campaign_type.replaceAll('_',' ')}</span>
+                    <h3 id="earn-campaign-detail-title" tabIndex={-1}>{selectedCampaign.title}</h3>
+                    <p>{selectedCampaign.description}</p>
+                    <div className="earn-detail-chips"><span><Clock3 size={14}/> Closes {new Date(selectedCampaign.ends_at).toLocaleDateString()}</span><span><ClipboardCheck size={14}/> Review required</span></div>
+                  </div>
+                  <aside className="earn-reward-spotlight">
+                    <div className="earn-reward-icon"><WalletCards size={21}/></div>
+                    <span>REWARD PER APPROVED TASK</span>
+                    <strong>{naira(selectedCampaign.reward_kobo)}</strong>
+                    <small>Released only after work is reviewed and approved.</small>
+                    <div className="earn-reward-shimmer" aria-hidden="true"/>
+                  </aside>
+                </header>
+                <div className="earn-detail-section-heading"><div><span>BEFORE YOU APPLY</span><h4>Know what’s expected</h4></div><span className="earn-detail-step">01 — 03</span></div>
+                <div className="earn-detail-facts">
+                  <article className="earn-detail-fact-card"><span className="earn-fact-icon"><UsersRound size={17}/></span><div><b>Who can take part</b><p>{selectedCampaign.eligibility}</p></div></article>
+                  <article className="earn-detail-fact-card"><span className="earn-fact-icon"><ClipboardCheck size={17}/></span><div><b>Evidence to submit</b><p>{selectedCampaign.evidence_instructions}</p></div></article>
+                  <article className="earn-detail-fact-card"><span className="earn-fact-icon"><ShieldCheck size={17}/></span><div><b>How rewards work</b><p>Your submission is reviewed against the campaign requirements. Only approved work qualifies for the stated reward.</p></div></article>
                 </div>
-                <aside className="earn-reward-spotlight">
-                  <div className="earn-reward-icon"><WalletCards size={21}/></div>
-                  <span>REWARD PER APPROVED TASK</span>
-                  <strong>{naira(selectedCampaign.reward_kobo)}</strong>
-                  <small>Released only after work is reviewed and approved.</small>
-                  <div className="earn-reward-shimmer" aria-hidden="true"/>
-                </aside>
-              </header>
-              <div className="earn-detail-section-heading"><div><span>BEFORE YOU APPLY</span><h4>Know what’s expected</h4></div><span className="earn-detail-step">01 — 03</span></div>
-              <div className="earn-detail-facts">
-                <article className="earn-detail-fact-card"><span className="earn-fact-icon"><UsersRound size={17}/></span><div><b>Who can take part</b><p>{selectedCampaign.eligibility}</p></div></article>
-                <article className="earn-detail-fact-card"><span className="earn-fact-icon"><ClipboardCheck size={17}/></span><div><b>Evidence to submit</b><p>{selectedCampaign.evidence_instructions}</p></div></article>
-                <article className="earn-detail-fact-card"><span className="earn-fact-icon"><ShieldCheck size={17}/></span><div><b>How rewards work</b><p>Your submission is reviewed against the campaign requirements. Only approved work qualifies for the stated reward.</p></div></article>
+                <div className="earn-detail-notice"><ShieldCheck size={17}/><p><b>Keep it clear and safe.</b> Read every requirement before starting. Applying does not guarantee acceptance or payment. Never pay a fee or share passwords, one-time codes or wallet recovery phrases to take part.</p></div>
+                <div className="earn-detail-actions">
+                  <div className="earn-detail-action-copy"><b>{applications.some(a => a.campaign_id === selectedCampaign.id) ? 'You’re already in the queue' : adultVerified ? 'Ready to take part?' : 'Verification needed'}</b><small>{applications.some(a => a.campaign_id === selectedCampaign.id) ? 'Follow your application status in History / Activity.' : adultVerified ? 'Submit your application when you’re ready.' : 'Complete independent adult verification before applying.'}</small></div>
+                  {applications.some(a => a.campaign_id === selectedCampaign.id) ? <span className="product-data-pill">Already applied</span> : <button type="button" className="primary-button earn-apply-button" disabled={busy || !adultVerified} onClick={() => void runAction({ action: 'apply_campaign', campaignId: selectedCampaign.id, over18: true }, 'Application received. Check History / Activity for the next step.')}>Apply to take part <ArrowRight size={16}/></button>}
+                </div>
+                <button type="button" className="text-button earn-report-button" onClick={() => openReport('earning_campaign',selectedCampaign.id,selectedCampaign.title)}><Flag size={13}/> Report campaign</button>
               </div>
-              <div className="earn-detail-notice"><ShieldCheck size={17}/><p><b>Keep it clear and safe.</b> Read every requirement before starting. Applying does not guarantee acceptance or payment. Never pay a fee or share passwords, one-time codes or wallet recovery phrases to take part.</p></div>
-              <div className="earn-detail-actions">
-                <div className="earn-detail-action-copy"><b>{applications.some(a => a.campaign_id === selectedCampaign.id) ? 'You’re already in the queue' : adultVerified ? 'Ready to take part?' : 'Verification needed'}</b><small>{applications.some(a => a.campaign_id === selectedCampaign.id) ? 'Follow your application status in My activity.' : adultVerified ? 'Submit your application when you’re ready.' : 'Complete independent adult verification before applying.'}</small></div>
-                {applications.some(a => a.campaign_id === selectedCampaign.id) ? <span className="product-data-pill">Already applied</span> : <button type="button" className="primary-button earn-apply-button" disabled={busy || !adultVerified} onClick={() => void runAction({ action: 'apply_campaign', campaignId: selectedCampaign.id, over18: true }, 'Application received. Check My activity for the next step.')}>Apply to take part <ArrowRight size={16}/></button>}
-              </div>
-              <button type="button" className="text-button earn-report-button" onClick={() => openReport('earning_campaign',selectedCampaign.id,selectedCampaign.title)}><Flag size={13}/> Report campaign</button>
+            </> : <>
+              <h3>Funded campaigns</h3>
+              <p>Open a campaign to review its requirements, reward terms and evidence instructions before applying.</p>
+              {campaigns.length ? <div className="product-workspace-grid">{placeFeedAds(campaigns, marketAds).map(entry => entry.type === 'item' ? <article className="product-data-card" key={entry.item.id}><div className="product-data-meta"><span className="product-data-pill">{entry.item.campaign_type.replaceAll('_',' ')}</span><time dateTime={entry.item.ends_at}>Closes {new Date(entry.item.ends_at).toLocaleDateString()}</time></div><h3>{entry.item.title}</h3><p>{entry.item.description}</p><p><b>Reward:</b> {naira(entry.item.reward_kobo)} for approved work.</p>{applications.some(a => a.campaign_id === entry.item.id) ? <span className="product-data-pill">Already applied</span> : <span className="product-data-pill">Open for applications</span>}<button type="button" className="primary-button" onClick={() => setSelectedCampaignId(entry.item.id)}>View campaign <ArrowRight size={15}/></button></article> : <SponsoredFeedCard key={entry.key} ad={entry.ad}/>)} </div> : <div className="product-empty">There are no open, fully funded campaigns right now.</div>}
+            </>}
+            <div className="product-status-message">{adultVerified ? 'Adult eligibility is verified for this account.' : 'Adult verification is required to apply. A self-confirmation checkbox is not enough.'}</div>
+          </section>
+          <section className="panel product-workspace-panel earn-panel earn-propose"><h3>Propose an earning campaign</h3><p>Rewards are not guaranteed income.</p>{adultVerified ? <form className="product-workspace-form" onSubmit={e => void submitAction(e,'create_campaign')}><label>Campaign title<input name="title" required minLength={8} maxLength={140}/></label><label>Type<select name="campaignType" required defaultValue=""><option value="" disabled>Choose a type</option><option value="survey">Survey</option><option value="app_test">App testing</option><option value="website_test">Website testing</option><option value="game_test">Game testing</option></select></label><label>Description<textarea name="description" required minLength={30} maxLength={3000}/></label><label>Who can take part?<textarea name="eligibility" required minLength={10} maxLength={1000}/></label><label>What evidence is required?<textarea name="evidenceInstructions" required minLength={10} maxLength={1200}/></label><div className="product-workspace-grid"><label>Reward per approved task (NGN)<input name="rewardNaira" type="number" min="1" step="0.01" required/></label><label>Total budget (NGN)<input name="budgetNaira" type="number" min="1" step="0.01" required/></label></div><label>Maximum participants<input name="maxParticipants" type="number" min="1" max="100000" step="1" required/></label><label>Deadline<input name="endsAt" type="datetime-local" required/></label><button className="primary-button" disabled={busy}>Save campaign draft</button></form> : <div className="product-empty">Campaign creation is locked until adult eligibility is independently verified.</div>}</section>
+        </div>}
+        {earnTab === 'rewards' && <div className="earn-tab-panel" role="tabpanel" id="earn-panel-rewards" aria-labelledby="earn-tab-rewards">
+          <section className="panel product-workspace-panel earn-panel earn-rewards">
+            <h3>Rewards & withdrawal</h3>
+            <div className="earn-reward-section">
+              <h4>Available balance</h4>
+              <div className="product-ledger-total">{balance ? naira(balance.available_kobo) : 'Unavailable'}</div>
             </div>
-          </> : <>
-            <h3>Funded campaigns</h3>
-            <p>Open a campaign to review its requirements, reward terms and evidence instructions before applying.</p>
-            {campaigns.length ? <div className="product-workspace-grid">{placeFeedAds(campaigns, marketAds).map(entry => entry.type === 'item' ? <article className="product-data-card" key={entry.item.id}><div className="product-data-meta"><span className="product-data-pill">{entry.item.campaign_type.replaceAll('_',' ')}</span><time dateTime={entry.item.ends_at}>Closes {new Date(entry.item.ends_at).toLocaleDateString()}</time></div><h3>{entry.item.title}</h3><p>{entry.item.description}</p><p><b>Reward:</b> {naira(entry.item.reward_kobo)} for approved work.</p>{applications.some(a => a.campaign_id === entry.item.id) ? <span className="product-data-pill">Already applied</span> : <span className="product-data-pill">Open for applications</span>}<button type="button" className="primary-button" onClick={() => setSelectedCampaignId(entry.item.id)}>View campaign <ArrowRight size={15}/></button></article> : <SponsoredFeedCard key={entry.key} ad={entry.ad}/>)} </div> : <div className="product-empty">There are no open, fully funded campaigns right now.</div>}
-          </>}
-          <div className="product-status-message">{adultVerified ? 'Adult eligibility is verified for this account.' : 'Adult verification is required to apply. A self-confirmation checkbox is not enough.'}</div>
-        </section>
-        <section className="panel product-workspace-panel earn-panel earn-propose"><h3>Propose an earning campaign</h3><p>Rewards are not guaranteed income.</p>{adultVerified ? <form className="product-workspace-form" onSubmit={e => void submitAction(e,'create_campaign')}><label>Campaign title<input name="title" required minLength={8} maxLength={140}/></label><label>Type<select name="campaignType" required defaultValue=""><option value="" disabled>Choose a type</option><option value="survey">Survey</option><option value="app_test">App testing</option><option value="website_test">Website testing</option><option value="game_test">Game testing</option></select></label><label>Description<textarea name="description" required minLength={30} maxLength={3000}/></label><label>Who can take part?<textarea name="eligibility" required minLength={10} maxLength={1000}/></label><label>What evidence is required?<textarea name="evidenceInstructions" required minLength={10} maxLength={1200}/></label><div className="product-workspace-grid"><label>Reward per approved task (NGN)<input name="rewardNaira" type="number" min="1" step="0.01" required/></label><label>Total budget (NGN)<input name="budgetNaira" type="number" min="1" step="0.01" required/></label></div><label>Maximum participants<input name="maxParticipants" type="number" min="1" max="100000" step="1" required/></label><label>Deadline<input name="endsAt" type="datetime-local" required/></label><button className="primary-button" disabled={busy}>Save campaign draft</button></form> : <div className="product-empty">Campaign creation is locked until adult eligibility is independently verified.</div>}</section>
-        <section className="panel product-workspace-panel earn-panel earn-activity"><h3>My activity</h3>{applications.length ? <div className="product-list-stack">{applications.map(a => <article className="product-data-card" key={a.id}><div className="product-data-meta"><span className="product-data-pill">{formatStatus(a.status)}</span><time dateTime={a.applied_at}>{new Date(a.applied_at).toLocaleDateString()}</time></div><p>{a.review_reason || 'No review note yet.'}</p>{['declined','evidence_declined'].includes(a.status) && !a.has_appeal && <form className="product-workspace-form" onSubmit={e => void submitAction(e,'submit_campaign_appeal',{applicationId:a.id})}><label>Ask for a review of this decision<textarea name="reason" required minLength={20} maxLength={1600} placeholder="Explain what you think was missed and include relevant context."/></label><button className="primary-button" disabled={busy}>Submit appeal</button></form>}{a.has_appeal && <span className="product-data-pill">Appeal already submitted</span>}{['accepted','in_progress','evidence_declined'].includes(a.status) && <form className="product-workspace-form" onSubmit={e => void submitAction(e,'submit_campaign_evidence',{applicationId:a.id})}><label>Evidence details<textarea name="evidenceText" maxLength={3000} placeholder="Describe what you completed"/></label><label>Evidence link (HTTPS, optional)<input name="evidenceUrl" type="url" placeholder="https://…"/></label><button className="primary-button" disabled={busy}>{busy ? 'Sending…' : 'Submit evidence'}</button></form>}</article>)}</div> : <div className="product-empty">You have not applied to a campaign yet.</div>}</section>
-        <section className="panel product-workspace-panel earn-panel earn-rewards"><h3>Available rewards</h3><div className="product-ledger-total">{balance ? naira(balance.available_kobo) : 'Unavailable'}</div>{rewards.length > 0 ? <div className="product-list-stack">{rewards.slice(0,10).map(r => <article className="product-list-row" key={r.id}><div><h4>{formatStatus(r.entry_type)}</h4><p>{r.note || r.reference} · <time dateTime={r.created_at}>{new Date(r.created_at).toLocaleDateString()}</time></p></div><span className="product-data-pill">{naira(r.amount_kobo)}</span></article>)}</div> : <div className="product-empty">No approved reward entries yet. Rewards are added after completed work has been reviewed.</div>}<form className="product-workspace-form" onSubmit={e => { setPayoutProtection(true); void submitAction(e,'request_payout'); }} onFocus={() => setPayoutProtection(true)} onInput={() => setPayoutProtection(true)} onBlur={e => { const next = e.relatedTarget; if (!(next instanceof Node) || !e.currentTarget.contains(next)) setPayoutProtection(false); }}><label>Withdrawal amount in naira<input name="amountNaira" type="number" min="100" max={balance ? Math.floor(balance.available_kobo / 100) : undefined} step="1" required/></label><label>Payout destination<select aria-label="Payout destination" name="destinationRef" required defaultValue=""><option value="" disabled>Select a verified destination</option>{destinations.map(d => <option key={d.id} value={d.provider_ref}>{d.masked_label}</option>)}</select></label>{!destinations.length && <p>No verified payout destination is available. Finance must review and add your destination before you can withdraw.</p>}<div className="product-status-message">{adultVerified ? 'Adult eligibility is verified for this account.' : 'Payout requests remain locked until adult eligibility is independently verified.'}</div><button className="primary-button" disabled={busy || !adultVerified || !destinations.length || !balance || balance.available_kobo < 10000}>{busy ? 'Sending…' : 'Request withdrawal'} <ArrowRight size={15}/></button></form>{payouts.length > 0 ? <div className="product-list-stack">{payouts.map(p => <article className="product-list-row" key={p.id}><div><h4>{naira(p.amount_kobo)}</h4><p>{p.review_reason || 'Waiting for the finance team.'}</p></div><span className="product-data-pill">{formatStatus(p.status)}</span></article>)}</div> : <div className="product-empty">No payout requests yet. Any request you submit will appear here with its review status.</div>}</section>
+            <div className="earn-reward-section">
+              <h4>Approved rewards</h4>
+              {rewards.length > 0 ? <div className="product-list-stack">{rewards.slice(0,10).map(r => <article className="product-list-row" key={r.id}><div><h4>{formatStatus(r.entry_type)}</h4><p>{r.note || r.reference} · <time dateTime={r.created_at}>{new Date(r.created_at).toLocaleDateString()}</time></p></div><span className="product-data-pill">{naira(r.amount_kobo)}</span></article>)}</div> : <div className="product-empty">No approved reward entries yet. Rewards are added after completed work has been reviewed.</div>}
+            </div>
+            <div className="earn-reward-section">
+              <h4>Payout bank accounts</h4>
+              {destinations.length > 0 ? <ul className="earn-payout-accounts">{destinations.map(d => <li key={d.id}><span className="product-data-pill">Verified</span><strong>{d.masked_label}</strong></li>)}</ul> : <div className="product-empty">No verified payout destination is available. Finance must review and add your destination before you can withdraw.</div>}
+            </div>
+            <div className="earn-reward-section">
+              <h4>Withdrawal request</h4>
+              <form className="product-workspace-form" onSubmit={e => { setPayoutProtection(true); void submitAction(e,'request_payout'); }} onFocus={() => setPayoutProtection(true)} onInput={() => setPayoutProtection(true)} onBlur={e => { const next = e.relatedTarget; if (!(next instanceof Node) || !e.currentTarget.contains(next)) setPayoutProtection(false); }}>
+                <label>Withdrawal amount in naira<input name="amountNaira" type="number" min="100" max={balance ? Math.floor(balance.available_kobo / 100) : undefined} step="1" required/></label>
+                <label>Payout destination<select aria-label="Payout destination" name="destinationRef" required defaultValue=""><option value="" disabled>Select a verified destination</option>{destinations.map(d => <option key={d.id} value={d.provider_ref}>{d.masked_label}</option>)}</select></label>
+                <div className="product-status-message">{adultVerified ? 'Adult eligibility is verified for this account.' : 'Payout requests remain locked until adult eligibility is independently verified.'}</div>
+                <button className="primary-button" disabled={busy || !adultVerified || !destinations.length || !balance || balance.available_kobo < 10000}>{busy ? 'Sending…' : 'Request withdrawal'} <ArrowRight size={15}/></button>
+              </form>
+            </div>
+          </section>
+        </div>}
+        {earnTab === 'activity' && <div className="earn-tab-panel" role="tabpanel" id="earn-panel-activity" aria-labelledby="earn-tab-activity">
+          <section className="panel product-workspace-panel earn-panel earn-activity">
+            <h3>History / activity</h3>
+            <div className="earn-reward-section">
+              <h4>Campaign applications</h4>
+              {applications.length ? <div className="product-list-stack">{applications.map(a => <article className="product-data-card" key={a.id}><div className="product-data-meta"><span className="product-data-pill">{formatStatus(a.status)}</span><time dateTime={a.applied_at}>{new Date(a.applied_at).toLocaleDateString()}</time></div><p>{a.review_reason || 'No review note yet.'}</p>{['declined','evidence_declined'].includes(a.status) && !a.has_appeal && <form className="product-workspace-form" onSubmit={e => void submitAction(e,'submit_campaign_appeal',{applicationId:a.id})}><label>Ask for a review of this decision<textarea name="reason" required minLength={20} maxLength={1600} placeholder="Explain what you think was missed and include relevant context."/></label><button className="primary-button" disabled={busy}>Submit appeal</button></form>}{a.has_appeal && <span className="product-data-pill">Appeal already submitted</span>}{['accepted','in_progress','evidence_declined'].includes(a.status) && <form className="product-workspace-form" onSubmit={e => void submitAction(e,'submit_campaign_evidence',{applicationId:a.id})}><label>Evidence details<textarea name="evidenceText" maxLength={3000} placeholder="Describe what you completed"/></label><label>Evidence link (HTTPS, optional)<input name="evidenceUrl" type="url" placeholder="https://…"/></label><button className="primary-button" disabled={busy}>{busy ? 'Sending…' : 'Submit evidence'}</button></form>}</article>)}</div> : <div className="product-empty">You have not applied to a campaign yet.</div>}
+            </div>
+            <div className="earn-reward-section">
+              <h4>Payout requests</h4>
+              {payouts.length > 0 ? <div className="product-list-stack">{payouts.map(p => <article className="product-list-row" key={p.id}><div><h4>{naira(p.amount_kobo)}</h4><p>{p.review_reason || 'Waiting for the finance team.'}</p></div><span className="product-data-pill">{formatStatus(p.status)}</span></article>)}</div> : <div className="product-empty">No payout requests yet. Any request you submit will appear here with its review status.</div>}
+            </div>
+          </section>
+        </div>}
       </>}
     </div>}
     {selectedReport && <section className="panel product-workspace-panel" aria-label="Report content"><h3>Report: {selectedReport.title}</h3><form className="product-workspace-form" onSubmit={sendReport}><label>Reason<select value={reportReason} onChange={e => setReportReason(e.target.value as ReportReasonCode)}><option value="privacy">Privacy concern</option><option value="misleading_terms">Misleading information or terms</option><option value="harassment">Harassment</option><option value="safety">Safety concern</option><option value="spam">Spam</option><option value="other">Something else</option></select></label><label>Details (optional)<textarea value={reportDetails} onChange={e => setReportDetails(e.target.value)} maxLength={2000} placeholder="What should the review team know?"/></label><div className="product-data-meta"><button className="primary-button" disabled={reportBusy}>{reportBusy ? 'Sending…' : 'Send report'}</button><button type="button" className="text-button" onClick={() => setSelectedReport(null)}>Cancel</button></div></form></section>}

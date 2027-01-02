@@ -164,6 +164,7 @@ try {
   await page.waitForFunction(() => window.__screenshotRoutes.includes('earn'));
   assert.equal(await page.evaluate(() => window.__screenshotRoutes.includes('payment')), false, 'Earn browsing must not force payment screenshot protection');
   assert.equal(await page.evaluate(() => window.__screenshotsAllowed), true, 'Earn respects the Allow screenshots setting');
+  await page.getByRole('tab', { name: 'Rewards & Withdrawal', exact: true }).click();
   const amountInput = page.locator('input[name="amountNaira"]');
   await amountInput.waitFor();
   await amountInput.focus();
