@@ -18,6 +18,12 @@ type UserSearchProps = {
   onOpenProfile?: (userId: string) => void;
   onMessageSuccess?: (userId: string) => void;
   onOpenThread?: (thread: ChatThread) => void;
+  query?: string;
+  onQueryChange?: (value: string) => void;
+  hideSearchBar?: boolean;
+  hideOfflineStatus?: boolean;
+  emptyMessage?: (query: string) => string;
+  idleMessage?: string;
 };
 
 function normalize(value: string): string {
@@ -33,8 +39,8 @@ function initials(displayName: string | null | undefined, username: string | nul
   return (first + second).toUpperCase() || first.toUpperCase() || 'M';
 }
 
-export default function UserSearch({ user, onOpenProfile, onMessageSuccess, onOpenThread }: UserSearchProps) {
-  const [query, setQuery] = useState('');
+export default function UserSearch({ user, onOpenProfile, onMessageSuccess, onOpenThread, query: controlledQuery, onQueryChange, hideSearchBar = false, hideOfflineStatus = false, emptyMessage, idleMessage }: UserSearchProps) {
+  const [internalQuery, setInternalQuery] = useState('');
   const [results, setResults] = useState<UserSearchResult[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
@@ -46,6 +52,11 @@ export default function UserSearch({ user, onOpenProfile, onMessageSuccess, onOp
   const [actionNote, setActionNote] = useState('');
   const debounceRef = useRef<number>();
   const requestRef = useRef(0);
+  const query = controlledQuery ?? internalQuery;
+  const updateQuery = (value: string) => {
+    if (controlledQuery === undefined) setInternalQuery(value);
+    onQueryChange?.(value);
+  };
 
   const rememberRecent = async (normalized: string) => {
     await cacheDelete(user?.id, 'search-recent', normalized);
@@ -115,7 +126,7 @@ export default function UserSearch({ user, onOpenProfile, onMessageSuccess, onOp
   const clear = () => {
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
     requestRef.current++;
-    setQuery(''); setResults([]); setStatus('idle'); setError(''); setCached(false); setActionError(''); setActionNote('');
+    updateQuery(''); setResults([]); setStatus('idle'); setError(''); setCached(false); setActionError(''); setActionNote('');
   };
 
   const toggleFollow = async (row: UserSearchResult) => {
@@ -150,12 +161,14 @@ export default function UserSearch({ user, onOpenProfile, onMessageSuccess, onOp
     }
   };
 
+  const normalizedQuery = normalize(query);
   const showRecent = status === 'idle' && recent.length > 0;
-  const showEmpty = status === 'ready' && !results.length && normalize(query).length >= MIN_QUERY_LENGTH;
+  const showIdleMessage = status === 'idle' && !showRecent && Boolean(idleMessage);
+  const showEmpty = status === 'ready' && !results.length && normalizedQuery.length >= MIN_QUERY_LENGTH;
 
   return (
     <div className="user-search">
-      <div className="user-search-bar">
+      {!hideSearchBar && <div className="user-search-bar">
         <Search size={17} aria-hidden="true" />
         <input
           type="search"
@@ -166,12 +179,12 @@ export default function UserSearch({ user, onOpenProfile, onMessageSuccess, onOp
           maxLength={80}
           autoComplete="off"
           disabled={!user}
-          onChange={e => setQuery(e.target.value)}
+          onChange={e => updateQuery(e.target.value)}
         />
         {query && <button type="button" className="icon-button user-search-clear" aria-label="Clear search" onClick={clear}><X size={15} aria-hidden="true" /></button>}
-      </div>
+      </div>}
       {!user && <p className="product-status-message user-search-status" role="status">Sign in to search for members.</p>}
-      {offline && user && <p className="product-status-message user-search-status" role="status">You're offline. Check your connection.</p>}
+      {offline && user && !hideOfflineStatus && <p className="product-status-message user-search-status" role="status">You're offline. Check your connection.</p>}
       {actionNote && <p className="product-status-message user-search-status" role="status">{actionNote}</p>}
       {actionError && <p className="product-status-message error user-search-status" role="alert">{actionError}</p>}
       {status === 'loading' && (
@@ -191,16 +204,17 @@ export default function UserSearch({ user, onOpenProfile, onMessageSuccess, onOp
           <button type="button" className="text-button" onClick={() => void runSearch(query)}>Try again</button>
         </div>
       )}
+      {showIdleMessage && <div className="user-search-state" role="status"><p>{idleMessage}</p></div>}
       {showRecent && (
         <div className="user-search-recent">
           <h4>Recent searches</h4>
           <div className="user-search-recent-list">
-            {recent.map(item => <button type="button" key={item} className="user-search-recent-chip" onClick={() => setQuery(item)}>{item}</button>)}
+            {recent.map(item => <button type="button" key={item} className="user-search-recent-chip" onClick={() => updateQuery(item)}>{item}</button>)}
           </div>
         </div>
       )}
       {status === 'ready' && cached && <p className="user-search-cached" role="status">{offline ? "You're offline. Showing saved results." : 'Showing saved results.'}</p>}
-      {showEmpty && <div className="user-search-state" role="status"><p>No users found</p></div>}
+      {showEmpty && <div className="user-search-state" role="status"><p>{emptyMessage ? emptyMessage(normalizedQuery) : 'No users found'}</p></div>}
       {status === 'ready' && results.length > 0 && (
         <ul className="user-search-results">
           {results.map(row => (

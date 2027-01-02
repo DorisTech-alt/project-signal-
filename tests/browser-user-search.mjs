@@ -20,9 +20,19 @@ try {
 
   const peerA = '10000000-0000-4000-8000-0000000000aa';
   const peerB = '10000000-0000-4000-8000-0000000000bb';
+  const peerC = '10000000-0000-4000-8000-0000000000cc';
   const results = [
     { id: peerA, display_name: 'Ada Okafor', username: 'ada_okafor', city: 'Ikeja', state_name: 'Lagos', verified: true, student: false, early_supporter: true, has_photo: false, photo_visible: false, is_following: false, follows_you: true, photo_url: null },
     { id: peerB, display_name: 'Bola Adeyemi', username: 'bola', city: null, state_name: null, verified: false, student: true, early_supporter: false, has_photo: true, photo_visible: true, is_following: true, follows_you: false, photo_url: png },
+  ];
+  const adeResults = [
+    { id: peerC, display_name: 'Ade Balogun', username: 'ade_balogun', city: 'Yaba', state_name: 'Lagos', verified: true, student: false, early_supporter: false, has_photo: true, photo_visible: true, is_following: false, follows_you: false, photo_url: png },
+  ];
+  const socialPosts = [
+    { id: '71000000-0000-4000-8000-000000000099', author_id: peerC, author_name: 'Ade Balogun', author_handle: 'ade_balogun', body: 'Ade shares a practical community update from Yaba.', media_id: null, created_at: new Date().toISOString(), edited_at: null, like_count: 0, comment_count: 0, liked_by_me: false, saved_by_me: false },
+  ];
+  const communityDirectory = [
+    { id: '50000000-0000-4000-8000-000000000099', slug: 'ade-makers', name: 'Ade Makers', description: 'A community for Ade and local makers.', rules: 'Be respectful', category_key: 'Engineering', access_type: 'open', created_at: new Date().toISOString() },
   ];
   let offline = false;
   let searchMode = 'results';
@@ -57,14 +67,19 @@ try {
         searchCalls.push(body);
         if (searchMode === 'error') { status = 500; data = { error: 'Search could not be completed. Please try again.' }; }
         else if (searchMode === 'empty') data = { data: [] };
+        else if (searchMode === 'ade') data = { data: adeResults };
         else data = { data: results };
       }
       else if (body.action === 'set_user_follow') { followCalls.push(body); data = { data: { following: body.following, followers_count: 42 } }; }
-      else if (body.action === 'get_social_profile') data = { data: { id: body.userId, display_name: 'Ada Okafor', created_at: new Date().toISOString(), username: 'ada_okafor', location_label: 'Ikeja, Lagos', photo_url: null, early_supporter: true, followers_count: 3, following_count: 2, posts_count: 1, is_following: false, businesses: [] } };
+      else if (body.action === 'get_social_profile') data = { data: { id: body.userId, display_name: body.userId === peerC ? 'Ade Balogun' : 'Ada Okafor', created_at: new Date().toISOString(), username: body.userId === peerC ? 'ade_balogun' : 'ada_okafor', location_label: body.userId === peerC ? 'Yaba, Lagos' : 'Ikeja, Lagos', photo_url: null, early_supporter: body.userId !== peerC, followers_count: 3, following_count: 2, posts_count: 1, is_following: false, businesses: [] } };
       else data = { data: {} };
     }
     else if (url.pathname.endsWith('/kyc-api')) data = { data: [] };
-    else if (url.pathname.endsWith('/public-feed')) data = { data: [] };
+    else if (url.pathname.endsWith('/public-feed')) {
+      if (body.feed === 'social_post_feed' || body.feed === 'social_following_post_feed') data = { data: socialPosts };
+      else if (body.feed === 'community_directory') data = { data: communityDirectory };
+      else data = { data: [] };
+    }
     else if (url.pathname.includes('/rest/v1/community_memberships')) data = [];
     else if (url.pathname.includes('/rest/v1/')) data = [];
     else if (url.pathname.endsWith('/messaging-api')) {
@@ -168,13 +183,96 @@ try {
   await page.getByRole('button', { name: 'Back to feed', exact: true }).waitFor();
   assert.equal(await page.getByRole('heading', { name: 'Ada Okafor', exact: true }).count() >= 1, true, 'View profile opens the public profile');
 
+  // Social opens a dedicated search page with back-arrow auto-focused input and filters.
+  await page.getByRole('button', { name: 'Back to feed', exact: true }).click();
+  await page.locator('.social-toolbar').waitFor();
+  assert.equal(await page.locator('.social-shell > h2').count(), 0, 'Social never duplicates the page title');
+  await page.getByRole('button', { name: 'Search Social', exact: true }).click();
+  const socialSearch = page.locator('.social-search-page');
+  await socialSearch.waitFor();
+  const socialSearchInput = page.getByRole('searchbox', { name: 'Search Social', exact: true });
+  await socialSearchInput.waitFor();
+  assert.equal(await socialSearchInput.evaluate(input => input === document.activeElement), true, 'Social search input receives focus automatically');
+  assert.equal(await socialSearch.getByRole('button', { name: 'Back to feed', exact: true }).count(), 1, 'Social search has a back arrow to the feed');
+  assert.equal(await socialSearch.getByRole('tab', { name: 'People', exact: true }).getAttribute('aria-selected'), 'true', 'People is the default search filter');
+  assert.equal(await socialSearch.getByRole('tab', { name: 'Posts', exact: true }).count(), 1);
+  assert.equal(await socialSearch.getByRole('tab', { name: 'Communities', exact: true }).count(), 1);
+
+  // People results show avatar, name, @handle, public location and Follow/Message/View actions.
+  searchMode = 'ade';
+  await socialSearchInput.fill('Ade');
+  await page.waitForTimeout(450);
+  assert.equal(searchCalls.at(-1).query, 'Ade', 'Social search sends the typed query once');
+  const adeRow = socialSearch.locator('.user-search-row').filter({ hasText: 'Ade Balogun' });
+  await adeRow.waitFor();
+  assert.equal(await adeRow.locator('.user-search-avatar img').count(), 1, 'a Social result shows the member avatar');
+  assert.equal(await adeRow.locator('.user-search-username').innerText(), '@ade_balogun');
+  assert.equal(await adeRow.locator('.user-search-location').innerText(), 'Yaba, Lagos');
+  for (const action of ['Follow', 'Message', 'View profile']) assert.equal(await adeRow.getByRole('button', { name: action, exact: true }).count(), 1, `Social search result exposes ${action}`);
+  const socialFollowBefore = followCalls.length;
+  await adeRow.getByRole('button', { name: 'Follow', exact: true }).click();
+  await adeRow.getByRole('button', { name: 'Following', exact: true }).waitFor();
+  assert.equal(followCalls.length, socialFollowBefore + 1, 'Follow works from Social search');
+  const socialRequestBefore = requestCalls.length;
+  await adeRow.getByRole('button', { name: 'Message', exact: true }).click();
+  await page.getByText('Chat request sent. They must accept before you can message.', { exact: true }).waitFor();
+  assert.equal(requestCalls.length, socialRequestBefore + 1, 'Message works from Social search');
+
+  // Posts and Communities filters search their own destinations.
+  await socialSearch.getByRole('tab', { name: 'Posts', exact: true }).click();
+  const postResult = socialSearch.locator('.social-search-row').filter({ hasText: 'Ade shares a practical community update' });
+  await postResult.waitFor();
+  await postResult.getByRole('button', { name: 'View post', exact: true }).click();
+  const socialSheet = page.locator('.social-sheet');
+  await socialSheet.waitFor();
+  assert.ok((await socialSheet.textContent()).includes('Ade shares a practical community update'), 'View post opens the post context');
+  await page.keyboard.press('Escape');
+  await socialSheet.waitFor({ state: 'detached' });
+  await socialSearch.getByRole('tab', { name: 'Communities', exact: true }).click();
+  const communityResult = socialSearch.locator('.social-search-row').filter({ hasText: 'Ade Makers' });
+  await communityResult.waitFor();
+  assert.equal(await communityResult.getByRole('button', { name: 'View community', exact: true }).count(), 1);
+
+  // Empty, error and offline cached states stay inside the dedicated search page.
+  searchMode = 'empty';
+  await socialSearch.getByRole('tab', { name: 'People', exact: true }).click();
+  await socialSearchInput.fill('');
+  await socialSearchInput.fill('zzz');
+  await page.getByText('No results for “zzz”', { exact: true }).waitFor();
+  searchMode = 'error';
+  await socialSearchInput.fill('');
+  await socialSearchInput.fill('qqq');
+  await socialSearch.getByRole('button', { name: 'Try again', exact: true }).waitFor();
+  searchMode = 'ade';
+  await socialSearchInput.fill('');
+  await socialSearchInput.fill('Ade');
+  await adeRow.waitFor();
+  offline = true;
+  await page.evaluate(() => { window.__searchOffline = true; window.dispatchEvent(new Event('offline')); });
+  await socialSearchInput.fill('');
+  await socialSearchInput.fill('Ade');
+  await page.getByText("You're offline. Showing saved results.", { exact: true }).waitFor();
+  assert.equal(await adeRow.count(), 1, 'offline Social search falls back to cached results');
+  offline = false;
+  await page.evaluate(() => { window.__searchOffline = false; window.dispatchEvent(new Event('online')); });
+
+  // Android/system Back and the on-screen back arrow both return to the feed.
+  await page.evaluate(() => window.history.back());
+  await page.locator('.social-toolbar').waitFor();
+  assert.equal(await page.locator('.social-search-page').count(), 0, 'System Back closes Social search');
+  await page.getByRole('button', { name: 'Search Social', exact: true }).click();
+  await socialSearch.waitFor();
+  await socialSearch.getByRole('button', { name: 'Back to feed', exact: true }).click();
+  await page.locator('.social-toolbar').waitFor();
+  assert.equal(await page.locator('.social-search-page').count(), 0, 'Back to feed closes Social search');
+
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `No horizontal overflow at ${width}px`);
   }
   assert.deepEqual(errors, [], 'no uncaught page errors during member search');
   await browser.close();
-  console.log('User search browser fixtures passed: debounced @username/display-name search, privacy-safe result cards with verified/student/Early Supporter badges, public city/state, Message request, Follow toggle, empty/error/offline/cached states, View profile navigation and 320/390/1440 layouts. No real members, messages or network were used.');
+  console.log('User search browser fixtures passed: debounced @username/display-name search, privacy-safe result cards with verified/student/Early Supporter badges, public city/state, Message request, Follow toggle, empty/error/offline/cached states, View profile navigation, dedicated Social Search with People/Posts/Communities filters and 320/390/1440 layouts. No real members, messages or network were used.');
 } catch (error) {
   await browser.close();
   throw error;

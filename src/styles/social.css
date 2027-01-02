@@ -57,9 +57,10 @@
 @media(max-width:600px){.social-shell{gap:12px;padding-bottom:8px}.social-compose,.social-post-card,.social-profile-card{padding:14px}.social-compose-footer{align-items:stretch;flex-direction:column}.social-compose-tools{width:100%}.social-compose-footer .primary-button{width:100%;justify-content:center}.social-post-actions{flex-wrap:wrap}.social-comments form{flex-wrap:wrap}}
 
 /* One compact tab + actions row that still fits at 320px. */
-@media(max-width:360px){.social-toolbar{gap:6px}.social-toolbar-actions{gap:4px}.social-toolbar-actions .icon-button{flex-basis:36px;width:36px;height:36px;min-width:36px;min-height:36px}.social-toolbar-actions .outline-button{min-height:36px;padding:7px 9px}.social-feed-tabs{gap:2px}.social-feed-tabs button{min-height:36px;padding:7px 9px}}
+.social-feed-tabs{display:flex;flex:0 1 auto;min-width:0;gap:4px;border:0;padding:0}.social-feed-tabs button{flex:0 0 auto;border:0;background:transparent;min-height:40px;padding:8px 12px;border-radius:999px;color:var(--muted);white-space:nowrap;cursor:pointer}.social-feed-tabs button.active{background:var(--bg);color:var(--ink);font-weight:750}
+@media(max-width:480px){.social-toolbar{gap:6px}.social-toolbar-actions{gap:4px}.social-toolbar-actions .icon-button{flex-basis:36px;width:36px;height:36px;min-width:36px;min-height:36px}.social-toolbar-actions .outline-button{min-height:36px;padding:7px 9px;font-size:12.5px}.social-feed-tabs button{min-height:36px;padding:7px 9px}}
+@media(max-width:360px){.social-toolbar{gap:4px}.social-toolbar-actions{gap:2px}.social-toolbar-actions .icon-button{flex-basis:34px;width:34px;height:34px;min-width:34px;min-height:34px}.social-toolbar-actions .outline-button{min-height:34px;padding:6px 7px;font-size:12px}.social-feed-tabs{gap:2px}.social-feed-tabs button{min-height:34px;padding:6px 6px;font-size:12px}}
 
-.social-feed-tabs{display:flex;gap:4px;border:0;padding:0}.social-feed-tabs button{border:0;background:transparent;min-height:40px;padding:8px 12px;border-radius:999px;color:var(--muted);cursor:pointer}.social-feed-tabs button.active{background:var(--bg);color:var(--ink);font-weight:750}
 
 .social-report-form{display:grid;gap:10px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}.social-report-form label{display:grid;gap:6px;font-size:.85rem;font-weight:700}.social-report-form select,.social-report-form textarea{width:100%;border:1px solid var(--border);border-radius:10px;padding:10px;background:var(--surface);color:var(--ink);font:inherit}.social-report-form textarea{min-height:70px}.social-report-form>div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .social-report-sheet .social-report-form{padding:calc(var(--radius) * 0.875);padding-bottom:calc(var(--radius) * 0.875 + var(--ux-mobile-safe-bottom,0px));border:0;border-radius:0;background:var(--surface);align-content:start;overflow-y:auto;overscroll-behavior:contain}
@@ -221,3 +222,36 @@
  .social-profile-card .social-profile-actions .primary-button{min-height:calc(var(--radius) * 2.375);padding:calc(var(--radius) * 0.375) calc(var(--radius) * 0.5625)}
 }
 @media(prefers-reduced-motion:reduce){.social-profile-menu,.social-profile-report{transition:none!important}}
+
+
+/* Dedicated Social search destination with People, Posts and Communities filters. */
+.social-search-page{display:grid;gap:calc(var(--radius) * 0.75);min-width:0;padding:calc(var(--radius) * 1);border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+.social-search-header{display:flex;align-items:center;gap:calc(var(--radius) * 0.5);min-width:0}
+.social-search-back{flex:0 0 auto;width:calc(var(--radius) * 2.5);height:calc(var(--radius) * 2.5);min-width:calc(var(--radius) * 2.5);min-height:calc(var(--radius) * 2.5);padding:0;border-radius:calc(var(--radius) * 0.75)}
+.social-search-field{display:flex;align-items:center;gap:calc(var(--radius) * 0.375);flex:1;min-width:0;padding:calc(var(--radius) * 0.3125) calc(var(--radius) * 0.625);border:1px solid var(--border);border-radius:calc(var(--radius) * 0.75);background:var(--bg);color:var(--muted)}
+.social-search-field:focus-within{border-color:var(--teal)}
+.social-search-input{flex:1;min-width:0;min-height:calc(var(--radius) * 2);border:0;background:transparent;color:var(--ink);font:inherit;font-size:calc(var(--radius) * 0.8125);outline:none}
+.social-search-input::placeholder{color:var(--muted)}
+.social-search-clear{flex:0 0 auto;width:calc(var(--radius) * 1.75);height:calc(var(--radius) * 1.75);min-width:calc(var(--radius) * 1.75);min-height:calc(var(--radius) * 1.75);padding:0;border-radius:calc(var(--radius) * 0.5)}
+.social-search-panel{display:grid;gap:calc(var(--radius) * 0.625);min-width:0}
+.social-search-results{list-style:none;margin:0;padding:0;display:grid;gap:calc(var(--radius) * 0.5)}
+.social-search-row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:calc(var(--radius) * 0.625);min-width:0;padding:calc(var(--radius) * 0.625);border:1px solid var(--border);border-radius:calc(var(--radius) * 0.75);background:var(--surface)}
+.social-search-avatar{width:calc(var(--radius) * 2.5);height:calc(var(--radius) * 2.5);border-radius:50%;display:grid;place-items:center;flex:none;background:var(--teal-soft);color:var(--teal-dark);font-size:calc(var(--radius) * 0.8125);font-weight:800;line-height:1}
+.social-search-body{display:grid;gap:calc(var(--radius) * 0.1875);min-width:0}
+.social-search-name-row{display:flex;align-items:center;gap:calc(var(--radius) * 0.375);flex-wrap:wrap;min-width:0}
+.social-search-name-row strong{min-width:0;color:var(--ink);font-size:calc(var(--radius) * 0.875);font-weight:750;overflow-wrap:anywhere}
+.social-search-handle,.social-search-name-row small{color:var(--muted);font-size:calc(var(--radius) * 0.72);overflow-wrap:anywhere}
+.social-search-tag{padding:calc(var(--radius) * 0.125) calc(var(--radius) * 0.375);border-radius:999px;background:var(--bg);color:var(--muted);font-size:calc(var(--radius) * 0.66);font-weight:700}
+.social-search-copy{color:var(--ink);font-size:calc(var(--radius) * 0.8125);line-height:1.5;overflow-wrap:anywhere}
+.social-search-actions{display:flex;flex-wrap:wrap;gap:calc(var(--radius) * 0.375);margin-top:calc(var(--radius) * 0.25)}
+.social-search-state{display:grid;gap:calc(var(--radius) * 0.5);justify-items:start;padding:calc(var(--radius) * 0.75);border:1px dashed var(--border);border-radius:calc(var(--radius) * 0.75);background:var(--bg);color:var(--muted);font-size:calc(var(--radius) * 0.8125)}
+.social-search-state p{margin:0}
+.social-search-skeletons{display:grid;gap:calc(var(--radius) * 0.5)}
+.social-search-skeleton{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:calc(var(--radius) * 0.625);padding:calc(var(--radius) * 0.625);border:1px solid var(--border);border-radius:calc(var(--radius) * 0.75);background:var(--surface)}
+.social-search-skeleton-avatar{width:calc(var(--radius) * 2.5);height:calc(var(--radius) * 2.5);border-radius:50%;background:color-mix(in srgb,var(--ink) 8%,transparent);animation:social-state-pulse .8s ease-in-out infinite alternate}
+.social-search-skeleton-lines{display:grid;gap:calc(var(--radius) * 0.375)}
+.social-search-skeleton-lines span{display:block;height:calc(var(--radius) * 0.625);border-radius:999px;background:color-mix(in srgb,var(--ink) 8%,transparent);animation:social-state-pulse .8s ease-in-out infinite alternate}
+.social-search-skeleton-lines span:last-child{width:60%}
+.social-search-back:focus-visible,.social-search-clear:focus-visible{outline:2px solid var(--ux-focus);outline-offset:2px}
+@media(max-width:600px){.social-search-page{padding:calc(var(--radius) * 0.875)}}
+@media(prefers-reduced-motion:reduce){.social-search-skeleton-avatar,.social-search-skeleton-lines span{animation:none!important}}

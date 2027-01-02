@@ -16,7 +16,7 @@ import OfficialWelcomeArt from './OfficialWelcomeArt';
 import { isOfficialWelcomePost } from '../lib/officialWelcome';
 import { memberSince } from '../lib/relativeTime';
 import { placeFeedAds, useFeedAds } from '../lib/feedAds';
-import { createSocialComment, deleteSocialPost, fetchOfficialWelcomePosts, fetchSocialComments, fetchSocialConnections, fetchSocialPosts, fetchSocialProfile, productAction, setSocialAuthorMute, setSocialPostHide, setSocialPostSave, updateSocialPost, type SocialComment, type SocialConnection, type SocialPost, type SocialProfile } from '../services/productApi';
+import { createSocialComment, deleteSocialPost, fetchCommunities, fetchOfficialWelcomePosts, fetchSocialComments, fetchSocialConnections, fetchSocialPosts, fetchSocialProfile, productAction, setSocialAuthorMute, setSocialPostHide, setSocialPostSave, updateSocialPost, type Community, type SocialComment, type SocialConnection, type SocialPost, type SocialProfile } from '../services/productApi';
 function relationshipLabel(value:string){return ({single:'Single',in_a_relationship:'In a relationship',engaged:'Engaged',married:'Married',prefer_not_to_say:'Prefer not to say'} as Record<string,string>)[value]??value;}
 function formatCount(value:number){return value<1000?String(value):`${(value/1000).toFixed(1)}k`;}
 function connectionLocation(person:SocialConnection){return person.location_label||[person.city,person.state_name].filter(Boolean).join(', ')||null;}
@@ -34,11 +34,16 @@ function relativeTime(value:string){
 const reasonOptions=<><option value="privacy">Privacy concern</option><option value="misleading_terms">Misleading information</option><option value="harassment">Harassment</option><option value="safety">Safety concern</option><option value="spam">Spam</option><option value="other">Other</option></>;
 type PostReportChoice = 'spam' | 'harassment' | 'impersonation' | 'scam' | 'misleading' | 'inappropriate' | 'other';
 type ConnectionHistory = { profileId: string; kind: 'followers' | 'following' };
+type SocialSearchKind = 'people' | 'posts' | 'communities';
 function readConnectionHistory(): ConnectionHistory | null {
  const state = window.history.state && typeof window.history.state === 'object' ? (window.history.state as { socialConnections?: unknown }).socialConnections : null;
  if (!state || typeof state !== 'object') return null;
  const { profileId, kind } = state as { profileId?: unknown; kind?: unknown };
  return typeof profileId === 'string' && profileId && (kind === 'followers' || kind === 'following') ? { profileId, kind } : null;
+}
+function readSearchHistory(): boolean {
+ const state = window.history.state && typeof window.history.state === 'object' ? window.history.state as { socialSearch?: unknown; socialConnections?: unknown } : null;
+ return state?.socialSearch === true && !state.socialConnections;
 }
 const postReportChoices: { value: PostReportChoice; label: string }[] = [
  { value: 'spam', label: 'Spam' },
@@ -52,8 +57,8 @@ const postReportChoices: { value: PostReportChoice; label: string }[] = [
 const postReportCodes: Record<PostReportChoice, ReportReasonCode> = {
  spam: 'spam', harassment: 'harassment', impersonation: 'privacy', scam: 'safety', misleading: 'misleading_terms', inappropriate: 'other', other: 'other',
 };
-type SocialFeedScreenProps = { user: User | null; noticeTarget?: { type: 'profile' | 'post'; id: string } | null; onAccount: () => void; onOpenProfile?: (userId: string) => void };
-export default function SocialFeedScreen({ user, noticeTarget = null, onAccount, onOpenProfile }: SocialFeedScreenProps) {
+type SocialFeedScreenProps = { user: User | null; noticeTarget?: { type: 'profile' | 'post'; id: string } | null; onAccount: () => void; onOpenProfile?: (userId: string) => void; onOpenCommunity?: (communityId: string) => void };
+export default function SocialFeedScreen({ user, noticeTarget = null, onAccount, onOpenProfile, onOpenCommunity }: SocialFeedScreenProps) {
  const [posts,setPosts]=useState<SocialPost[]>([]);
  const [profile,setProfile]=useState<SocialProfile|null>(null);
  const [selectedProfile,setSelectedProfile]=useState('');
@@ -90,6 +95,17 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
  const [offline,setOffline]=useState(!navigator.onLine);
  const [menuOpen,setMenuOpen]=useState('');
  const [searchOpen,setSearchOpen]=useState(false);
+ const [searchQuery,setSearchQuery]=useState('');
+ const [searchKind,setSearchKind]=useState<SocialSearchKind>('people');
+ const [communityRows,setCommunityRows]=useState<Community[]>([]);
+ const [communityState,setCommunityState]=useState<'idle'|'loading'|'ready'|'error'>('idle');
+ const [communityError,setCommunityError]=useState('');
+ const [communityRetry,setCommunityRetry]=useState(0);
+ const searchHistoryRef=useRef(false);
+ const searchBackPendingRef=useRef(false);
+ const pendingSearchProfileRef=useRef('');
+ const searchInputRef=useRef<HTMLInputElement>(null);
+ const restoredSearchRef=useRef(readSearchHistory());
  const [postError,setPostError]=useState<{postId:string;text:string}|null>(null);
  const [reportPostId,setReportPostId]=useState('');
  const [reportReason,setReportReason]=useState<PostReportChoice>('other');
@@ -120,13 +136,23 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
   }catch{setError(!navigator.onLine?"You're offline. Check your connection.":"Couldn't load posts. Try again.");}
   finally{setLoading(false);}
  };
- useEffect(()=>{setPosts([]);setProfile(null);setSelectedProfile('');setComments({});setConnectionKind('');setConnections([]);setConnectionsState('idle');setConnectionsError('');setConnectionSearch('');setConnectionActionError('');connectionHistoryRef.current=false;connectionBackPendingRef.current=false;pendingConnectionProfileRef.current='';if(user)void load();else setLoading(false);},[user?.id,followingFeed]);
+ useEffect(()=>{setPosts([]);setProfile(null);setSelectedProfile('');setComments({});setConnectionKind('');setConnections([]);setConnectionsState('idle');setConnectionsError('');setConnectionSearch('');setConnectionActionError('');connectionHistoryRef.current=false;connectionBackPendingRef.current=false;pendingConnectionProfileRef.current='';setSearchOpen(false);setSearchQuery('');setSearchKind('people');setCommunityRows([]);setCommunityState('idle');setCommunityError('');searchHistoryRef.current=false;searchBackPendingRef.current=false;pendingSearchProfileRef.current='';if(user)void load();else setLoading(false);},[user?.id,followingFeed]);
  useEffect(()=>{
   const restored=restoredConnectionRef.current;
   if(!user||!restored)return;
   restoredConnectionRef.current=null;
   setSelectedProfile(restored.profileId);setConnectionKind(restored.kind);setConnectionsState('loading');connectionHistoryRef.current=true;
  },[user?.id]);
+ useEffect(()=>{
+  if(!user||!restoredSearchRef.current)return;
+  restoredSearchRef.current=false;
+  setSearchOpen(true);searchHistoryRef.current=true;
+ },[user?.id]);
+ useEffect(()=>{
+  if(!searchOpen)return;
+  const frame=window.requestAnimationFrame(()=>searchInputRef.current?.focus({preventScroll:true}));
+  return ()=>window.cancelAnimationFrame(frame);
+ },[searchOpen]);
  useEffect(()=>{if(!user)return;const online=()=>{if(!document.hidden)void load();};window.addEventListener('online',online);return()=>window.removeEventListener('online',online);},[user?.id,followingFeed]);
  useEffect(()=>{const update=()=>setOffline(!navigator.onLine);window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update);};},[]);
  // Guest read-only preview: the official welcome post is public, so it loads
@@ -210,6 +236,20 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
   });
   return()=>{active=false;};
  },[selectedProfile,connectionKind,connectionsRetry]);
+ useEffect(()=>{
+  if(!searchOpen||searchKind!=='communities')return;
+  let active=true;
+  setCommunityState('loading');setCommunityError('');
+  fetchCommunities().then(value=>{
+   if(!active)return;
+   setCommunityRows(Array.isArray(value)?value:[]);setCommunityState('ready');
+  }).catch(err=>{
+   if(!active)return;
+   setCommunityRows([]);setCommunityState('error');
+   setCommunityError(!navigator.onLine?"You're offline. Check your connection.":(err instanceof Error&&err.message?err.message:"Couldn't load communities. Try again."));
+  });
+  return()=>{active=false;};
+ },[searchOpen,searchKind,communityRetry]);
  // Followers and Following are history destinations so Android/system Back
  // returns to the profile that opened them.
  useEffect(()=>{
@@ -232,6 +272,30 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
   window.addEventListener('popstate',onBack);
   return()=>window.removeEventListener('popstate',onBack);
  },[connectionKind]);
+ // Social search is a dedicated history destination with the same Android/system Back behaviour.
+ useEffect(()=>{
+  const onBack=(event:PopStateEvent)=>{
+   const state=event.state&&typeof event.state==='object'?(event.state as {socialSearch?:unknown}).socialSearch:null;
+   if(state===true){
+    setSearchOpen(true);searchHistoryRef.current=true;searchBackPendingRef.current=false;pendingSearchProfileRef.current='';
+    return;
+   }
+   if(searchOpen||searchBackPendingRef.current){
+    const target=pendingSearchProfileRef.current;
+    pendingSearchProfileRef.current='';
+    searchBackPendingRef.current=false;
+    searchHistoryRef.current=false;
+    setSearchOpen(false);setSearchQuery('');
+    if(target){setSelectedProfile(target);setConnectionKind('');}
+   }
+  };
+  window.addEventListener('popstate',onBack);
+  return()=>window.removeEventListener('popstate',onBack);
+ },[searchOpen]);
+ const normalizedSearchQuery=searchQuery.trim().replace(/^@/,'').toLowerCase();
+ const hasSearchQuery=normalizedSearchQuery.length>=2;
+ const filteredSearchPosts=useMemo(()=>posts.filter(post=>[post.body,post.author_name,post.author_handle].filter(Boolean).join(' ').toLowerCase().includes(normalizedSearchQuery)).slice(0,20),[posts,normalizedSearchQuery]);
+ const filteredCommunities=useMemo(()=>communityRows.filter(row=>[row.name,row.description,row.category_key].filter(Boolean).join(' ').toLowerCase().includes(normalizedSearchQuery)).slice(0,20),[communityRows,normalizedSearchQuery]);
  const visiblePosts=useMemo(()=>posts.filter(post=>!selectedProfile||post.author_id===selectedProfile),[posts,selectedProfile]);
  const placements=useMemo(()=>placeFeedAds(visiblePosts,discoverAds),[visiblePosts,discoverAds]);
  const openConnections=(kind:'followers'|'following')=>{
@@ -255,7 +319,35 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
   }
   setConnectionKind('');setConnectionSearch('');setConnectionActionError('');
  };
- const openProfile=(userId:string)=>{
+ const openSearch=()=>{
+  setSearchOpen(true);setSearchQuery('');setSearchKind('people');
+  setSelectedProfile('');setConnectionKind('');setConnectionSearch('');setConnectionActionError('');
+  const current:Record<string,unknown>=window.history.state&&typeof window.history.state==='object'?{...(window.history.state as Record<string,unknown>)}:{screen:'social'};
+  const next:Record<string,unknown>={...current,screen:'social',socialSearch:true};
+  delete next.socialConnections;
+  const url=`${window.location.pathname}${window.location.search}#social`;
+  if(searchHistoryRef.current&&current.socialSearch){window.history.replaceState(next,'',url);}
+  else{window.history.pushState(next,'',url);searchHistoryRef.current=true;}
+  searchBackPendingRef.current=false;pendingSearchProfileRef.current='';
+ };
+ const closeSearch=()=>{
+  if(searchBackPendingRef.current)return;
+  if(searchHistoryRef.current){
+   searchBackPendingRef.current=true;
+   window.history.back();
+   return;
+  }
+  setSearchOpen(false);setSearchQuery('');
+ };
+ const openProfile=(userId:string,fromSearch=false)=>{
+  if(fromSearch){
+   pendingSearchProfileRef.current=userId;
+   if(searchHistoryRef.current){
+    if(!searchBackPendingRef.current){searchBackPendingRef.current=true;window.history.back();}
+   }else{setSearchOpen(false);setSearchQuery('');setSelectedProfile(userId);}
+   onOpenProfile?.(userId);
+   return;
+  }
   if(connectionHistoryRef.current){
    pendingConnectionProfileRef.current=userId;
    if(!connectionBackPendingRef.current){
@@ -483,7 +575,6 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
  // Copy link work without a session; Like, Reply, Save and Report route to
  // sign-in, and no authenticated RPC, comment fetch or profile effect runs.
  if(!user)return <section className="panel social-shell">
-  <h2>Social</h2>
   {offline&&<div className="product-status-message error social-feedback" role="status">You're offline. Check your connection.<button type="button" className="text-button" disabled={officialState==='loading'} onClick={()=>void loadOfficialPreview()}>Retry</button></div>}
   {message&&<div className="product-status-message" role="status">{message}</div>}
   {officialState==='loading'?<div className="official-welcome-skeleton" role="status" aria-label="Loading the official welcome post"><span/><span/><span/></div>
@@ -548,21 +639,60 @@ export default function SocialFeedScreen({ user, noticeTarget = null, onAccount,
   })}</ul>
    :<div className="social-connections-state" role="status"><p>{connectionQuery?'No people match your search.':connectionKind==='followers'?'No followers to show yet.':'Not following anyone yet.'}</p>{connectionQuery&&<button type="button" className="text-button" onClick={()=>setConnectionSearch('')}>Show all</button>}</div>)}
  </section>:null;
+ const searchEmptyCopy=searchQuery.trim().replace(/^@/,'');
+ const searchEmpty=<div className="social-search-state" role="status"><p>No results for “{searchEmptyCopy}”</p><p>Try a different name, keyword or community.</p></div>;
+ const searchPrompt=<div className="social-search-state" role="status"><Search size={18} aria-hidden="true"/><p>Search people, posts and communities.</p></div>;
+ const searchPostResults=!hasSearchQuery?searchPrompt:loading?<div className="social-search-skeletons" role="status" aria-label="Searching posts">{[0,1,2].map(index=><div className="social-search-skeleton" key={index} aria-hidden="true"><span className="social-search-skeleton-avatar"/><span className="social-search-skeleton-lines"><span/><span/></span></div>)}</div>:error?<div className="social-search-state" role="alert"><p>{error}</p><button type="button" className="text-button" onClick={()=>void load()}>Try again</button></div>:!filteredSearchPosts.length?searchEmpty:<ul className="social-search-results">{filteredSearchPosts.map(post=><li className="social-search-row" key={post.id}>
+  <span className="social-search-avatar" aria-hidden="true">{(post.author_name||'P').slice(0,1).toUpperCase()}</span>
+  <span className="social-search-body">
+   <span className="social-search-name-row"><strong>{post.author_name||'Project Goke member'}</strong>{post.author_handle&&<span className="social-search-handle">@{post.author_handle.replace(/^@/,'')}</span>}<small>{relativeTime(post.created_at)}</small></span>
+   <span className="social-search-copy">{post.body.length>220?`${post.body.slice(0,220)}…`:post.body}</span>
+   <span className="social-search-actions"><button type="button" className="user-search-action" onClick={()=>void openComments(post.id)}>View post</button></span>
+  </span>
+ </li>)}</ul>;
+ const searchCommunityResults=!hasSearchQuery?searchPrompt:(communityState==='loading'||communityState==='idle')?<div className="social-search-skeletons" role="status" aria-label="Searching communities">{[0,1,2].map(index=><div className="social-search-skeleton" key={index} aria-hidden="true"><span className="social-search-skeleton-avatar"/><span className="social-search-skeleton-lines"><span/><span/></span></div>)}</div>:communityState==='error'?<div className="social-search-state" role="alert"><p>{communityError}</p><button type="button" className="text-button" onClick={()=>setCommunityRetry(value=>value+1)}>Try again</button></div>:!filteredCommunities.length?searchEmpty:<ul className="social-search-results">{filteredCommunities.map(row=><li className="social-search-row" key={row.id}>
+  <span className="social-search-avatar" aria-hidden="true"><Users size={18}/></span>
+  <span className="social-search-body">
+   <span className="social-search-name-row"><strong>{row.name}</strong><span className="social-search-tag">{row.category_key}</span></span>
+   {row.description&&<span className="social-search-copy">{row.description}</span>}
+   <span className="social-search-actions"><button type="button" className="user-search-action" onClick={()=>{setSearchOpen(false);onOpenCommunity?.(row.id);}}>View community</button></span>
+  </span>
+ </li>)}</ul>;
+ const searchKinds:SocialSearchKind[]=['people','posts','communities'];
+ const searchKindLabels:Record<SocialSearchKind,string>={people:'People',posts:'Posts',communities:'Communities'};
+ const searchView=searchOpen&&!selectedProfile?<section className="social-search-page" aria-label="Search Social">
+  <header className="social-search-header">
+   <button type="button" className="icon-button social-search-back" aria-label="Back to feed" onClick={closeSearch}><ArrowLeft size={18} aria-hidden="true"/></button>
+   <div className="social-search-field" role="search">
+    <Search size={17} aria-hidden="true"/>
+    <input ref={searchInputRef} type="search" className="social-search-input" placeholder="Search people, posts and communities" aria-label="Search Social" value={searchQuery} maxLength={80} autoComplete="off" autoFocus onChange={e=>setSearchQuery(e.target.value)}/>
+    {searchQuery&&<button type="button" className="icon-button social-search-clear" aria-label="Clear search" onClick={()=>setSearchQuery('')}><X size={15} aria-hidden="true"/></button>}
+   </div>
+  </header>
+  <div className="workspace-tabs social-search-tabs" role="tablist" aria-label="Search filters">
+   {searchKinds.map(kind=><button key={kind} type="button" role="tab" id={`social-search-tab-${kind}`} aria-selected={searchKind===kind} aria-controls="social-search-panel" onClick={()=>setSearchKind(kind)}>{searchKindLabels[kind]}</button>)}
+  </div>
+  {searchKind!=='people'&&offline&&!(searchKind==='posts'?Boolean(error):communityState==='error')&&<div className="product-status-message error social-feedback" role="status">You're offline. Check your connection.<button type="button" className="text-button" disabled={searchKind==='posts'&&loading} onClick={()=>{if(searchKind==='posts')void load();else setCommunityRetry(value=>value+1);}}>Retry</button></div>}
+  <div id="social-search-panel" role="tabpanel" aria-labelledby={`social-search-tab-${searchKind}`} className="social-search-panel">
+   {searchKind==='people'&&<UserSearch user={user} query={searchQuery} onQueryChange={setSearchQuery} hideSearchBar hideOfflineStatus idleMessage="Search people by name or @username." emptyMessage={query=>`No results for “${query}”`} onOpenProfile={userId=>openProfile(userId,true)}/>}
+   {searchKind==='posts'&&searchPostResults}
+   {searchKind==='communities'&&searchCommunityResults}
+  </div>
+ </section>:null;
  return <section className="social-shell">
-  {!selectedProfile&&<div className="social-toolbar">
+  {!selectedProfile&&!searchOpen&&<div className="social-toolbar">
    <div className="social-feed-tabs"><button type="button" className={!followingFeed?'active':''} onClick={()=>setFollowingFeed(false)}>Discover</button><button type="button" className={followingFeed?'active':''} onClick={()=>setFollowingFeed(true)}>Following</button></div>
    <div className="social-toolbar-actions">
-    <button type="button" className="icon-button" aria-label="Search members" title="Search members" aria-expanded={searchOpen} onClick={()=>setSearchOpen(open=>!open)}><Search size={17}/></button>
+    <button type="button" className="icon-button" aria-label="Search Social" title="Search Social" onClick={openSearch}><Search size={17}/></button>
     <button type="button" className="icon-button" aria-label="Refresh social feed" title="Refresh social feed" disabled={loading||busy} onClick={()=>void load()}><RefreshCw size={17}/></button>
     <button type="button" className="outline-button" onClick={()=>openProfile(user.id)}>My profile</button>
    </div>
   </div>}
-  {searchOpen&&!selectedProfile&&<UserSearch user={user} onOpenProfile={userId=>{setSearchOpen(false);openProfile(userId);onOpenProfile?.(userId);}}/>}
-  {offline&&!connectionKind&&<div className="product-status-message error social-feedback" role="status">You're offline. Check your connection.<button type="button" className="text-button" disabled={loading||busy} onClick={()=>void load()}>Retry</button></div>}
-  {error&&<div className="product-status-message error social-feedback" role="alert">{error}{!loading&&<button type="button" className="text-button" onClick={()=>void load()}>Retry</button>}</div>}
-  {message&&<div className="product-status-message" role="status">{message}</div>}
-  {!adultVerified&&!connectionKind&&<div className="social-notice">Verify your account to post, like, reply or follow.</div>}
-  {connectionsView??<>
+  {offline&&!connectionKind&&!searchOpen&&<div className="product-status-message error social-feedback" role="status">You're offline. Check your connection.<button type="button" className="text-button" disabled={loading||busy} onClick={()=>void load()}>Retry</button></div>}
+  {error&&!searchOpen&&<div className="product-status-message error social-feedback" role="alert">{error}{!loading&&<button type="button" className="text-button" onClick={()=>void load()}>Retry</button>}</div>}
+  {message&&!searchOpen&&<div className="product-status-message" role="status">{message}</div>}
+  {!adultVerified&&!connectionKind&&!searchOpen&&<div className="social-notice">Verify your account to post, like, reply or follow.</div>}
+  {connectionsView??searchView??<>
   {selectedProfile&&profile&&<section className="social-profile-card">
    <button className="text-button" onClick={()=>{setSelectedProfile('');setConnectionKind('');setConnectionSearch('');setConnectionActionError('');}}><ArrowLeft size={16}/> Back to feed</button>
    <div className="social-profile-main">

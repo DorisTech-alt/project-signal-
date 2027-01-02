@@ -52,6 +52,7 @@ await context.route('https://localhost/**', route => {
  assert.ok((await guestCard.textContent()).includes('Welcome to Project Goke!'),'the guest Social preview shows the official welcome post');
  assert.equal(await guestCard.locator('img').count(),0,'the guest preview fallback renders no image element');
  assert.ok((await page.textContent('.social-shell')).includes('Sign in to like, reply, save or report.'),'guest actions route to sign-in');
+ assert.equal(await page.locator('.social-shell > h2').count(),0,'guest Social reuses the page heading instead of duplicating its title');
  await guestCard.getByRole('button',{name:'Share',exact:true}).click();
  await page.locator('.social-shell [role="status"]').filter({hasText:/Link copied|Sharing isn.t available here/}).first().waitFor();
  await guestCard.getByRole('button',{name:'Like',exact:true}).click();
