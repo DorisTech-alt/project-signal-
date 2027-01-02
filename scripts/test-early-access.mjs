@@ -662,7 +662,9 @@ ok(adminConsoleSource.includes('if(isAndroidDevice()||'), 'The staff console rem
 
 // App integration markers.
 const billingSource = source('../src/components/BillingScreen.tsx');
-ok(billingSource.includes("import EarlyAccessPanel from './EarlyAccessPanel'") && billingSource.includes('<EarlyAccessPanel />'), 'Plan & Billing embeds the Early Access panel.');
+ok(!billingSource.includes('EarlyAccessPanel') && !billingSource.includes('early-access-panel') && billingSource.includes('Your plan') && billingSource.includes('Billing period'), 'Plan & Billing stays focused on plans and billing without embedding the Early Access panel.');
+const accountSectionsSource = source('../src/components/AccountSections.tsx');
+ok(accountSectionsSource.includes("import EarlyAccessPanel from './EarlyAccessPanel'") && accountSectionsSource.includes("view === 'earlyAccess' && <EarlyAccessPanel />") && accountSectionsSource.includes("earlyAccess: 'Early Access'") && accountSectionsSource.includes("title: 'Early Access'") && accountSectionsSource.includes("view: 'earlyAccess' as View"), 'Settings opens Early Access as its own dedicated page.');
 const earlyPanelSource = source('../src/components/EarlyAccessPanel.tsx');
 for (const marker of [
   'Redeem an invite code', 'Redeeming…', 'Redeem code', 'Check again',
