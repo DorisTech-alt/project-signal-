@@ -21,7 +21,7 @@ await context.route('https://localhost/**', route => {
    if(body.feed==='service_listing_feed') {
     serviceCalls++; assert.ok(body.limit>=1&&body.limit<=100);
     if(failServices) { status=503; data={error:'Unavailable'}; }
-    else data={data:[{id:'service-1',business_name:'Yaba Repairs',category_key:'Home repairs',broad_area:'Yaba',description:'Home and appliance repairs in Yaba.',price_note:null,created_at:'2026-10-19T10:00:00Z'}]};
+    else data={data:[{id:'service-1',business_name:'Yaba Repairs',category_key:'Home repairs',broad_area:'Yaba',description:'QA sample listing. Home and appliance repairs in Yaba.',price_note:null,created_at:'2026-10-19T10:00:00Z'}]};
    }
    if(body.feed==='service_review_feed'&&failReviews) {status=503;data={error:'Unavailable'};}
    if(body.feed==='official_welcome_feed') data={data:[{id:'5f000000-0000-4000-8000-000000000002',author_id:'5f000000-0000-4000-8000-000000000001',author_name:'Project Goke Official',author_handle:'project_signal_official',body:'Welcome to Project Goke! We connect you with trusted local services, communities, student opportunities, verified news and earn campaigns.',media_id:null,created_at:'2026-12-27T08:00:00Z',edited_at:null,like_count:0,comment_count:0,liked_by_me:false,saved_by_me:false}]};
@@ -70,6 +70,8 @@ await context.route('https://localhost/**', route => {
  assert.equal(await page.getByText('Find local providers',{exact:true}).count(),0,'Local services promo copy is removed');
  assert.equal(await page.getByRole('heading',{name:'Approved local services',exact:true}).count(),0,'Local services skips the intro panel heading');
  assert.equal(await page.getByText('Explore reviewed providers by service and area.',{exact:false}).count(),0,'Local services drops the verbose intro copy');
+ assert.equal(await page.getByText('QA sample listing.',{exact:false}).count(),0,'Local services never displays legacy QA sample prefixes');
+ assert.equal(await page.getByText('Home and appliance repairs in Yaba.',{exact:true}).count() >= 1,true,'Local services still shows the cleaned listing description');
  await page.getByRole('button',{name:'Help',exact:true}).click();
  const help=page.getByRole('dialog',{name:'Help',exact:true}); await help.waitFor();
  assert.equal(await help.getByText('Browse by service.',{exact:true}).isVisible(),true);
@@ -78,6 +80,15 @@ await context.route('https://localhost/**', route => {
  await page.getByRole('button',{name:'Retry',exact:true}).click();
  await page.getByRole('heading',{name:'Yaba Repairs',exact:true}).waitFor();
  await page.getByRole('alert').waitFor({state:'hidden'});
+ const servicesLayout=await page.evaluate(()=>{
+  const box=element=>{if(!element)return null;const rect=element.getBoundingClientRect();return {top:rect.top,bottom:rect.bottom,left:rect.left,right:rect.right,width:rect.width,height:rect.height};};
+  const heading=document.querySelector('.page-heading'),help=document.querySelector('.product-area-compact-help'),card=document.querySelector('.service-directory-card'),panel=document.querySelector('.service-directory-panel'),layout=document.querySelector(".product-area-layout[data-area='services']");
+  const cardStyle=card?getComputedStyle(card):null,panelStyle=panel?getComputedStyle(panel):null;
+  const headingBox=box(heading),helpBox=box(help),cardBox=box(card),panelBox=box(panel),layoutBox=box(layout);
+  return {headingGap:headingBox&&helpBox?helpBox.top-headingBox.bottom:null,helpToCard:helpBox&&cardBox?cardBox.top-helpBox.bottom:null,cardWidth:cardBox?cardBox.width:0,layoutWidth:layoutBox?layoutBox.width:0,panelPadding:panelStyle?parseFloat(panelStyle.paddingLeft):null,cardPadding:cardStyle?parseFloat(cardStyle.paddingLeft):null};
+ });
+ assert.ok(servicesLayout&&servicesLayout.headingGap!==null&&servicesLayout.headingGap<=4&&servicesLayout.helpToCard!==null&&servicesLayout.helpToCard<=4,`Local services keeps Help and the first card close to the page heading: ${JSON.stringify(servicesLayout)}`);
+ assert.ok(servicesLayout&&servicesLayout.panelPadding===0&&servicesLayout.cardWidth>=servicesLayout.layoutWidth-1&&servicesLayout.cardPadding>=16,`Local services cards use the full width with comfortable padding: ${JSON.stringify(servicesLayout)}`);
  failServices=true;
  const mobileNav=page.getByRole('navigation',{name:'Mobile navigation'});
  await mobileNav.getByRole('button',{name:'More navigation options'}).click();

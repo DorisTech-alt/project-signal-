@@ -14,7 +14,7 @@ export const fetchSocialPosts = (followingOnly=false) => list<SocialPost>(follow
 // The official welcome post is public-safe: guests and signed-in members read
 // the same seeded row through the service-only official_welcome_feed view.
 export const fetchOfficialWelcomePosts = () => list<SocialPost>('official_welcome_feed','id,author_id,author_name,author_handle,body,media_id,created_at,edited_at,like_count,comment_count,liked_by_me,saved_by_me',10);
-export async function fetchSocialProfile(userId:string):Promise<SocialProfile>{const result=await productAction<{data:SocialProfile}>({action:'get_social_profile',userId});return result.data;}
+export async function fetchSocialProfile(userId:string):Promise<SocialProfile>{const result=await productAction<{data:SocialProfile}>({action:'get_social_profile',userId});const profile=result.data;return profile&&Array.isArray(profile.businesses)?{...profile,businesses:profile.businesses.map(cleanServiceListing)}:profile;}
 export async function fetchSocialComments(postId:string):Promise<SocialComment[]>{const result=await productAction<{data:SocialComment[]}>({action:'get_social_comments',postId});return Array.isArray(result?.data)?result.data:[];}
 export type SocialConnection = { id:string; display_name:string|null; username?:string|null; city?:string|null; state_name?:string|null; location_label?:string|null; photo_url?:string|null; early_supporter?:boolean; is_following:boolean };
 export async function fetchSocialConnections(userId:string,kind:'followers'|'following'):Promise<SocialConnection[]> { const result=await productAction<{data:SocialConnection[]}>({action:'get_social_connections',userId,kind}); return Array.isArray(result?.data)?result.data:[]; }
@@ -166,14 +166,20 @@ async function list<T>(view: string, columns = '*', limit = 50, authRequired = f
   if (error) throw new Error('This list could not be loaded. Please try again.');
   return (data ?? []) as T[];
 }
-export const fetchServices = () => list<ServiceListing>('service_listing_feed', 'id,business_name,category_key,description,broad_area,price_note,created_at');
+function cleanServiceDescription(value: string): string {
+  return String(value ?? '').replace(/^\s*QA sample listing\.\s*/i, '').trim();
+}
+function cleanServiceListing<T extends { description: string }>(item: T): T {
+  return { ...item, description: cleanServiceDescription(item.description) };
+}
+export const fetchServices = async () => (await list<ServiceListing>('service_listing_feed', 'id,business_name,category_key,description,broad_area,price_note,created_at')).map(cleanServiceListing);
 export async function fetchMyServiceListings(cursor?: HistoryCursor): Promise<ServiceListing[]> {
   const client=await requireClient();
   let query=client.from('service_listings').select('id,business_name,category_key,description,broad_area,price_note,status,review_reason,created_at,updated_at').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(30);
   if(cursor)query=query.or(`created_at.lt.${cursor.created_at},and(created_at.eq.${cursor.created_at},id.lt.${cursor.id})`);
   const {data,error}=await query;
   if(error)throw new Error('Your service listings could not be loaded.');
-  return (data??[]) as ServiceListing[];
+  return ((data??[]) as ServiceListing[]).map(cleanServiceListing);
 }
 export const fetchServiceReviews = () => list<ServiceReview>('service_review_feed', 'id,listing_id,rating,review_text,created_at', 200);
 export async function fetchMyServiceInquiries(): Promise<ServiceInquiry[]> { const result = await productAction<{data: ServiceInquiry[]}>({action:'get_my_service_inquiries'}); return result.data ?? []; }

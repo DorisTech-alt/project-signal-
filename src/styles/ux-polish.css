@@ -2253,3 +2253,55 @@ summary:focus-visible,
     gap: calc(var(--radius) * 0.8125);
   }
 }
+
+
+/* Local services: tight header spacing and full-width directory cards. */
+.page-heading:has(+ .product-area-layout[data-area='services']) {
+  margin-bottom: 0;
+}
+
+.product-area-layout[data-area='services'] {
+  gap: calc(var(--radius) * 0.125);
+}
+
+.product-area-layout[data-area='services'] .product-area-compact-help {
+  min-height: 0;
+  margin: 0;
+}
+
+.product-area-layout[data-area='services'] .product-area-compact-help .text-button {
+  min-height: calc(var(--radius) * 1.75);
+  padding: 0 calc(var(--radius) * 0.125);
+  line-height: 1.2;
+}
+
+.product-area-layout[data-area='services'] .product-workspace {
+  gap: calc(var(--radius) * 0.75);
+}
+
+.product-area-layout[data-area='services'] .product-workspace .service-directory-panel {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.product-area-layout[data-area='services'] .service-directory-panel .product-workspace-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--radius) * 18)), 1fr));
+  gap: calc(var(--radius) * 0.75);
+}
+
+.product-area-layout[data-area='services'] .product-workspace .service-directory-card {
+  padding: calc(var(--radius) * 1.25);
+  gap: calc(var(--radius) * 0.625);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+@media (max-width: 600px) {
+  .product-area-layout[data-area='services'] .product-workspace .service-directory-card {
+    padding: calc(var(--radius) * 1.125);
+  }
+}
