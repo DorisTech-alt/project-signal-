@@ -98,6 +98,9 @@ try {
   await page.getByRole('heading', { name: 'Settings & privacy', exact: true }).waitFor();
   await page.locator('#boot-splash').waitFor({ state: 'detached', timeout: 10000 });
   await navigateTo(page, 'Messages');
+  await page.getByRole('tablist', { name: 'Message sections', exact: true }).waitFor();
+  await page.getByRole('tab', { name: 'Find people', exact: true }).click();
+  assert.equal(await page.getByRole('tab', { name: 'Find people', exact: true }).getAttribute('aria-selected'), 'true', 'Find people opens the member search');
   const input = page.getByPlaceholder('Search people by name or @username');
   await input.waitFor();
   assert.equal(await input.getAttribute('aria-label'), 'Search people by name or @username', 'The member search input is labelled for assistive technology');

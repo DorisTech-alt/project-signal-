@@ -159,6 +159,7 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
   const [mutedIds, setMutedIds] = useState<Set<string>>(new Set());
   const [readMarkers, setReadMarkers] = useState<Record<string, number>>({});
   const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
+  const [tab, setTab] = useState<'chats' | 'groups' | 'people'>('chats');
 
   const inboxRequest = useRef(0);
   const lock = useRef(false);
@@ -877,6 +878,8 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
     </article>;
   };
 
+  const acceptedThreads = threads.filter(thread => thread.status === 'accepted');
+  const requestThreads = threads.filter(thread => thread.status !== 'accepted');
   const chronological = [...messages].reverse();
   const messageNodes: ReactNode[] = [];
   let lastDay = '';
@@ -914,6 +917,7 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
           <time dateTime={outgoing.createdAt}>{relativeTime(outgoing.createdAt)}</time>
           {outgoing.failed && <>
             <span className="mp-failed-label">Not sent</span>
+            <span className="mp-failed-separator" aria-hidden="true">·</span>
             <button type="button" className="text-button mp-retry-bubble" disabled={busy} onClick={() => void retryOutgoing()}>Retry</button>
           </>}
         </div>
@@ -962,7 +966,7 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
   const hasSavedContent = Boolean(threads.length || groups.length || messages.length || outgoing);
   const canLoadOlder = Boolean(target && (threadCache.current.length > messages.length || (olderAvailable && !offline)));
 
-  return <section className="panel product-workspace-panel messaging-panel">
+  return <section className={`panel product-workspace-panel messaging-panel${target ? ' mp-thread-active' : ''}`}>
     {target ? <div className="mp-chat-bar">
       <button type="button" className="icon-button mp-back" aria-label="Back to conversations" title="Back to conversations" disabled={busy} onClick={() => { clearActiveThread(); setMenuOpen(false); setNote(''); setError(''); setErrorRetry(null); void refreshInbox(undefined, { background: true }); }}><ArrowLeft size={19}/></button>
       <div className="mp-chat-identity">
@@ -990,10 +994,11 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
           </>}
         </div>}
       </div>
-    </div> : <div className="mp-header">
-      <div className="mp-header-title">
-        <span className="mp-header-icon" aria-hidden="true"><MessageCircle size={19}/></span>
-        <div><h2>Your conversations</h2><p>Private and group chats.</p></div>
+    </div> : <div className="mp-inbox-toolbar">
+      <div className="workspace-tabs mp-tabs" role="tablist" aria-label="Message sections">
+        <button type="button" role="tab" id="mp-tab-chats" aria-selected={tab === 'chats'} aria-controls="mp-panel-chats" tabIndex={tab === 'chats' ? 0 : -1} onClick={() => setTab('chats')}>Chats</button>
+        <button type="button" role="tab" id="mp-tab-groups" aria-selected={tab === 'groups'} aria-controls="mp-panel-groups" tabIndex={tab === 'groups' ? 0 : -1} onClick={() => setTab('groups')}>Groups</button>
+        <button type="button" role="tab" id="mp-tab-people" aria-selected={tab === 'people'} aria-controls="mp-panel-people" tabIndex={tab === 'people' ? 0 : -1} onClick={() => setTab('people')}>Find people</button>
       </div>
       <button type="button" className="icon-button mp-refresh" aria-label="Refresh conversations" title="Refresh conversations" disabled={busy || loading} onClick={() => void refreshInbox()}><RefreshCw size={17}/></button>
     </div>}
@@ -1004,10 +1009,9 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
     </div>}
     {note && <p className="mp-note" role="status">{note}</p>}
     {target ? <div className="mp-thread-view">
-      <div className="mp-thread-tools">
-        <button type="button" className="text-button mp-tool-button" disabled={busy || offline} onClick={() => void refreshActiveThread()}><RefreshCw size={14}/> Refresh messages</button>
-        {canLoadOlder && <button type="button" className="text-button mp-tool-button" disabled={busy || olderBusy} onClick={() => void loadOlderMessages()}>Older messages</button>}
-      </div>
+      {canLoadOlder && <div className="mp-thread-tools">
+        <button type="button" className="text-button mp-tool-button" disabled={busy || olderBusy} onClick={() => void loadOlderMessages()}>Older messages</button>
+      </div>}
       <div className="chat-stream" aria-label="Conversation messages" aria-live="polite" aria-relevant="additions text">
         {!conversationReady && !messages.length && !outgoing && !error && <div className="mp-skeleton mp-skeleton-chat" role="status">
           <span className="mp-sr-only">Loading messages…</span>
@@ -1031,43 +1035,57 @@ export default function MessagingPanel({ user, onAccount, onOpenProfile, onOpenC
         </div>
       </form> : <p className="mp-readonly" role="note">You can read this chat but can't post.</p>}
     </div> : <>
-      {loading && !inboxReady && !groupsReady && !error && <div className="mp-skeleton" role="status">
-        <span className="mp-sr-only">Loading conversations…</span>
-        {[0, 1, 2].map(index => <div className="mp-skeleton-row" key={index} aria-hidden="true"><span className="mp-skeleton-avatar"/><span className="mp-skeleton-lines"><span/><span/></span></div>)}
-      </div>}
-      {(inboxOlder || threads.length === 30) && <div className="mp-pager">
-        {inboxOlder && <button type="button" className="text-button" disabled={busy || loading} onClick={() => void refreshInbox(undefined, { forceFull: true })}>Latest conversations</button>}
-        {threads.length === 30 && <button type="button" className="text-button" disabled={busy || loading} onClick={() => void refreshInbox(threads.at(-1))}>Older conversations</button>}
-      </div>}
-      <section className="mp-section">
-        <h3 className="mp-section-title">Private chats</h3>
-        <div className="mp-thread-list">{threads.map(renderThreadRow)}</div>
-        {inboxReady && !threads.length && <div className="mp-empty mp-empty-compact">
-          <div className="mp-empty-icon"><MessageCircle size={18}/></div>
-          <div><b>No private chats yet</b><p>Accepted conversations appear here.</p></div>
+      {tab === 'chats' && <div className="mp-tab-panel" role="tabpanel" id="mp-panel-chats" aria-labelledby="mp-tab-chats">
+        {loading && !inboxReady && !error && <div className="mp-skeleton" role="status">
+          <span className="mp-sr-only">Loading conversations…</span>
+          {[0, 1, 2].map(index => <div className="mp-skeleton-row" key={index} aria-hidden="true"><span className="mp-skeleton-avatar"/><span className="mp-skeleton-lines"><span/><span/></span></div>)}
         </div>}
-      </section>
-      <section className="mp-section">
-        <h3 className="mp-section-title"><UsersRound size={16} aria-hidden="true"/> Association chats</h3>
-        <div className="mp-group-list">
-          {groups.map(group => <button type="button" className="chat-group-button mp-group-button" key={group.id} disabled={busy} onClick={() => open({
-            communityId: group.id, kind: 'group', title: group.name, writable: group.writable,
-            category: group.category_key, rules: group.rules, description: group.description,
-          })}>
-            <GroupAvatar />
-            <div className="mp-group-copy"><b>{group.name}</b><span>{group.category_key}</span></div>
-            {mutedIds.has(group.id) ? <BellOff size={15} className="mp-group-muted" aria-label="Muted"/> : !group.writable ? <BellOff size={15} className="mp-group-muted" aria-label="Read only"/> : <ChevronRight size={17} className="mp-group-arrow" aria-hidden="true"/>}
-          </button>)}
-        </div>
-        {groupsReady && !loading && !groups.length && <div className="mp-empty mp-empty-compact">
-          <div className="mp-empty-icon"><UsersRound size={18}/></div>
-          <div><b>No association chats yet</b><p>Join a community to chat here.</p></div>
+        {(inboxOlder || threads.length === 30) && <div className="mp-pager">
+          {inboxOlder && <button type="button" className="text-button" disabled={busy || loading} onClick={() => void refreshInbox(undefined, { forceFull: true })}>Latest conversations</button>}
+          {threads.length === 30 && <button type="button" className="text-button" disabled={busy || loading} onClick={() => void refreshInbox(threads.at(-1))}>Older conversations</button>}
         </div>}
-      </section>
-      <section className="mp-section">
-        <h3 className="mp-section-title"><UserRound size={16} aria-hidden="true"/> Find members</h3>
-        <UserSearch user={user} onOpenProfile={onOpenProfile} onOpenThread={thread => { openThread(thread); void refreshInbox(undefined, { forceFull: true }); }} onMessageSuccess={() => void refreshInbox(undefined, { forceFull: true })} />
-      </section>
+        {requestThreads.length > 0 && <section className="mp-section">
+          <h2 className="mp-section-title"><MessageCircle size={16} aria-hidden="true"/> Requests</h2>
+          <div className="mp-thread-list">{requestThreads.map(renderThreadRow)}</div>
+        </section>}
+        <section className="mp-section">
+          <h2 className="mp-section-title">Private conversations</h2>
+          <div className="mp-thread-list">{acceptedThreads.map(renderThreadRow)}</div>
+          {inboxReady && !acceptedThreads.length && !requestThreads.length && <div className="mp-empty mp-empty-compact">
+            <div className="mp-empty-icon"><MessageCircle size={18}/></div>
+            <div><b>No private conversations yet</b><p>Accepted conversations appear here.</p></div>
+          </div>}
+        </section>
+      </div>}
+      {tab === 'groups' && <div className="mp-tab-panel" role="tabpanel" id="mp-panel-groups" aria-labelledby="mp-tab-groups">
+        {loading && !groupsReady && !error && <div className="mp-skeleton" role="status">
+          <span className="mp-sr-only">Loading groups…</span>
+          {[0, 1, 2].map(index => <div className="mp-skeleton-row" key={index} aria-hidden="true"><span className="mp-skeleton-avatar"/><span className="mp-skeleton-lines"><span/><span/></span></div>)}
+        </div>}
+        <section className="mp-section">
+          <h2 className="mp-section-title"><UsersRound size={16} aria-hidden="true"/> Association chats</h2>
+          <p className="mp-section-hint">Communities you have joined.</p>
+          <div className="mp-group-list">
+            {groups.map(group => <button type="button" className="chat-group-button mp-group-button" key={group.id} disabled={busy} onClick={() => open({
+              communityId: group.id, kind: 'group', title: group.name, writable: group.writable,
+              category: group.category_key, rules: group.rules, description: group.description,
+            })}>
+              <GroupAvatar />
+              <div className="mp-group-copy"><b>{group.name}</b><span>{group.category_key}</span></div>
+              {mutedIds.has(group.id) ? <BellOff size={15} className="mp-group-muted" aria-label="Muted"/> : !group.writable ? <BellOff size={15} className="mp-group-muted" aria-label="Read only"/> : <ChevronRight size={17} className="mp-group-arrow" aria-hidden="true"/>}
+            </button>)}
+          </div>
+          {groupsReady && !loading && !groups.length && <div className="mp-empty mp-empty-compact">
+            <div className="mp-empty-icon"><UsersRound size={18}/></div>
+            <div><b>No association chats yet</b><p>Join a community to chat here.</p></div>
+          </div>}
+        </section>
+      </div>}
+      {tab === 'people' && <div className="mp-tab-panel" role="tabpanel" id="mp-panel-people" aria-labelledby="mp-tab-people">
+        <section className="mp-section">
+          <UserSearch user={user} onOpenProfile={onOpenProfile} onOpenThread={thread => { openThread(thread); void refreshInbox(undefined, { forceFull: true }); }} onMessageSuccess={() => void refreshInbox(undefined, { forceFull: true })} />
+        </section>
+      </div>}
     </>}
     {dialogNode}
   </section>;
