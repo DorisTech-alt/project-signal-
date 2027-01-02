@@ -514,7 +514,7 @@ function App() {
           {mobileMenuOpen && <button type="button" className="mobile-menu-backdrop" aria-label="Close navigation" onClick={closeMobileMenu} />}
 
           <main className="main-content" key={`${screen}:${currentUser?.id ?? 'guest'}`} aria-labelledby="page-title">
-            {!((screen === 'account' && currentUser) || screen === 'home') && <div className="page-heading">
+            {!((screen === 'account' && currentUser) || screen === 'home' || screen === 'notifications') && <div className="page-heading">
               <div>
                 <div className="breadcrumb"><span>Home</span><span className="crumb-slash">/</span><b>{screen === 'create' ? 'Describe a need' : title}</b></div>
                 <h1 id="page-title" tabIndex={-1}>{title}</h1>
