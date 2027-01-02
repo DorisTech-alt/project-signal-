@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Info, WifiOff } from 'lucide-react';
 import { fetchBillingStatus, normalizeBillingStatus, type BillingStatus, type BillingTier } from '../services/productApi';
 import { getPlayBillingAdapter, PLAY_STORE_SUBSCRIPTIONS_URL, type BillingInterval } from '../lib/playBilling';
-import EarlyAccessPanel from './EarlyAccessPanel';
 import '../styles/billing.css';
 
 const BILLING_CACHE_KEY = 'signal:billing:status:v1';
@@ -315,8 +314,6 @@ export default function BillingScreen() {
           })}
         </section>
       )}
-
-      <EarlyAccessPanel />
     </div>
   );
 }

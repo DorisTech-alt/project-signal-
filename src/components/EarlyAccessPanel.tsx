@@ -11,6 +11,7 @@ import {
   type EarlyAccessStatus,
 } from '../services/earlyAccessApi';
 import EarlySupporterBadge from './EarlySupporterBadge';
+import '../styles/early-access.css';
 
 function formatDate(value: string | null) {
   if (!value) return '';
@@ -135,7 +136,7 @@ export default function EarlyAccessPanel() {
     <section className="early-access-panel" aria-labelledby="early-access-title" aria-busy={loading || redeemBusy}>
       <div className="early-access-head">
         <div>
-          <h3 id="early-access-title">Early Access</h3>
+          <h3 id="early-access-title">Your early access</h3>
           <p className="early-access-copy">Redeem an invite code or view early-user perks saved to your account.</p>
         </div>
       </div>
@@ -213,7 +214,7 @@ export default function EarlyAccessPanel() {
                 autoCapitalize="characters"
                 spellCheck={false}
                 maxLength={40}
-                placeholder="SIGNAL-XXXXXXXX"
+                placeholder="GOKE-XXXXXXXX"
                 value={code}
                 disabled={redeemBusy}
                 aria-invalid={redeemError ? true : undefined}

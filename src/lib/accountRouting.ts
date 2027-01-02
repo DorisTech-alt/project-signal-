@@ -5,6 +5,7 @@ export type AccountView =
   | 'password'
   | 'verification'
   | 'billing'
+  | 'earlyAccess'
   | 'security'
   | 'notifications'
   | 'appearance'
@@ -36,7 +37,7 @@ export const HOME_ACCOUNT_ROUTE: AccountRoute = {
 };
 
 const accountViews = new Set<AccountView>([
-  'home', 'profile', 'visibility', 'password', 'verification', 'billing',
+  'home', 'profile', 'visibility', 'password', 'verification', 'billing', 'earlyAccess',
   'security', 'notifications', 'appearance', 'privacy', 'trust',
   'about', 'privacyPolicy',
 ]);

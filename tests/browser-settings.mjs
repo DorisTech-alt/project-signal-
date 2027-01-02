@@ -49,7 +49,7 @@ assert.deepEqual(await page.locator('.settings-group-heading h2').allTextContent
 await page.locator('.profile-button > span').waitFor();assert.equal(await page.locator('.profile-button img').count(),0,'The top bar shows initials while no profile photo exists');
 assert.equal(await page.getByText('Unavailable',{exact:true}).count(),0,'Settings rows must not show raw unavailable values');assert.equal(await page.getByText('Not linked yet',{exact:true}).count(),1,'Unconfigured legal links are honestly labelled');
 assert.equal(await page.locator('.settings-plan-badge').count(),0,'A free plan must never show a Premium badge');
-assert.equal(await page.locator('.settings-row-icon').count(),14,'Every grouped settings row and legal info row has a left outline icon');
+assert.equal(await page.locator('.settings-row-icon').count(),15,'Every grouped settings row and legal info row has a left outline icon');
 const settingsAlignment=await page.evaluate(()=>{
  const rows=[...document.querySelectorAll('.settings-row, .settings-readonly-row')];
  const icons=rows.map(row=>row.querySelector('.settings-row-icon'));
@@ -65,7 +65,7 @@ const settingsAlignment=await page.evaluate(()=>{
   minHeight:Math.min(...rows.map(row=>row.getBoundingClientRect().height)),
  };
 });
-assert.ok(settingsAlignment.count===14&&settingsAlignment.allHaveIcons&&settingsAlignment.allHaveCopy&&settingsAlignment.uniformIcons&&settingsAlignment.uniformCopy&&settingsAlignment.minHeight>=48,`Every settings row must align its icon column and copy stack on the same left edge: ${JSON.stringify(settingsAlignment)}`);
+assert.ok(settingsAlignment.count===15&&settingsAlignment.allHaveIcons&&settingsAlignment.allHaveCopy&&settingsAlignment.uniformIcons&&settingsAlignment.uniformCopy&&settingsAlignment.minHeight>=48,`Every settings row must align its icon column and copy stack on the same left edge: ${JSON.stringify(settingsAlignment)}`);
 assert.equal(await page.locator('.settings-row').filter({hasText:'Privacy & controls'}).count(),1,'Settings shows one merged privacy control row');
 assert.equal(await page.locator('.settings-row').filter({hasText:'Privacy Policy'}).count(),1,'Settings shows one interactive Privacy Policy row');
 assert.equal(await page.getByText('Privacy & account controls',{exact:false}).count(),0,'The duplicate privacy row label is gone');
@@ -86,12 +86,13 @@ const settingsAudit=[
  ['Appearance & interaction','Appearance & interaction'],
  ['Profile visibility','Profile visibility'],
  ['Plan & Billing','Plan & Billing'],
+ ['Early Access','Early Access'],
  ['Privacy & controls','Privacy & controls'],
  ['Community standards','Trust & safety'],
  ['About Project Goke','About Project Goke'],
  ['Privacy Policy','Privacy Policy'],
 ];
-assert.equal(await page.locator('.settings-row').count(),12,'Settings exposes exactly twelve interactive rows for the routing audit');
+assert.equal(await page.locator('.settings-row').count(),13,'Settings exposes exactly thirteen interactive rows for the routing audit');
 for(const [rowTitle,expectedHeading] of settingsAudit){
  const row=rowByTitle(rowTitle);
  assert.equal(await row.count(),1,`Settings row must exist for ${rowTitle}`);
@@ -132,7 +133,11 @@ await detailHeading.waitFor({state:'visible'});
 assert.equal(await detailHeading.textContent(),'Privacy Policy');
 assert.equal(await page.locator('.settings-detail-card').count(),1,'Privacy Policy uses one compact summary card');
 const privacyText=await page.locator('.settings-detail-card').innerText();
-assert.ok(privacyText.includes(brandMeaning)&&privacyText.includes('Information we use')&&privacyText.includes('Your choices')&&privacyText.includes('not the final legal policy'),'Privacy Policy keeps the Project Goke meaning and plain-language summary');
+assert.ok(privacyText.includes(brandMeaning)&&privacyText.includes(brandMotto)&&privacyText.includes('Information we use')&&privacyText.includes('Your choices')&&privacyText.includes('This plain-language summary explains how Project Goke handles your information and the choices you have.')&&privacyText.includes('Only you and the intended recipient can see your private messages. Verification documents are private and seen only by our review team.'),'Privacy Policy keeps the Project Goke meaning and plain-language summary');
+for(const retired of ['not the final legal policy','while the app is in development','access-controlled','end-to-end encrypted'])assert.equal(privacyText.includes(retired),false,`Privacy Policy must not use technical wording: ${retired}`);
+const privacyFraming=await page.evaluate(()=>{const topbar=document.querySelector('.topbar'),heading=document.querySelector('.settings-detail-heading'),title=document.querySelector('.settings-detail-card h3');const topbarBox=topbar.getBoundingClientRect(),headingBox=heading.getBoundingClientRect(),titleBox=title.getBoundingClientRect();return{scrollY,topbarBottom:topbarBox.bottom,headingBottom:headingBox.bottom,titleTop:titleBox.top};});
+assert.equal(privacyFraming.scrollY,0,'Opening Privacy Policy starts at the top of the page');
+assert.ok(privacyFraming.titleTop>=privacyFraming.headingBottom&&privacyFraming.titleTop>=privacyFraming.topbarBottom,`Privacy Policy title must not clip under the sticky heading: ${JSON.stringify(privacyFraming)}`);
 assert.equal(await page.locator('.settings-detail-card .settings-link-row').count(),0,'Unconfigured external privacy link is hidden');
 assert.equal(privacyText.includes('Full privacy policy'),false,'Unconfigured external privacy link is not advertised');
 await page.getByRole('button',{name:'Back to Settings',exact:true}).click();

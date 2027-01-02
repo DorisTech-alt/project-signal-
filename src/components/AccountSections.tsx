@@ -11,6 +11,7 @@ import { BRAND_AIM, BRAND_MEANING, BRAND_MOTTO, BRAND_NAME } from '../lib/brand'
 import { enableDeviceNotifications } from '../lib/deviceNotifications';
 import { fetchBillingStatus } from '../services/productApi';
 import BillingScreen from './BillingScreen';
+import EarlyAccessPanel from './EarlyAccessPanel';
 import DeleteAccountAction from './DeleteAccountAction';
 import ProfileEditor, { ProfileVisibilityEditor } from './ProfileEditor';
 import SettingsToggle from './SettingsToggle';
@@ -45,6 +46,7 @@ const viewTitles: Record<Exclude<View, 'home'>, string> = {
   password: 'Change password',
   verification: 'Verification',
   billing: 'Plan & Billing',
+  earlyAccess: 'Early Access',
   security: 'Security',
   notifications: 'Notifications',
   appearance: 'Appearance & interaction',
@@ -309,6 +311,10 @@ export default function AccountSections({
       : view === 'security' || view === 'password' ? 'password' : null);
   }, [view, onSensitiveRoute]);
 
+  useLayoutEffect(() => {
+    if (view !== 'home') window.scrollTo(0, 0);
+  }, [view]);
+
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('signal:guide-context', { detail: view === 'home' ? 'account' : view }));
   }, [view]);
@@ -365,6 +371,7 @@ export default function AccountSections({
         {view === 'password' && changePassword}
         {view === 'verification' && verification}
         {view === 'billing' && <BillingScreen />}
+        {view === 'earlyAccess' && <EarlyAccessPanel />}
         {view === 'security' && security}
         {view === 'notifications' && <NotificationCategorySettings />}
         {view === 'appearance' && (
@@ -395,7 +402,8 @@ export default function AccountSections({
               <section>
                 <h3>Project Goke and your privacy</h3>
                 <p>{BRAND_MEANING}</p>
-                <p>This plain-language summary explains how Project Goke handles your information while the app is in development. It is not the final legal policy.</p>
+                <p>{BRAND_MOTTO}</p>
+                <p>This plain-language summary explains how Project Goke handles your information and the choices you have.</p>
               </section>
               <section>
                 <h3>Information we use</h3>
@@ -403,7 +411,7 @@ export default function AccountSections({
               </section>
               <section>
                 <h3>Verification and messages</h3>
-                <p>Verification evidence is private and visible only to authorised reviewers. Chats and group messages are access-controlled, not end-to-end encrypted, and a recipient can save a copy of a message or image.</p>
+                <p>Only you and the intended recipient can see your private messages. Verification documents are private and seen only by our review team.</p>
               </section>
               <section>
                 <h3>Your choices</h3>
@@ -473,14 +481,15 @@ export default function AccountSections({
   const visibleAccount = visibleRows(accountRows);
   const visiblePreferences = visibleRows(preferenceRows);
   const visibleAudience = visibleRows(audienceRows);
-  const visibleBilling = matchesSearch('Plan & Billing', 'Compare Basic, Plus and Premium.')
-    ? [{ icon: <CreditCard size={17} strokeWidth={1.9} />, title: 'Plan & Billing', detail: 'Compare Basic, Plus and Premium.', view: 'billing' as View }]
-    : [];
+  const visiblePayments = [
+    { icon: <CreditCard size={17} strokeWidth={1.9} />, title: 'Plan & Billing', detail: 'Compare Basic, Plus and Premium.', view: 'billing' as View },
+    { icon: <Sparkles size={17} strokeWidth={1.9} />, title: 'Early Access', detail: 'Redeem an invite code and view early-user perks.', view: 'earlyAccess' as View },
+  ].filter((row) => matchesSearch(row.title, row.detail));
   const visibleInformation = visibleRows(informationRows);
   const settingsSearchActive = searchQuery.trim().length > 0;
   const noSettingsMatch = settingsSearchActive
     && visibleAccount.length === 0 && visiblePreferences.length === 0 && visibleAudience.length === 0
-    && visibleBilling.length === 0 && visibleInformation.length === 0;
+    && visiblePayments.length === 0 && visibleInformation.length === 0;
 
   return (
     <section className="settings-page" aria-label="Settings">
@@ -530,12 +539,14 @@ export default function AccountSections({
         </section>
       )}
 
-      {visibleBilling.length > 0 && (
+      {visiblePayments.length > 0 && (
         <section className="settings-group" aria-labelledby="settings-payments-title">
           <header className="settings-group-heading"><h2 id="settings-payments-title">Payments & rewards</h2></header>
           <div className="settings-row-list">
-            <SettingsRow icon={<CreditCard size={17} strokeWidth={1.9} />} title="Plan & Billing" detail="Compare Basic, Plus and Premium."
-              badge={premiumPlan ? 'Premium' : undefined} onClick={() => navigate('billing')} />
+            {visiblePayments.map(row => (
+              <SettingsRow key={row.title} icon={row.icon} title={row.title} detail={row.detail}
+                badge={row.view === 'billing' && premiumPlan ? 'Premium' : undefined} onClick={() => navigate(row.view)} />
+            ))}
           </div>
         </section>
       )}

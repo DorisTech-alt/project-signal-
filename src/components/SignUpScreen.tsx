@@ -140,7 +140,7 @@ export default function SignUpScreen({
               autoCapitalize="characters"
               spellCheck={false}
               maxLength={40}
-              placeholder="SIGNAL-XXXXXXXX"
+              placeholder="GOKE-XXXXXXXX"
               value={inviteCode}
               disabled={isSubmitting}
               aria-describedby="signup-invite-code-help"

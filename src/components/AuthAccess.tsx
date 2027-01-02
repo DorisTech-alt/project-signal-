@@ -670,7 +670,7 @@ export default function AuthAccess({
                   autoCapitalize="characters"
                   spellCheck={false}
                   maxLength={40}
-                  placeholder="SIGNAL-XXXXXXXX"
+                  placeholder="GOKE-XXXXXXXX"
                   value={inviteCode}
                   disabled={busy}
                   aria-describedby="auth-invite-code-help"

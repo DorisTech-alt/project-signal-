@@ -449,7 +449,7 @@ async function runLoginAutoApplyFlow() {
 }
 
 // ---------------------------------------------------------------------------
-// Billing / Early Access panel: loading, empty, validation, mapped errors,
+// Early Access Settings page: loading, empty, validation, mapped errors,
 // held redemption, persistence, malformed status, retry, offline, layout.
 // ---------------------------------------------------------------------------
 async function createBillingHarness() {
@@ -550,11 +550,12 @@ async function runBillingPanelFlow() {
     await page.goto('https://localhost/#account');
     await setupAuth(page, 'user');
     await waitForHeading(page, 'Settings & privacy');
-    await page.locator('.settings-row').filter({ hasText: 'Plan & Billing' }).click();
-    await waitForHeading(page, 'Plan & Billing');
+    await page.locator('.settings-row').filter({ has: page.locator('.settings-row-title strong').filter({ hasText: /^Early Access$/ }) }).click();
+    await waitForHeading(page, 'Early Access');
     await page.getByText('Checking your early access status…', { exact: true }).waitFor({ state: 'visible' });
-    await page.locator('.billing-skeleton-card').first().waitFor({ state: 'detached' });
-    assert.equal(await page.locator('.billing-page').isVisible(), true);
+    assert.equal(await page.locator('.early-access-panel').isVisible(), true);
+    assert.equal(await page.locator('.early-access-skeleton').count(), 2, 'Early Access shows its own loading skeleton');
+    assert.equal(await page.locator('#early-access-invite-code').getAttribute('placeholder'), 'GOKE-XXXXXXXX', 'Invite code placeholder uses the Project Goke prefix');
 
     state.statusGate = null;
     statusGate.resolve();
@@ -636,8 +637,8 @@ async function runBillingPanelFlow() {
     await page.evaluate(() => localStorage.removeItem('signal:session-lock-user'));
     await page.reload();
     await waitForHeading(page, 'Settings & privacy');
-    await page.locator('.settings-row').filter({ hasText: 'Plan & Billing' }).click();
-    await waitForHeading(page, 'Plan & Billing');
+    await page.locator('.settings-row').filter({ has: page.locator('.settings-row-title strong').filter({ hasText: /^Early Access$/ }) }).click();
+    await waitForHeading(page, 'Early Access');
     await page.locator('.early-access-summary .early-supporter-badge').waitFor({ state: 'visible' });
     assert.ok((await page.locator('.early-access-summary').innerText()).includes('Your badge is saved to your account.'));
     assert.deepEqual(await localUnlockKeys(page), []);
@@ -687,18 +688,18 @@ async function runBillingPanelFlow() {
     for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const layout = await page.evaluate(() => {
-        const billing = document.querySelector('.billing-page');
-        const rect = billing?.getBoundingClientRect();
+        const panel = document.querySelector('.early-access-panel');
+        const rect = panel?.getBoundingClientRect();
         return {
           documentFits: document.documentElement.scrollWidth <= innerWidth,
-          billingFits: Boolean(rect) && rect.left >= -1 && rect.right <= innerWidth + 1,
-          cards: document.querySelectorAll('.billing-tier-card:not(.billing-skeleton-card)').length,
-          fontFamily: billing ? getComputedStyle(billing).fontFamily : '',
+          panelFits: Boolean(rect) && rect.left >= -1 && rect.right <= innerWidth + 1,
+          billingPage: document.querySelectorAll('.billing-page').length,
+          fontFamily: panel ? getComputedStyle(panel).fontFamily : '',
         };
       });
-      assert.ok(layout.documentFits && layout.billingFits, `Billing Early Access layout broke at ${width}px: ${JSON.stringify(layout)}`);
-      assert.equal(layout.cards, 3, 'Early Access panel does not alter the three billing tier cards');
-      assert.ok(layout.fontFamily.includes('Manrope'), 'Billing surface uses Manrope');
+      assert.ok(layout.documentFits && layout.panelFits, `Early Access Settings layout broke at ${width}px: ${JSON.stringify(layout)}`);
+      assert.equal(layout.billingPage, 0, 'Early Access opens on its own Settings sub-page instead of inside Plan & Billing');
+      assert.ok(layout.fontFamily.includes('Manrope'), 'Early Access surface uses Manrope');
     }
     assert.equal(await page.locator('.early-access-panel').getByRole('button', { name: 'Try again', exact: true }).count(), 0);
     assert.deepEqual(await localUnlockKeys(page), []);
@@ -1508,7 +1509,7 @@ try {
   await runSocialBadgeFlow();
   await runAdminConsoleFlow();
   await runNonAdminStaffFlow();
-  console.log('Early Access browser checks passed: signup/onboarding invite redemption, login auto-apply, billing panel states and offline recovery, profile and social badge rendering, and web-only admin waitlist/grant tools all verified against mocked responses.');
+  console.log('Early Access browser checks passed: signup/onboarding invite redemption, login auto-apply, Settings Early Access states and offline recovery, profile and social badge rendering, and web-only admin waitlist/grant tools all verified against mocked responses.');
 } finally {
   await browser.close();
 }

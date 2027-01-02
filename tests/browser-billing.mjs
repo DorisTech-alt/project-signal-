@@ -51,6 +51,8 @@ try {
   await page.locator('.billing-skeleton').first().waitFor();
   assert.equal(await page.getByText('Payment setup in progress. Purchases are not active yet.', { exact: true }).isVisible(), true, 'Pending payment banner is visible while plans load.');
   assert.equal(await page.locator('.billing-page').isVisible(), true, 'Billing page is never blank while loading.');
+  assert.equal(await page.locator('.early-access-panel').count(), 0, 'Plan & Billing must not embed the Early Access block.');
+  assert.equal(await page.getByText('Redeem an invite code', { exact: true }).count(), 0, 'Early Access redemption belongs on its own Settings page.');
   holdBilling = false;
   releaseBilling();
   await page.locator('.billing-skeleton-card').first().waitFor({ state: 'detached' });

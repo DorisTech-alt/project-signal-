@@ -1733,6 +1733,11 @@ summary:focus-visible,
   }
 }
 
+.settings-detail-page .settings-detail-card,
+.settings-detail-page .early-access-panel {
+  scroll-margin-top: calc(var(--ux-mobile-topbar-offset) + 72px);
+}
+
 .settings-permission-card {
   display: grid;
   gap: calc(var(--radius) * 0.5);
